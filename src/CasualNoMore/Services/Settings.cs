@@ -22,13 +22,17 @@ public sealed class SettingsData
     public int ProfileSeconds { get; set; } = Settings.DefaultProfile;
     public int FullSeconds { get; set; } = Settings.DefaultFull;
     public Dictionary<int, HashSet<int>> Pins { get; set; } = [];
+    /// <summary>Parte da largura das listas que fica com as perdíveis.</summary>
+    public double ListSplit { get; set; } = Settings.DefaultSplit;
+    public double CommentsWidth { get; set; } = Settings.DefaultComments;
     public double[]? Bounds { get; set; }
     public bool Maximized { get; set; }
 }
 
 public sealed class Settings
 {
-    public const int DefaultUnlock = 15, DefaultProfile = 60, DefaultFull = 300;
+    public const int DefaultUnlock = 5, DefaultProfile = 60, DefaultFull = 300;
+    public const double DefaultSplit = 0.36, DefaultComments = 350;
     static readonly TimeSpan ListMaxAge = TimeSpan.FromDays(7);
     readonly string _file;
 
@@ -42,9 +46,11 @@ public sealed class Settings
         _file = Path.Combine(folder, "desktop.json");
         Data = Read<SettingsData>(_file) ?? new();
         // Um arquivo editado à mão não pode virar uma enxurrada de consultas.
-        Data.UnlockSeconds = Math.Clamp(Data.UnlockSeconds, 5, 600);
+        Data.UnlockSeconds = Math.Clamp(Data.UnlockSeconds, 1, 30);
         Data.ProfileSeconds = Math.Clamp(Data.ProfileSeconds, 15, 900);
         Data.FullSeconds = Math.Clamp(Data.FullSeconds, 60, 3600);
+        Data.ListSplit = Math.Clamp(Data.ListSplit, 0.1, 0.9);
+        Data.CommentsWidth = Math.Clamp(Data.CommentsWidth, 200, 2000);
         Data.Pins ??= [];
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);

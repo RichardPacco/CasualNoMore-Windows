@@ -7,7 +7,7 @@ public class WatcherTests
 {
     readonly FakeSite _site = new();
     readonly FakeTime _time = new();
-    readonly SettingsData _data = new();
+    readonly SettingsData _data = new() { UnlockSeconds = 15 };
     readonly List<int> _unlocked = [];
     readonly List<string> _errors = [];
     readonly Watcher _watcher;
@@ -81,6 +81,42 @@ public class WatcherTests
     }
 
     [Fact]
+    public async Task Um_segundo_e_um_segundo_mesmo_com_o_site_demorando()
+    {
+        _data.UnlockSeconds = 1;
+        await _watcher.TickAsync();
+        _site.OnCall = name => { if (name == Recent) _time.Advance(0.4); }; // demora da resposta
+        _time.Advance(1);
+        for (var i = 1; i <= 5; i++)
+        {
+            await _watcher.TickAsync();
+            Assert.Equal(i, Count(Recent));
+            _time.Advance(0.5);
+            await _watcher.TickAsync(); // 0,9 s: ainda não
+            Assert.Equal(i, Count(Recent));
+            _time.Advance(0.1);
+        }
+    }
+
+    [Fact]
+    public async Task Consulta_lenta_nao_se_acumula()
+    {
+        _data.UnlockSeconds = 1;
+        await _watcher.TickAsync();
+        Task? inner = null;
+        _site.OnCall = name =>
+        {
+            if (name != Recent || inner != null) return;
+            _time.Advance(3);
+            inner = _watcher.TickAsync(); // a anterior ainda não voltou
+        };
+        _time.Advance(1);
+        await _watcher.TickAsync();
+        await inner!;
+        Assert.Equal(1, Count(Recent));
+    }
+
+    [Fact]
     public async Task Troca_sozinho_mas_respeita_escolha_manual()
     {
         await _watcher.TickAsync();
@@ -135,6 +171,40 @@ public class WatcherTests
         await _watcher.RefreshAsync();
         Assert.NotNull(_watcher.Game);
         Assert.False(_watcher.MustWait());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // a lista completa chega por último
+    public async Task Atualizar_faz_as_tres_consultas_e_o_automatico_nao_repete(bool fullLast)
+    {
+        await _watcher.TickAsync();
+        _site.Calls.Clear();
+        _site.Unlock(2);
+        _site.Games[1][2]["DateEarnedHardcore"] = "2024-05-01 10:00:00";
+        var gate = new TaskCompletionSource();
+        if (fullLast) _site.Gates[1] = gate;
+        var refresh = _watcher.RefreshAsync();
+        gate.SetResult();
+        await refresh;
+        Assert.Equal(fullLast ? [2, 3] : [3, 2], _unlocked);
+        Assert.Equal([Full, ProfileCall, Recent], _site.Calls.Order());
+        Assert.Equal([2, 3], _unlocked.Order()); // um só veio nos recentes, o outro só na lista; cada um avisado uma vez
+        await _watcher.TickAsync();
+        Assert.Equal(3, _site.Calls.Count);
+        _time.Advance(300);
+        await _watcher.TickAsync(); // automático: a lista completa dispensa os recentes
+        Assert.Equal((2, 1), (Count(Full), Count(Recent)));
+    }
+
+    [Fact]
+    public async Task Falhas_simultaneas_contam_como_uma()
+    {
+        await _watcher.TickAsync();
+        _site.Status = HttpStatusCode.InternalServerError;
+        await _watcher.RefreshAsync();
+        Assert.Equal(3, _errors.Count);
+        Assert.All(_errors, e => Assert.EndsWith(" 30 s", e));
     }
 
     [Fact]

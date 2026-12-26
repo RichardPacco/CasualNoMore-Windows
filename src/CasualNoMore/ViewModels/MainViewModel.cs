@@ -23,12 +23,8 @@ public sealed class MainViewModel : Observable
         Comments = new(watcher, images);
         watcher.Changed += Refresh;
         watcher.Unlocked += OnUnlocked;
-        watcher.Updated += () =>
-        {
-            var now = DateTime.Now;
-            SetStatus(() => Lang.T("updatedAt", now));
-        };
-        watcher.Failed += (error, seconds) => SetStatus(() => Lang.T("retryIn", error.Message, seconds));
+        watcher.Updated += () => SetStatus(() => ""); // o rodapé só fala quando há algo errado
+        watcher.Failed += (error, _) => SetStatus(() => error.Message); // a espera aparece na contagem
         Lang.Changed += OnLanguageChanged;
         Refresh();
     }
@@ -62,7 +58,15 @@ public sealed class MainViewModel : Observable
     public bool NoPins => Pinned.Count == 0;
     public string MissableHint { get; private set; } = "";
     public string RowsHint { get; private set; } = "";
-    public string IntervalText => Lang.T("checkedEvery", Interval.Format(_settings.Data.UnlockSeconds));
+    string _countdown = "";
+    /// <summary>Contagem regressiva do rodapé.</summary>
+    public string Countdown { get => _countdown; private set => Set(ref _countdown, value); }
+
+    public void UpdateCountdown()
+    {
+        var (left, retry) = _watcher.Next();
+        Countdown = Lang.T(retry ? "retryIn" : "nextIn", (int)Math.Ceiling(left.TotalSeconds));
+    }
     public string Status => _status();
     public string Banner => _banner?.Invoke() ?? "";
 
@@ -86,6 +90,7 @@ public sealed class MainViewModel : Observable
     void OnLanguageChanged()
     {
         Refresh();
+        UpdateCountdown();
         Comments.Relabel();
     }
 
@@ -168,8 +173,6 @@ public sealed class MainViewModel : Observable
         _settings.SetPins(_shownGame, pins);
         Refresh();
     }
-
-    public void IntervalsChanged() => Raise(nameof(IntervalText));
 
     void OnUnlocked(IReadOnlyList<Achievement> achievements)
     {

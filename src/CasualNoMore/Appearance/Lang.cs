@@ -62,8 +62,7 @@ public static class Lang
         ["points"] = ("{0:N0} pontos", "{0:N0} points"),
         ["achievements"] = ("{0}/{1} conquistas", "{0}/{1} achievements"),
         ["connecting"] = ("Conectando...", "Connecting..."),
-        ["updatedAt"] = ("Atualizado às {0:HH:mm:ss}", "Updated at {0:h:mm:ss tt}"),
-        ["checkedEvery"] = ("Desbloqueios verificados a cada {0}", "Unlocks checked every {0}"),
+        ["nextIn"] = ("Próxima atualização em {0} s", "Next update in {0} s"),
         ["unlockedOne"] = ("Conquista desbloqueada: {0}", "Achievement unlocked: {0}"),
         ["unlockedMany"] = ("Conquistas desbloqueadas: {0}", "Achievements unlocked: {0}"),
         ["unlockedSoftcore"] = ("Desbloqueio só em softcore (não conta): {0}", "Softcore-only unlock (doesn't count): {0}"),
@@ -75,6 +74,7 @@ public static class Lang
         ["noMatch"] = ("Nenhuma conquista corresponde ao filtro.", "No achievements match the filter."),
         ["noneUnlocked"] = ("Nenhuma conquista desbloqueada ainda.", "No achievements unlocked yet."),
         ["noneLocked"] = ("Nada bloqueado por aqui.", "Nothing locked here."),
+        ["resizeTip"] = ("Arraste para mudar a largura. Clique duplo volta ao padrão.", "Drag to change the width. Double-click to reset."),
         // conquista
         ["pin"] = ("Fixar {0}", "Pin {0}"),
         ["unpin"] = ("Desafixar {0}", "Unpin {0}"),
@@ -152,6 +152,7 @@ public static class Lang
         ["restoreTimes"] = ("Restaurar tempos padrão", "Restore default intervals"),
         ["logout"] = ("Sair da conta", "Log out"),
         ["close"] = ("Fechar", "Close"),
+        ["second"] = ("1 segundo", "1 second"),
         ["seconds"] = ("{0} segundos", "{0} seconds"),
         ["minute"] = ("1 minuto", "1 minute"),
         ["minutes"] = ("{0} minutos", "{0} minutes"),
@@ -162,7 +163,7 @@ public static class Lang
         ["errNetwork"] = ("Sem conexão com o RetroAchievements.", "Couldn't reach RetroAchievements."),
         ["errServer"] = ("O RetroAchievements respondeu com um erro.", "RetroAchievements returned an error."),
         ["errResponse"] = ("Resposta inesperada do RetroAchievements.", "Unexpected response from RetroAchievements."),
-        ["retryIn"] = ("{0} Nova tentativa em {1} s.", "{0} Retrying in {1} s."),
+        ["retryIn"] = ("Nova tentativa em {0} s", "Retrying in {0} s"),
         ["errUnexpected"] = ("Ocorreu um erro inesperado ({0}).", "An unexpected error occurred ({0})."),
     };
 }

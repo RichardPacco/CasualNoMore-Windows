@@ -26,8 +26,10 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
 
     public void Stop() => _stopped = true;
 
-    /// <summary>Chamado a cada segundo; só consulta o que já venceu.</summary>
-    public async Task TickAsync()
+    /// <summary>Chamado várias vezes por segundo; só consulta o que já venceu.</summary>
+    public Task TickAsync() => TickAsync(false);
+
+    async Task TickAsync(bool everything)
     {
         if (_stopped || !Due(_errorAt, _wait)) return;
         var work = new List<Task>();
@@ -36,9 +38,10 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
         if (settings.GameId != 0)
         {
             var id = settings.GameId;
-            if (Game == null || Due(_fullAt, TimeSpan.FromSeconds(settings.FullSeconds)))
-                work.Add(RunAsync($"game{id}", () => LoadGameAsync(id)));
-            else if (Due(_recentAt, TimeSpan.FromSeconds(settings.UnlockSeconds)))
+            var full = Game == null || Due(_fullAt, TimeSpan.FromSeconds(settings.FullSeconds));
+            if (full) work.Add(RunAsync($"game{id}", () => LoadGameAsync(id)));
+            // a lista completa já traz os desbloqueios; os dois juntos só quando o usuário pede
+            if (everything || !full && Due(_recentAt, TimeSpan.FromSeconds(settings.UnlockSeconds)))
                 work.Add(RunAsync("recent", LoadRecentAsync));
         }
         await Task.WhenAll(work);
@@ -57,13 +60,13 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
         return true;
     }
 
-    /// <summary>Consulta tudo agora: perfil e lista completa do jogo.</summary>
+    /// <summary>Consulta tudo agora: perfil, lista completa do jogo e desbloqueios recentes.</summary>
     public Task RefreshAsync()
     {
         if (MustWait()) return Task.CompletedTask;
         _errorAt = null;
         _profileAt = _fullAt = _recentAt = null;
-        return TickAsync();
+        return TickAsync(true);
     }
 
     public Task WatchAsync(int gameId)
@@ -78,6 +81,22 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
     public Task FollowAsync() =>
         settings.FollowCurrent && Profile is { LastGameId: > 0 } p && p.LastGameId != settings.GameId
             ? WatchAsync(p.LastGameId) : Task.CompletedTask;
+
+    /// <summary>
+    /// Quanto falta para a próxima verificação de desbloqueios (sem jogo, do perfil). Retry: está esperando depois
+    /// de um erro. Zero: consultando agora.
+    /// </summary>
+    public (TimeSpan Left, bool Retry) Next()
+    {
+        TimeSpan Left(long? since, TimeSpan interval) =>
+            since is { } s && interval - _time.GetElapsedTime(s) is { Ticks: > 0 } left ? left : TimeSpan.Zero;
+
+        if (Left(_errorAt, _wait) is { Ticks: > 0 } wait) return (wait, true);
+        if (settings.GameId == 0) return (Left(_profileAt, TimeSpan.FromSeconds(settings.ProfileSeconds)), false);
+        var recent = Left(_recentAt, TimeSpan.FromSeconds(settings.UnlockSeconds));
+        var full = Left(_fullAt, TimeSpan.FromSeconds(settings.FullSeconds)); // também traz os desbloqueios
+        return (recent < full ? recent : full, false);
+    }
 
     bool Due(long? since, TimeSpan interval) => since is not { } s || _time.GetElapsedTime(s) >= interval;
 
@@ -104,7 +123,8 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
             AuthFailed?.Invoke();
             return;
         }
-        _errors++;
+        // Consultas simultâneas que falham juntas contam como um erro só.
+        if (Due(_errorAt, _wait)) _errors++;
         _lastError = e;
         var backoff = TimeSpan.FromSeconds(Math.Min(15 * Math.Pow(2, _errors), MaxBackoff.TotalSeconds));
         _wait = e.RetryAfter > backoff ? e.RetryAfter : backoff;
@@ -136,10 +156,12 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
 
     async Task LoadRecentAsync()
     {
+        // Conta desde o pedido, não desde a resposta: senão 1 segundo viraria 1 segundo + a demora do site.
+        var asked = _time.GetTimestamp();
         var recent = await api.RecentUnlocksAsync(LookbackMinutes);
         if (_stopped) return;
         _recent = recent;
-        _recentAt = _time.GetTimestamp();
+        _recentAt = asked;
         if (Game is not { } game) return;
         var before = game.States();
         game.ApplyRecent(recent);

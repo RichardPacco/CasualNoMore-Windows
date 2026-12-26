@@ -38,8 +38,9 @@ public class SettingsTests
     }
 
     [Theory]
-    [InlineData("{quebrado", 15)]
-    [InlineData("{\"UnlockSeconds\":0,\"Pins\":null}", 5)]
+    [InlineData("{quebrado", 5)]
+    [InlineData("{\"UnlockSeconds\":300}", 30)]
+    [InlineData("{\"UnlockSeconds\":0,\"Pins\":null}", 1)]
     public void Arquivo_ruim_nao_derruba(string content, int unlock)
     {
         using var folder = new TempFolder();
@@ -48,6 +49,15 @@ public class SettingsTests
         Assert.Equal(unlock, settings.Data.UnlockSeconds);
         settings.TogglePin(1, 2);
         Assert.Equal([2], new Settings(folder.Path).PinsOf(1));
+    }
+
+    [Fact]
+    public void Larguras_absurdas_voltam_a_um_limite()
+    {
+        using var folder = new TempFolder();
+        File.WriteAllText(Path.Combine(folder.Path, "desktop.json"), """{"ListSplit":7,"CommentsWidth":-5}""");
+        var data = new Settings(folder.Path).Data;
+        Assert.Equal((0.9, 200.0), (data.ListSplit, data.CommentsWidth));
     }
 
     [Fact]

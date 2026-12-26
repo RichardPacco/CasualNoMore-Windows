@@ -12,6 +12,7 @@ sealed class FakeSite : HttpMessageHandler
     public List<string> Calls { get; } = [];
     public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
     public bool Offline { get; set; }
+    public Action<string>? OnCall { get; set; }
     public int LastGame { get; set; } = 1;
     public List<object> Recent { get; } = [];
     public Dictionary<int, List<object>> Comments { get; } = [];
@@ -42,11 +43,12 @@ sealed class FakeSite : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        await Task.Yield();
+        // Sem trocar de thread: o Watcher é de uma thread só, como no app. Para atrasar uma resposta, use Gates.
         if (Offline) throw new HttpRequestException("falha em " + request.RequestUri);
         var query = HttpUtility.ParseQueryString(request.RequestUri!.Query);
         var name = request.RequestUri.AbsolutePath.Split("API_")[^1].Replace(".php", "");
         lock (Calls) Calls.Add(name);
+        OnCall?.Invoke(name);
         if (query["y"] != Key) return new(HttpStatusCode.Unauthorized);
         if (Status != HttpStatusCode.OK)
         {

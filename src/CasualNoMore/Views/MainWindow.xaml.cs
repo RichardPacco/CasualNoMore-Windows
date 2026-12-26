@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Media;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -14,7 +15,7 @@ public partial class MainWindow : Window
     readonly Settings _settings;
     readonly ImageCache _images;
     readonly MainViewModel _model;
-    readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly DispatcherTimer _bannerTimer = new() { Interval = TimeSpan.FromSeconds(12) };
 
     /// <summary>Pede para voltar à tela de entrada, com uma mensagem opcional.</summary>
@@ -26,19 +27,92 @@ public partial class MainWindow : Window
         InitializeComponent();
         Theme.Attach(this);
         DataContext = _model = new MainViewModel(watcher, settings, images);
+        // Tela menor que o tamanho padrão (ex.: 720p): cabe na área livre, sem ficar atrás da barra de tarefas.
+        (Width, Height) = (Math.Min(Width, SystemParameters.WorkArea.Width), Math.Min(Height, SystemParameters.WorkArea.Height));
         RestorePosition();
+        ApplyWidths();
+        _model.Comments.PropertyChanged += (_, _) => { if (_model.Comments.IsOpen != CommentsColumn.MaxWidth > 0) ApplyWidths(); };
         _model.Celebrate += Celebrate;
         watcher.AuthFailed += () => LogoutRequested?.Invoke("keyRevoked");
         _bannerTimer.Tick += (_, _) => { _bannerTimer.Stop(); _model.HideBanner(); };
-        _tick.Tick += async (_, _) => await _watcher.TickAsync();
+        _tick.Tick += async (_, _) =>
+        {
+            _model.UpdateCountdown();
+            await _watcher.TickAsync();
+        };
         Loaded += async (_, _) => { _tick.Start(); await _watcher.TickAsync(); };
     }
 
-    /// <summary>Com os comentários abertos ou a janela pequena, menos fixadas por linha e sem tomar o lugar das listas.</summary>
+    // ---------- largura das áreas ----------
+
+    const double MinLists = 280 + 16 + 320, MinComments = 280;
+
+    public static readonly DependencyProperty CompactProperty =
+        DependencyProperty.Register(nameof(Compact), typeof(bool), typeof(MainWindow));
+
+    /// <summary>Pouca altura (tela de 720p): cartões fixados menores.</summary>
+    public bool Compact { get => (bool)GetValue(CompactProperty); set => SetValue(CompactProperty, value); }
+
+    void ApplyWidths()
+    {
+        MissableColumn.Width = new(_settings.Data.ListSplit, GridUnitType.Star);
+        RowsColumn.Width = new(1 - _settings.Data.ListSplit, GridUnitType.Star);
+        var open = _model.Comments.IsOpen;
+        // A largura escolhida fica salva mesmo quando a janela não a comporta no momento.
+        var room = Math.Max(MinComments, Body.ActualWidth - MinLists - CommentsSplitter.Width);
+        CommentsColumn.MinWidth = open ? MinComments : 0;
+        CommentsColumn.MaxWidth = open ? room : 0;
+        CommentsColumn.Width = new(open ? Math.Clamp(_settings.Data.CommentsWidth, MinComments, room) : 0);
+    }
+
+    void Splitter_Moved(object sender, RoutedEventArgs e)
+    {
+        UpdateLayout(); // o último movimento ainda pode não ter sido aplicado
+        if (sender == CommentsSplitter) _settings.Data.CommentsWidth = CommentsColumn.ActualWidth;
+        else _settings.Data.ListSplit = MissableColumn.ActualWidth / (MissableColumn.ActualWidth + RowsColumn.ActualWidth);
+        _settings.Save();
+    }
+
+    void Splitter_Reset(object sender, RoutedEventArgs e)
+    {
+        if (sender == CommentsSplitter) _settings.Data.CommentsWidth = Settings.DefaultComments;
+        else _settings.Data.ListSplit = Settings.DefaultSplit;
+        _settings.Save();
+        ApplyWidths();
+    }
+
+    void Body_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyWidths();
+
     void Lists_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         PinnedCards.Tag = Math.Clamp((int)(Lists.ActualWidth / 330), 1, 3);
-        PinnedScroll.MaxHeight = Math.Clamp(Lists.ActualHeight * 0.36, 150, 236);
+        PinnedScroll.MaxHeight = Compact ? 138 : Math.Clamp(Lists.ActualHeight * 0.36, 150, 236);
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo info)
+    {
+        base.OnRenderSizeChanged(info);
+        var compact = ActualHeight < 780;
+        if (compact == Compact) return;
+        Compact = compact;
+        // Aperta as margens para sobrar altura para as listas.
+        GameBar.Padding = new(20, compact ? 6 : 10, 20, compact ? 6 : 10);
+        GameIconBox.Width = GameIconBox.Height = compact ? 56 : 64;
+        Body.Margin = new(20, compact ? 10 : 16, 20, compact ? 6 : 10);
+        Options.Margin = new(20, 0, 20, compact ? 5 : 10);
+        PinnedArea.Padding = new(compact ? 10 : 14);
+        PinnedArea.Margin = new(0, 0, 0, compact ? 10 : 16);
+        MissableArea.Padding = RowsArea.Padding = compact ? new(10, 8, 4, 10) : new(14, 14, 4, 14);
+    }
+
+    /// <summary>Lista estreita: o filtro desce para a linha de baixo.</summary>
+    void RowsArea_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = RowsArea.ActualWidth < 480;
+        Grid.SetRow(FilterArea, narrow ? 1 : 0);
+        Grid.SetColumn(FilterArea, narrow ? 0 : 1);
+        Grid.SetColumnSpan(FilterArea, narrow ? 2 : 1);
+        FilterArea.Margin = new(0, narrow ? 8 : 0, 0, 0);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -66,7 +140,6 @@ public partial class MainWindow : Window
     {
         var window = new SettingsWindow(_settings) { Owner = this };
         window.ShowDialog();
-        _model.IntervalsChanged();
         if (window.LogoutRequested) LogoutRequested?.Invoke(null);
     }
 

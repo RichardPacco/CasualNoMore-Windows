@@ -140,7 +140,7 @@ public partial class SettingsWindow : Window
     {
         _filling = true;
         var data = _settings.Data;
-        Fill(UnlockBox, data.UnlockSeconds, 5, 10, 15, 20, 30, 60, 120, 300);
+        Fill(UnlockBox, data.UnlockSeconds, 1, 2, 3, 5, 10, 15, 20, 30);
         Fill(ProfileBox, data.ProfileSeconds, 15, 30, 60, 120, 300);
         Fill(FullBox, data.FullSeconds, 60, 120, 300, 600, 900, 1800);
         RestoreTimes.Visibility = (data.UnlockSeconds, data.ProfileSeconds, data.FullSeconds)

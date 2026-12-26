@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -81,7 +82,7 @@ public class UiTests
             .. Enumerable.Range(1, 14).Select(i => FakeSite.Comment($"Jogador{i}", "Dica: salve antes de entrar na fase, porque depois não dá para voltar.", "2025-03-10T09:00:00Z")),
         ];
         var card = Find<AchievementCard>(window, c => c.DataContext == model.Pinned[0]);
-        Click(Find<System.Windows.Controls.Primitives.ToggleButton>(card, _ => true), Mouse.MouseUpEvent);
+        Click(Find<ToggleButton>(card, _ => true), Mouse.MouseUpEvent);
         Assert.False(model.Comments.IsOpen);
         Click(card, Mouse.MouseUpEvent);
         Wait(() => model.Comments.Items.Count == 10);
@@ -103,7 +104,7 @@ public class UiTests
         _ = model.RefreshNowAsync();
         Pause(1100);
         Assert.Equal((true, "Atualizando..."), (model.IsRefreshing, model.RefreshText));
-        Assert.Equal(calls + 2, site.Calls.Count);
+        Assert.Equal(calls + 3, site.Calls.Count);
         var angle = spin.Angle;
         Pause(150);
         if (SystemParameters.ClientAreaAnimation) Assert.NotEqual(angle, spin.Angle);
@@ -164,6 +165,7 @@ public class UiTests
             model.Comments.Close();
         }
 
+        CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
         CheckSettings(window, model, settings, folder.Path, shots);
 
         var picker = Show(new GameWindow(watcher.Api, settings, images));
@@ -191,6 +193,127 @@ public class UiTests
         window.Close();
     }
 
+    /// <summary>
+    /// 720p e 1080p, tela cheia e com a barra de tarefas (40 px), com e sem comentários e com as divisórias no mínimo,
+    /// no padrão e no máximo: nada cortado, nada sobreposto e pelo menos um cartão inteiro em cada lista.
+    /// </summary>
+    static void CheckLayouts(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string folder, string? shots)
+    {
+        T Find<T>(string name) => (T)window.FindName(name);
+        var (list, side) = (Find<GridSplitter>("ListSplitter"), Find<GridSplitter>("CommentsSplitter"));
+        site.Games[4] = Enumerable.Range(1, 40).Select(i => FakeSite.Item(i, i % 3 == 0 ? "missable" : "progression",
+            title: i % 2 == 0 ? $"Conquista de nome bem comprido, número {i}" : $"Conquista {i}",
+            description: "Termine a fase sem perder nenhuma vida e sem usar itens de cura, na dificuldade mais alta", points: 10,
+            hardcore: i % 5 == 0 ? "2026-01-01 10:00:00" : null)).ToList();
+        site.Comments[1] = Enumerable.Range(1, 25).Select(i => FakeSite.Comment($"Jogador{i}", "Um comentário de tamanho comum, com uma dica sobre a fase.")).ToList();
+        model.HideUnlocked = false;
+        _ = watcher.WatchAsync(4);
+        Wait(() => model.Rows.Count > 20);
+        foreach (var item in model.Rows.Take(3).ToList()) model.TogglePin(item);
+
+        foreach (var (width, height) in new[] { (1280, 680), (1280, 720), (1920, 1040), (1920, 1080) })
+        {
+            (window.Width, window.Height) = (width, height);
+            foreach (var comments in new[] { false, true })
+            {
+                if (comments) _ = model.Comments.OpenAsync(model.Rows[0]); else model.Comments.Close();
+                Wait(() => !comments || model.Comments.Items.Count == 10);
+                Pause(60);
+                var name = $"{width}x{height}{(comments ? " com comentários" : "")}";
+                Assert.Equal(((double)width, (double)height), (window.ActualWidth, window.ActualHeight));
+                CheckFits(window, comments, name + " padrão");
+                if (shots != null) Save(window, shots, $"tela_{width}x{height}{(comments ? "_comentarios" : "")}");
+                foreach (var pixels in new[] { -3000, 3000 })
+                {
+                    var before = Find<FrameworkElement>("MissableArea").ActualWidth;
+                    Drag(list, pixels);
+                    if (comments) Drag(side, pixels);
+                    Assert.True(pixels < 0 == Find<FrameworkElement>("MissableArea").ActualWidth < before, name);
+                    CheckFits(window, comments, $"{name} arrastado {pixels}");
+                    if (shots != null && comments && height is 680 or 1040) Save(window, shots, $"tela_{width}x{height}_arrastado{pixels}");
+                    DoubleClick(list);
+                    DoubleClick(side);
+                }
+            }
+        }
+
+        // a largura escolhida fica salva, sobrevive a fechar o painel e a uma janela menor
+        var start = Find<FrameworkElement>("CommentsArea").ActualWidth;
+        Drag(side, -200);
+        Assert.Equal((350.0, 550.0), (start, Find<FrameworkElement>("CommentsArea").ActualWidth));
+        Drag(list, 100);
+        var chosen = Find<FrameworkElement>("CommentsArea").ActualWidth;
+        Assert.Equal(550, chosen, 1.0);
+        Assert.Equal(chosen, new Settings(folder).Data.CommentsWidth, 1.0);
+        Assert.True(new Settings(folder).Data.ListSplit > Settings.DefaultSplit);
+        model.Comments.Close();
+        window.Width = window.MinWidth;
+        _ = model.Comments.OpenAsync(model.Rows[0]);
+        Pause(60);
+        CheckFits(window, true, "janela mínima com painel largo");
+        Assert.True(Find<FrameworkElement>("CommentsArea").ActualWidth < chosen);
+        window.Width = 1920;
+        Pause(60);
+        Assert.Equal(chosen, Find<FrameworkElement>("CommentsArea").ActualWidth, 1.0);
+        DoubleClick(side);
+        Assert.Equal(Settings.DefaultComments, Find<FrameworkElement>("CommentsArea").ActualWidth, 1.0);
+        DoubleClick(list);
+        model.Comments.Close();
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count is > 0 and < 10);
+    }
+
+    static void Drag(GridSplitter splitter, double pixels)
+    {
+        splitter.RaiseEvent(new DragStartedEventArgs(0, 0));
+        splitter.RaiseEvent(new DragDeltaEventArgs(pixels, 0));
+        splitter.RaiseEvent(new DragCompletedEventArgs(pixels, 0, false));
+        Pause(40);
+    }
+
+    static void DoubleClick(GridSplitter splitter)
+    {
+        splitter.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Control.MouseDoubleClickEvent });
+        Pause(40);
+    }
+
+    static void CheckFits(MainWindow window, bool comments, string where)
+    {
+        var root = (FrameworkElement)window.Content;
+        FrameworkElement Get(string name) => (FrameworkElement)window.FindName(name);
+        Rect Area(FrameworkElement e, Visual? to = null) => e.TransformToAncestor(to ?? root).TransformBounds(new Rect(e.RenderSize));
+        var names = new List<string> { "MissableArea", "RowsArea", "Tabs", "FilterArea", "PinnedScroll" };
+        if (comments) names.Add("CommentsArea");
+        var screen = new Rect(root.RenderSize);
+        screen.Inflate(0.5, 0.5);
+        foreach (var name in names)
+            Assert.True(screen.Contains(Area(Get(name))), $"{where}: {name} fora da janela {Area(Get(name))} de {screen}");
+        void Apart(string left, string right) =>
+            Assert.True(Area(Get(left)).Right <= Area(Get(right)).Left + 0.5, $"{where}: {left} por cima de {right}");
+        Apart("MissableArea", "RowsArea");
+        if (comments) Apart("RowsArea", "CommentsArea");
+        Assert.True(!Area(Get("Tabs")).IntersectsWith(Area(Get("FilterArea"))) || Area(Get("Tabs")).Right <= Area(Get("FilterArea")).Left + 0.5
+            || Area(Get("Tabs")).Bottom <= Area(Get("FilterArea")).Top + 0.5, $"{where}: abas sobre o filtro");
+        Assert.True(Get("FilterArea").ActualWidth >= 120, $"{where}: filtro com {Get("FilterArea").ActualWidth}");
+        Assert.True(Area(Get("Tabs")).Right <= Area(Get("RowsArea")).Right, $"{where}: abas cortadas");
+        // Listas: o primeiro cartão inteiro visível. Com a divisória no extremo ou os comentários abertos em 720p,
+        // o texto quebra em mais linhas; aí basta aparecer a maior parte dele (o resto rola).
+        var tight = where.Contains("arrastado") || where.Contains("mínima") || comments && window.ActualHeight < 780;
+        foreach (var name in new[] { "MissableList", "RowsList" })
+        {
+            var list = Area(Get(name));
+            var card = Find<AchievementCard>(Get(name), _ => true);
+            var area = Area(card);
+            Assert.True(area.Right <= list.Right + 0.5, $"{where}: cartão mais largo que {name} ({area.Left:0}-{area.Right:0} em {list.Left:0}-{list.Right:0}; pede {card.DesiredSize.Width:0}; "
+                + string.Join(" ", FindAll<AchievementCard>(Get(name)).Select(c => $"{((AchievementItem)c.DataContext).Id}:{c.DesiredSize.Width:0}/{c.ActualWidth:0}")) + ")");
+            var visible = (Math.Min(area.Bottom, list.Bottom) - area.Top) / area.Height;
+            Assert.True(visible >= (tight ? 0.7 : 0.995), $"{where}: só {visible:P0} do cartão visível em {name} (lista {list.Height:0}, cartão {area.Width:0}x{area.Height:0})");
+            // texto com largura legível
+            var text = Find<TextBlock>(card, t => t.Text == ((AchievementItem)card.DataContext).Description);
+            Assert.True(text.ActualWidth >= 125, $"{where}: descrição com {text.ActualWidth:0} de largura em {name}");
+        }
+    }
+
     static void CheckSettings(MainWindow window, MainViewModel model, Settings settings, string folder, string? shots)
     {
         Settings Saved() => new(folder);
@@ -200,20 +323,22 @@ public class UiTests
         if (shots != null) Save(options, shots, "settings");
 
         // tempo de atualização: vale na hora, sem botão de salvar
-        Find<ComboBox>("UnlockBox").SelectedItem = new Interval(5);
-        model.IntervalsChanged();
-        Assert.Equal(5, Saved().Data.UnlockSeconds);
-        Assert.EndsWith("5 segundos", model.IntervalText);
+        Assert.Equal([1, 2, 3, 5, 10, 15, 20, 30], Find<ComboBox>("UnlockBox").Items.Cast<Interval>().Select(i => i.Seconds));
+        Assert.Equal(new Interval(5), Find<ComboBox>("UnlockBox").SelectedItem);
+        Find<ComboBox>("UnlockBox").SelectedItem = new Interval(2);
+        Assert.Equal(2, Saved().Data.UnlockSeconds);
+        Assert.Equal("2 segundos", new Interval(settings.Data.UnlockSeconds).ToString());
+        Wait(() => model.Countdown is "Próxima atualização em 2 s" or "Próxima atualização em 1 s"); // o novo tempo já vale
 
         // idioma: textos das telas, dos cartões, dos horários e das listas
         Find<LanguageSelector>("Languages").En.IsChecked = true;
         Assert.Equal("en", Saved().Data.Language);
         Assert.Equal("Settings", options.Title);
-        Assert.EndsWith("5 seconds", model.IntervalText);
-        Assert.StartsWith("Updated at", model.Status);
+        Assert.StartsWith("Next update in ", model.Countdown);
+        Assert.Equal("", model.Status);
         Assert.Equal("Locked", model.Rows[0].Status);
         Assert.Contains("achievements", model.DoneText);
-        Assert.Equal("5 seconds", Find<ComboBox>("UnlockBox").SelectedItem!.ToString());
+        Assert.Equal("2 seconds", Find<ComboBox>("UnlockBox").SelectedItem!.ToString());
 
         // cores: fundo fixo ignora o Windows; a barra escolhe o tom; a branca fica fora dela
         options.Pick(background: "forest");
@@ -250,11 +375,13 @@ public class UiTests
         Pause(500);
     }
 
-    static T Find<T>(DependencyObject root, Func<T, bool> match) where T : DependencyObject
+    static T Find<T>(DependencyObject root, Func<T, bool> match) where T : DependencyObject => FindAll<T>(root).First(match);
+
+    static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
     {
         IEnumerable<DependencyObject> All(DependencyObject node) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(node))
             .Select(i => VisualTreeHelper.GetChild(node, i)).SelectMany(c => All(c).Prepend(c));
-        return All(root).OfType<T>().First(match);
+        return All(root).OfType<T>();
     }
 
     static void Click(UIElement target, RoutedEvent routed) =>
@@ -264,6 +391,15 @@ public class UiTests
     {
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         (window.Left, window.Top, window.ShowActivated, window.ShowInTaskbar) = (-6000, -6000, false, false);
+        // Sem isto o Windows não deixa a janela passar do tamanho do monitor (o do GitHub é pequeno).
+        window.SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)!.AddHook(
+            (nint h, int message, nint w, nint l, ref bool handled) =>
+            {
+                if (message != 0x0024) return 0; // WM_GETMINMAXINFO: tamanho mínimo e máximo ao arrastar
+                foreach (var (offset, value) in new[] { (24, 100), (28, 100), (32, 5000), (36, 5000) }) Marshal.WriteInt32(l, offset, value);
+                handled = true;
+                return 0;
+            });
         window.Show();
         return window;
     }

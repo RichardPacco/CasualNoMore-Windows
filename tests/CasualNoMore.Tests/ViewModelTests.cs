@@ -105,6 +105,41 @@ public sealed class ViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Contagem_regressiva_acompanha_a_proxima_consulta_e_a_espera_por_erro()
+    {
+        var time = new FakeTime();
+        _settings.Data.UnlockSeconds = 5;
+        _settings.Data.FullSeconds = 60;
+        var watcher = new Watcher(new ApiClient("jogador", FakeSite.Key, _site), _settings.Data, time);
+        var model = new MainViewModel(watcher, _settings, new ImageCache(_folder.Path, _site));
+        string Now() { model.UpdateCountdown(); return model.Countdown; }
+        await watcher.TickAsync();
+        Assert.Equal("Próxima atualização em 5 s", Now());
+        time.Advance(3.2);
+        Assert.Equal("Próxima atualização em 2 s", Now());
+        time.Advance(5);
+        Assert.Equal("Próxima atualização em 0 s", Now());
+        await watcher.TickAsync();
+        Assert.Equal("Próxima atualização em 5 s", Now());
+        time.Advance(49);
+        await watcher.TickAsync();
+        Assert.Equal("Próxima atualização em 3 s", Now()); // a lista completa vence antes
+        _site.Status = System.Net.HttpStatusCode.TooManyRequests;
+        time.Advance(3);
+        await watcher.TickAsync();
+        Assert.Equal(("Nova tentativa em 77 s", "Limite de consultas do site atingido."), (Now(), model.Status));
+        time.Advance(70);
+        Assert.Equal("Nova tentativa em 7 s", Now());
+        Lang.Use("en");
+        Assert.Equal("Retrying in 7 s", model.Countdown);
+        _site.Status = System.Net.HttpStatusCode.OK;
+        time.Advance(7);
+        await watcher.TickAsync();
+        Assert.Equal("", model.Status); // voltou: o motivo do erro some
+        model.Detach();
+    }
+
+    [Fact]
     public async Task Atividade_so_aparece_no_jogo_que_esta_rodando()
     {
         await _watcher.TickAsync();
@@ -125,6 +160,7 @@ public sealed class ViewModelTests : IDisposable
     }
 
     [Theory]
+    [InlineData(1, "1 segundo", "1 second")]
     [InlineData(5, "5 segundos", "5 seconds")]
     [InlineData(60, "1 minuto", "1 minute")]
     [InlineData(90, "90 segundos", "90 seconds")]

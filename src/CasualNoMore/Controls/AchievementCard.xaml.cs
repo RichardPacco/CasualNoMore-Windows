@@ -9,13 +9,38 @@ public partial class AchievementCard : UserControl
     public static readonly DependencyProperty BadgeSizeProperty = Register(nameof(BadgeSize), 48.0);
     public static readonly DependencyProperty TitleSizeProperty = Register(nameof(TitleSize), 15.0);
 
+    public static readonly DependencyProperty DescriptionHeightProperty = Register(nameof(DescriptionHeight), double.PositiveInfinity);
+
     static DependencyProperty Register(string name, double value) =>
         DependencyProperty.Register(name, typeof(double), typeof(AchievementCard), new PropertyMetadata(value));
 
     public double BadgeSize { get => (double)GetValue(BadgeSizeProperty); set => SetValue(BadgeSizeProperty, value); }
     public double TitleSize { get => (double)GetValue(TitleSizeProperty); set => SetValue(TitleSizeProperty, value); }
 
+    /// <summary>Altura máxima da descrição; o que não couber fica na dica do mouse.</summary>
+    public double DescriptionHeight { get => (double)GetValue(DescriptionHeightProperty); set => SetValue(DescriptionHeightProperty, value); }
+
     public AchievementCard() => InitializeComponent();
+
+    /// <summary>Estreito: porcentagens embaixo do texto e alfinete embaixo do ícone, para o texto não ficar espremido.</summary>
+    protected override Size MeasureOverride(Size available)
+    {
+        // Pelo espaço disponível: a largura final já vem empurrada pelo conteúdo.
+        SetNarrow(available.Width < 320);
+        return base.MeasureOverride(available);
+    }
+
+    bool _narrow;
+
+    void SetNarrow(bool narrow)
+    {
+        if (narrow == _narrow) return;
+        _narrow = narrow;
+        RaritySide.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        RarityBelow.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumn(Pin, narrow ? 0 : 3);
+        Grid.SetRow(Pin, narrow ? 1 : 0);
+    }
 
     MainViewModel? Main => Window.GetWindow(this)?.DataContext as MainViewModel;
 

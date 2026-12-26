@@ -31,6 +31,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
       <!-- Ícone: borda na cor da raridade; apagado e com cadeado se bloqueada -->
       <Border Width="{Binding BadgeSize, ElementName=Self}" Height="{Binding BadgeSize, ElementName=Self}" CornerRadius="12"
               BorderThickness="2" BorderBrush="{Binding Foreground, ElementName=Self}" Background="{DynamicResource Panel}" VerticalAlignment="Top">
@@ -54,10 +55,11 @@
           </Border>
         </Grid>
       </Border>
-      <StackPanel Grid.Column="1" Margin="12,0,10,0">
+      <StackPanel Grid.Column="1" Grid.RowSpan="2" Margin="12,0,10,0">
         <TextBlock Text="{Binding Title}" FontSize="{Binding TitleSize, ElementName=Self}" FontWeight="SemiBold"
                    Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding Description}" FontSize="13" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,3,0,4" />
+        <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" FontSize="13" Foreground="{DynamicResource Soft}" TextWrapping="Wrap"
+                   TextTrimming="CharacterEllipsis" MaxHeight="{Binding DescriptionHeight, ElementName=Self}" Margin="0,3,0,4" />
         <TextBlock Text="{Binding Status}" FontSize="12" FontWeight="Medium" TextWrapping="Wrap">
           <TextBlock.Style>
             <Style TargetType="TextBlock">
@@ -66,7 +68,7 @@
             </Style>
           </TextBlock.Style>
         </TextBlock>
-        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+        <WrapPanel Orientation="Horizontal" Margin="0,5,0,0">
           <TextBlock Text="{Binding Points}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Gold}" VerticalAlignment="Center" />
           <ContentControl Content="{Binding Type}" Focusable="False" Margin="8,0,0,0">
             <ContentControl.ContentTemplate>
@@ -98,13 +100,18 @@
               </DataTemplate>
             </ContentControl.ContentTemplate>
           </ContentControl>
+        </WrapPanel>
+        <!-- Cartão estreito: as porcentagens descem para cá -->
+        <StackPanel x:Name="RarityBelow" Orientation="Horizontal" Margin="0,5,0,0" Visibility="Collapsed">
+          <TextBlock Text="{Binding Rarity}" Foreground="{Binding Foreground, ElementName=Self}" FontSize="12" FontWeight="SemiBold" ToolTip="{DynamicResource T_rarityTip}" />
+          <TextBlock Text="{Binding RarityHardcore}" Foreground="{DynamicResource Gold}" FontSize="12" FontWeight="SemiBold" Margin="10,0,0,0" ToolTip="{DynamicResource T_hardcoreTip}" />
         </StackPanel>
       </StackPanel>
-      <StackPanel Grid.Column="2" Margin="0,2,8,0">
+      <StackPanel x:Name="RaritySide" Grid.Column="2" Grid.RowSpan="2" Margin="0,2,8,0">
         <TextBlock Text="{Binding Rarity}" Foreground="{Binding Foreground, ElementName=Self}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" ToolTip="{DynamicResource T_rarityTip}" />
         <TextBlock Text="{Binding RarityHardcore}" Foreground="{DynamicResource Gold}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,4,0,0" ToolTip="{DynamicResource T_hardcoreTip}" />
       </StackPanel>
-      <ToggleButton Grid.Column="3" Width="36" Height="36" Padding="0" VerticalAlignment="Top" Click="Pin_Click"
+      <ToggleButton x:Name="Pin" Grid.Column="3" Width="36" Height="36" Padding="0" VerticalAlignment="Top" Click="Pin_Click"
                     IsChecked="{Binding IsPinned, Mode=OneWay}" ToolTip="{Binding PinLabel}" AutomationProperties.Name="{Binding PinLabel}">
         <ToggleButton.Template>
           <ControlTemplate TargetType="ToggleButton">
