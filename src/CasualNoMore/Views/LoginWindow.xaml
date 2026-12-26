@@ -1,0 +1,23 @@
+<Window x:Class="CasualNoMore.LoginWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/CasualNoMore;component/Assets/app.ico" Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}"
+        FontFamily="{StaticResource Body}" FontSize="14" ShowInTaskbar="True"
+        xmlns:local="clr-namespace:CasualNoMore" Title="{DynamicResource T_login}" Width="460" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+  <StackPanel Margin="24">
+    <DockPanel Margin="0,0,0,10" LastChildFill="False">
+      <local:LanguageSelector x:Name="Languages" DockPanel.Dock="Right" />
+      <TextBlock Text="{DynamicResource T_user}" VerticalAlignment="Bottom" />
+    </DockPanel>
+    <TextBox x:Name="UserBox" AutomationProperties.Name="{DynamicResource T_user}" />
+    <TextBlock Text="Web API Key" Margin="0,14,0,6" />
+    <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Web API Key" />
+    <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Soft}" Margin="0,12">
+      <Run Text="{DynamicResource T_keyHelp1}" /><Hyperlink Click="Link_Click" Foreground="{DynamicResource Accent}"><Run Text="{DynamicResource T_keyHelp2}" /></Hyperlink><Run Text="{DynamicResource T_keyHelp3}" />
+    </TextBlock>
+    <CheckBox x:Name="Remember" Content="{DynamicResource T_remember}" IsChecked="True" />
+    <TextBlock x:Name="Message" Style="{StaticResource Hint}" Foreground="{DynamicResource Danger}" Margin="0,10,0,0" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+      <Button x:Name="Enter" Content="{DynamicResource T_enter}" IsDefault="True" Click="Enter_Click" MinWidth="96" Style="{StaticResource Primary}" />
+      <Button Content="{DynamicResource T_cancel}" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+    </StackPanel>
+  </StackPanel>
+</Window>

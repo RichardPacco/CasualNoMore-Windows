@@ -1,0 +1,158 @@
+namespace CasualNoMore;
+
+/// <summary>Decide o que consultar e quando, e detecta desbloqueios. Usar sempre na mesma thread.</summary>
+public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? time = null)
+{
+    const int LookbackMinutes = 20;
+    static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(5);
+    readonly TimeProvider _time = time ?? TimeProvider.System;
+    readonly HashSet<string> _busy = [];
+    List<RecentUnlock> _recent = [];
+    long? _profileAt, _fullAt, _recentAt, _errorAt;
+    TimeSpan _wait;
+    int _errors;
+    ApiException? _lastError;
+    bool _stopped;
+
+    public ApiClient Api => api;
+    public Game? Game { get; private set; }
+    public Profile? Profile { get; private set; }
+
+    public event Action? Changed;
+    public event Action<IReadOnlyList<Achievement>>? Unlocked;
+    public event Action? Updated;
+    public event Action<ApiException, int>? Failed;
+    public event Action? AuthFailed;
+
+    public void Stop() => _stopped = true;
+
+    /// <summary>Chamado a cada segundo; só consulta o que já venceu.</summary>
+    public async Task TickAsync()
+    {
+        if (_stopped || !Due(_errorAt, _wait)) return;
+        var work = new List<Task>();
+        if (Due(_profileAt, TimeSpan.FromSeconds(settings.ProfileSeconds)))
+            work.Add(RunAsync("profile", LoadProfileAsync));
+        if (settings.GameId != 0)
+        {
+            var id = settings.GameId;
+            if (Game == null || Due(_fullAt, TimeSpan.FromSeconds(settings.FullSeconds)))
+                work.Add(RunAsync($"game{id}", () => LoadGameAsync(id)));
+            else if (Due(_recentAt, TimeSpan.FromSeconds(settings.UnlockSeconds)))
+                work.Add(RunAsync("recent", LoadRecentAsync));
+        }
+        await Task.WhenAll(work);
+    }
+
+    /// <summary>
+    /// O site pediu para esperar? Então avisa quanto falta e não consulta. Outros erros (internet) não
+    /// impedem uma atualização pedida pelo usuário.
+    /// </summary>
+    public bool MustWait()
+    {
+        if (_lastError?.Kind != ApiErrorKind.RateLimit || _errorAt is not { } at) return false;
+        var left = _wait - _time.GetElapsedTime(at);
+        if (left <= TimeSpan.Zero) return false;
+        Failed?.Invoke(_lastError, (int)Math.Ceiling(left.TotalSeconds));
+        return true;
+    }
+
+    /// <summary>Consulta tudo agora: perfil e lista completa do jogo.</summary>
+    public Task RefreshAsync()
+    {
+        if (MustWait()) return Task.CompletedTask;
+        _errorAt = null;
+        _profileAt = _fullAt = _recentAt = null;
+        return TickAsync();
+    }
+
+    public Task WatchAsync(int gameId)
+    {
+        if (gameId == settings.GameId && Game != null) return Task.CompletedTask;
+        settings.GameId = gameId;
+        Game = null;
+        Changed?.Invoke();
+        return TickAsync();
+    }
+
+    public Task FollowAsync() =>
+        settings.FollowCurrent && Profile is { LastGameId: > 0 } p && p.LastGameId != settings.GameId
+            ? WatchAsync(p.LastGameId) : Task.CompletedTask;
+
+    bool Due(long? since, TimeSpan interval) => since is not { } s || _time.GetElapsedTime(s) >= interval;
+
+    async Task RunAsync(string name, Func<Task> work)
+    {
+        if (!_busy.Add(name)) return;
+        try
+        {
+            await work();
+            if (_stopped) return;
+            _errors = 0;
+            Updated?.Invoke();
+        }
+        catch (ApiException e) { OnError(e); }
+        finally { _busy.Remove(name); }
+    }
+
+    void OnError(ApiException e)
+    {
+        if (_stopped) return;
+        if (e.Kind == ApiErrorKind.Auth)
+        {
+            Stop();
+            AuthFailed?.Invoke();
+            return;
+        }
+        _errors++;
+        _lastError = e;
+        var backoff = TimeSpan.FromSeconds(Math.Min(15 * Math.Pow(2, _errors), MaxBackoff.TotalSeconds));
+        _wait = e.RetryAfter > backoff ? e.RetryAfter : backoff;
+        _errorAt = _time.GetTimestamp();
+        Failed?.Invoke(e, (int)Math.Round(_wait.TotalSeconds));
+    }
+
+    async Task LoadProfileAsync()
+    {
+        var profile = await api.ProfileAsync();
+        if (_stopped) return;
+        Profile = profile;
+        _profileAt = _time.GetTimestamp();
+        Changed?.Invoke();
+        await FollowAsync();
+    }
+
+    async Task LoadGameAsync(int id)
+    {
+        var game = await api.GameAsync(id);
+        if (_stopped || id != settings.GameId) return; // o usuário já trocou de jogo
+        game.ApplyRecent(_recent);
+        var before = Game?.States();
+        Game = game;
+        _fullAt = _recentAt = _time.GetTimestamp();
+        Changed?.Invoke();
+        Announce(game, before);
+    }
+
+    async Task LoadRecentAsync()
+    {
+        var recent = await api.RecentUnlocksAsync(LookbackMinutes);
+        if (_stopped) return;
+        _recent = recent;
+        _recentAt = _time.GetTimestamp();
+        if (Game is not { } game) return;
+        var before = game.States();
+        game.ApplyRecent(recent);
+        if (game.Achievements.Values.All(a => before[a.Id] == a.State)) return;
+        Changed?.Invoke();
+        Announce(game, before);
+    }
+
+    void Announce(Game game, Dictionary<int, UnlockState>? before)
+    {
+        if (before == null) return;
+        var fresh = game.Achievements.Values
+            .Where(a => before.TryGetValue(a.Id, out var old) && a.State > old).ToList();
+        if (fresh.Count > 0) Unlocked?.Invoke(fresh);
+    }
+}

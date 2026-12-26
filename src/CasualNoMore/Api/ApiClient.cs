@@ -1,0 +1,102 @@
+using System.Net;
+using System.Text.Json;
+
+namespace CasualNoMore;
+
+public enum ApiErrorKind { Auth, RateLimit, NotFound, Network, Server }
+
+/// <summary>As mensagens nunca incluem a URL, que contém a chave.</summary>
+public sealed class ApiException(ApiErrorKind kind, string text, TimeSpan retryAfter = default) : Exception
+{
+    /// <summary>No idioma atual, mesmo se ele mudar depois do erro.</summary>
+    public override string Message => Lang.T(text);
+    public ApiErrorKind Kind => kind;
+    public TimeSpan RetryAfter => retryAfter;
+}
+
+public sealed class ApiClient : IDisposable
+{
+    public const string SiteUrl = "https://retroachievements.org";
+    readonly HttpClient _http;
+    readonly string _key;
+
+    public string Username { get; }
+
+    public ApiClient(string username, string key, HttpMessageHandler? handler = null)
+    {
+        Username = username;
+        _key = key;
+        _http = new HttpClient(handler ?? new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        }) { Timeout = TimeSpan.FromSeconds(20) };
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("CasualNoMore-Windows/0.2");
+    }
+
+    public Task<Profile> ProfileAsync() => ReadAsync(Profile.Parse, "GetUserProfile", ("u", Username));
+
+    public Task<Game> GameAsync(int id) =>
+        ReadAsync(Game.Parse, "GetGameInfoAndUserProgress", ("u", Username), ("g", id));
+
+    public Task<List<RecentUnlock>> RecentUnlocksAsync(int minutes) =>
+        ReadAsync(RecentUnlock.ParseList, "GetUserRecentAchievements", ("u", Username), ("m", minutes));
+
+    public Task<List<GameEntry>> RecentGamesAsync() => ReadAsync(e => e.Items()
+        .Select(g => new GameEntry(g.Int("GameID"), g.Text("Title"),
+            g.Text("ImageIcon"), g.Int("NumPossibleAchievements"), g.Text("ConsoleName"), g.Int("NumAchievedHardcore"))).ToList(), "GetUserRecentlyPlayedGames", ("u", Username), ("c", 50));
+
+    public Task<List<ConsoleEntry>> ConsolesAsync() => ReadAsync(e => e.Items()
+        .Select(c => new ConsoleEntry(c.Int("ID"), c.Text("Name")))
+        .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), "GetConsoleIDs", ("a", 1), ("g", 1));
+
+    public Task<List<GameEntry>> GameListAsync(int console) => ReadAsync(e => e.Items()
+        .Select(g => new GameEntry(g.Int("ID"), g.Text("Title"), g.Text("ImageIcon"), g.Int("NumAchievements")))
+        .OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList(), "GetGameList", ("i", console), ("f", 1));
+
+    async Task<T> ReadAsync<T>(Func<JsonElement, T> parse, string endpoint, params (string Name, object Value)[] query)
+    {
+        var json = await GetAsync(endpoint, query);
+        try { return parse(json); }
+        catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException)
+        {
+            throw new ApiException(ApiErrorKind.Server, "errResponse");
+        }
+    }
+
+    async Task<JsonElement> GetAsync(string endpoint, (string Name, object Value)[] query)
+    {
+        var args = string.Join("&", query.Append(("y", _key))
+            .Select(q => $"{q.Item1}={Uri.EscapeDataString(q.Item2.ToString()!)}"));
+        try
+        {
+            using var response = await _http.GetAsync($"{SiteUrl}/API/API_{endpoint}.php?{args}");
+            switch ((int)response.StatusCode)
+            {
+                case 401 or 403:
+                    throw new ApiException(ApiErrorKind.Auth,
+                        "errAuth");
+                case 429:
+                    throw new ApiException(ApiErrorKind.RateLimit, "errLimit",
+                        response.Headers.RetryAfter?.Delta ?? default);
+                case 404:
+                    throw new ApiException(ApiErrorKind.NotFound, "errNotFound");
+                case >= 300:
+                    throw new ApiException(ApiErrorKind.Server,
+                        "errServer");
+            }
+            using var document = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync());
+            return document.RootElement.Clone();
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+        {
+            throw new ApiException(ApiErrorKind.Network, "errNetwork");
+        }
+        catch (JsonException)
+        {
+            throw new ApiException(ApiErrorKind.Server, "errResponse");
+        }
+    }
+
+    public void Dispose() => _http.Dispose();
+}

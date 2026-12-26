@@ -1,0 +1,178 @@
+using System.Net;
+using CasualNoMore;
+
+namespace CasualNoMore.Tests;
+
+public class WatcherTests
+{
+    readonly FakeSite _site = new();
+    readonly FakeTime _time = new();
+    readonly SettingsData _data = new();
+    readonly List<int> _unlocked = [];
+    readonly List<string> _errors = [];
+    readonly Watcher _watcher;
+
+    public WatcherTests() => _watcher = Create(FakeSite.Key);
+
+    Watcher Create(string key)
+    {
+        var watcher = new Watcher(new ApiClient("jogador", key, _site), _data, _time);
+        watcher.Unlocked += items => _unlocked.AddRange(items.Select(a => a.Id));
+        watcher.Failed += (error, seconds) => _errors.Add($"{error.Message} {seconds} s");
+        return watcher;
+    }
+
+    int Count(string name) => _site.Calls.Count(c => c == name);
+    const string Recent = "GetUserRecentAchievements", Full = "GetGameInfoAndUserProgress", ProfileCall = "GetUserProfile";
+
+    [Fact]
+    public async Task Segue_o_jogo_atual_e_so_conta_hardcore()
+    {
+        await _watcher.TickAsync();
+        Assert.Equal(1, _watcher.Game!.Id);
+        Assert.Equal(1, _watcher.Game.NumUnlocked); // a 4 é só softcore
+        Assert.Equal(AchievementType.Missable, _watcher.Game.Achievements[3].Type);
+        Assert.Empty(_unlocked);
+    }
+
+    [Fact]
+    public async Task Avisa_cada_desbloqueio_uma_vez()
+    {
+        await _watcher.TickAsync();
+        foreach (var id in new[] { 1, 2, 4, 999 }) _site.Unlock(id); // 4: de softcore para hardcore
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        await _watcher.RefreshAsync(); // a lista completa ainda não traz os novos
+        Assert.Equal([2, 4], _unlocked);
+        Assert.Equal(3, _watcher.Game!.NumUnlocked);
+    }
+
+    [Fact]
+    public async Task Lista_completa_pega_desbloqueio_atrasado()
+    {
+        await _watcher.TickAsync();
+        _site.Games[1][1]["DateEarnedHardcore"] = "2024-02-01 10:00:00";
+        _time.Advance(300);
+        await _watcher.TickAsync();
+        Assert.Equal([2], _unlocked);
+    }
+
+    [Fact]
+    public async Task Intervalos_configurados_valem_na_hora()
+    {
+        await _watcher.TickAsync();
+        _time.Advance(14);
+        await _watcher.TickAsync();
+        Assert.Equal(0, Count(Recent));
+        _data.UnlockSeconds = 5;
+        await _watcher.TickAsync();
+        Assert.Equal(1, Count(Recent));
+        _time.Advance(5);
+        await _watcher.TickAsync();
+        Assert.Equal(2, Count(Recent));
+        _data.UnlockSeconds = 120;
+        _data.ProfileSeconds = 30;
+        _data.FullSeconds = 60;
+        _time.Advance(41); // 60 s desde o início
+        await _watcher.TickAsync();
+        Assert.Equal((2, 2, 2), (Count(Recent), Count(ProfileCall), Count(Full)));
+    }
+
+    [Fact]
+    public async Task Troca_sozinho_mas_respeita_escolha_manual()
+    {
+        await _watcher.TickAsync();
+        _site.LastGame = 2;
+        await _watcher.RefreshAsync();
+        Assert.Equal(2, _watcher.Game!.Id);
+        _data.FollowCurrent = false;
+        await _watcher.WatchAsync(1);
+        await _watcher.RefreshAsync();
+        Assert.Equal(1, _watcher.Game!.Id);
+    }
+
+    [Fact]
+    public async Task Resposta_atrasada_do_jogo_anterior_e_ignorada()
+    {
+        _data.FollowCurrent = false;
+        _data.GameId = 1;
+        var gate = _site.Gates[1] = new();
+        var first = _watcher.TickAsync();
+        await _watcher.WatchAsync(2);
+        gate.SetResult();
+        await first;
+        Assert.Equal(2, _watcher.Game!.Id);
+    }
+
+    [Fact]
+    public async Task Limite_do_site_pausa_as_consultas()
+    {
+        _site.Status = HttpStatusCode.TooManyRequests;
+        await _watcher.TickAsync();
+        Assert.Contains("77 s", _errors.Single());
+        _site.Status = HttpStatusCode.OK;
+        _time.Advance(76);
+        await _watcher.TickAsync();
+        Assert.Single(_site.Calls);
+        _time.Advance(1);
+        await _watcher.TickAsync();
+        Assert.NotNull(_watcher.Game);
+    }
+
+    [Fact]
+    public async Task Atualizar_respeita_o_limite_do_site_e_diz_quanto_falta()
+    {
+        _site.Status = HttpStatusCode.TooManyRequests;
+        await _watcher.TickAsync();
+        _site.Status = HttpStatusCode.OK;
+        _time.Advance(50);
+        await _watcher.RefreshAsync();
+        Assert.Single(_site.Calls);
+        Assert.Contains("27 s", _errors[^1]);
+        _time.Advance(27);
+        await _watcher.RefreshAsync();
+        Assert.NotNull(_watcher.Game);
+        Assert.False(_watcher.MustWait());
+    }
+
+    [Fact]
+    public async Task Atualizar_tenta_na_hora_depois_de_ficar_sem_internet()
+    {
+        _site.Offline = true;
+        await _watcher.TickAsync();
+        _site.Offline = false;
+        await _watcher.TickAsync(); // o automático continua esperando
+        Assert.Null(_watcher.Game);
+        await _watcher.RefreshAsync();
+        Assert.NotNull(_watcher.Game);
+    }
+
+    [Fact]
+    public async Task Sem_internet_nao_mostra_a_chave()
+    {
+        _site.Offline = true;
+        await _watcher.TickAsync();
+        Assert.DoesNotContain("chave", _errors.Single());
+    }
+
+    [Fact]
+    public async Task Chave_recusada_para_tudo()
+    {
+        var watcher = Create("errada");
+        var fired = 0;
+        watcher.AuthFailed += () => fired++;
+        await watcher.TickAsync();
+        await watcher.TickAsync();
+        Assert.Equal((1, 1), (fired, _site.Calls.Count));
+    }
+
+    [Fact]
+    public async Task Jogo_sem_conquistas()
+    {
+        _site.LastGame = 3;
+        await _watcher.TickAsync();
+        Assert.Empty(_watcher.Game!.Achievements);
+    }
+}

@@ -1,0 +1,94 @@
+# Build do programa para Windows no GitHub Actions.
+#
+# - Ao enviar uma tag "v*" (ex.: v0.2.0): testa, gera o .exe e publica uma
+#   GitHub Release com ele anexado. A tag precisa bater com a <Version> do
+#   src/CasualNoMore/CasualNoMore.csproj.
+# - "Run workflow" (manual, aba Actions): testa, gera o .exe e só o deixa como
+#   artefato do workflow, sem criar release (para testar o build).
+#
+# O .exe leva o .NET junto: roda em qualquer Windows 10/11 de 64 bits, sem
+# instalar nada. Não precisa de secrets.
+
+name: Build Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # criar a release e anexar o .exe
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Versão do app
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content src/CasualNoMore/CasualNoMore.csproj)).SelectSingleNode('//Version').InnerText
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Versão no CasualNoMore.csproj: $version"
+          # numa tag, a versão do projeto tem que bater com a tag
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            Write-Host "::error::A tag $env:GITHUB_REF_NAME não bate com a versão do CasualNoMore.csproj (v$version)"
+            exit 1
+          }
+
+      - name: Testes
+        run: dotnet test --nologo
+
+      - name: Build do .exe
+        shell: pwsh
+        run: |
+          # IncludeAllContentForSelfExtract: sem isto o WPF não abre com o .NET embutido
+          # num arquivo só (BadImageFormatException em DirectWriteForwarder.dll)
+          dotnet publish src/CasualNoMore -c Release -r win-x64 --self-contained true -o publish --nologo `
+            -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = "CasualNoMore-v${{ steps.version.outputs.version }}-win-x64.exe"
+          Move-Item publish/CasualNoMore.exe $exe
+          "EXE=$exe" >> $env:GITHUB_ENV
+
+      - name: Conferir se o .exe abre
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'dados'
+          $app = Start-Process "./$env:EXE" -ArgumentList '--dados', $data -PassThru
+          if ($app.WaitForExit(20000)) {
+            Write-Host "::error::O programa fechou sozinho (código $($app.ExitCode))"
+            exit 1
+          }
+          Stop-Process -Id $app.Id
+
+      - name: Artefato (build manual)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.EXE }}
+          path: ${{ env.EXE }}
+          if-no-files-found: error
+
+      - name: GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ env.EXE }}
+          fail_on_unmatched_files: true
+          generate_release_notes: true

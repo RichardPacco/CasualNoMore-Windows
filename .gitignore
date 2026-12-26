@@ -1,0 +1,23 @@
+# Compilação
+bin/
+obj/
+dist/
+TestResults/
+*.binlog
+
+# Editores
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Dados do app, se usado com --dados dentro do projeto (têm a chave cifrada)
+desktop.json
+desktop_*
+
+# Sistema
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp

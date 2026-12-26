@@ -1,0 +1,88 @@
+using System.Net;
+using System.Text.Json;
+using System.Web;
+using CasualNoMore;
+
+namespace CasualNoMore.Tests;
+
+/// <summary>Imita a Web API em memória; nada vai à internet.</summary>
+sealed class FakeSite : HttpMessageHandler
+{
+    public const string Key = "chave+de/teste&1";
+    public List<string> Calls { get; } = [];
+    public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+    public bool Offline { get; set; }
+    public int LastGame { get; set; } = 1;
+    public List<object> Recent { get; } = [];
+    public Dictionary<int, TaskCompletionSource> Gates { get; } = [];
+    public Dictionary<int, List<Dictionary<string, object?>>> Games { get; } = new()
+    {
+        [1] = [Item(1, hardcore: "2024-01-01 10:00:00"), Item(2), Item(3, type: "missable"), Item(4, softcore: "2024-01-02 10:00:00")],
+        [2] = [Item(20)],
+        [3] = [],
+    };
+
+    public static Dictionary<string, object?> Item(int id, string? type = null, string? hardcore = null, string? softcore = null,
+        string? title = null, string? description = null, int points = 5, int awarded = 40, int awardedHardcore = 20) => new()
+    {
+        ["ID"] = id, ["Title"] = title ?? $"Conquista {id}", ["Description"] = description ?? $"Tarefa {id}", ["Points"] = points,
+        ["BadgeName"] = "00136", ["DisplayOrder"] = id, ["NumAwarded"] = awarded, ["NumAwardedHardcore"] = awardedHardcore,
+        ["type"] = type, ["DateEarned"] = softcore ?? hardcore, ["DateEarnedHardcore"] = hardcore,
+    };
+
+    public void Unlock(int id, bool hardcore = true) => Recent.Add(new
+    {
+        AchievementID = id, HardcoreMode = hardcore ? 1 : 0, Date = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"),
+    });
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        await Task.Yield();
+        if (Offline) throw new HttpRequestException("falha em " + request.RequestUri);
+        var query = HttpUtility.ParseQueryString(request.RequestUri!.Query);
+        var name = request.RequestUri.AbsolutePath.Split("API_")[^1].Replace(".php", "");
+        lock (Calls) Calls.Add(name);
+        if (query["y"] != Key) return new(HttpStatusCode.Unauthorized);
+        if (Status != HttpStatusCode.OK)
+        {
+            var error = new HttpResponseMessage(Status);
+            if (Status == HttpStatusCode.TooManyRequests) error.Headers.RetryAfter = new(TimeSpan.FromSeconds(77));
+            return error;
+        }
+        object body;
+        switch (name)
+        {
+            case "GetUserProfile":
+                body = new { User = "Jogador", UserPic = "", LastGameID = LastGame, RichPresenceMsg = "Capítulo 2, explorando a torre", TotalPoints = "1240", TotalSoftcorePoints = 0 };
+                break;
+            case "GetGameInfoAndUserProgress":
+                var id = int.Parse(query["g"]!);
+                if (Gates.TryGetValue(id, out var gate)) await gate.Task;
+                object items = Games[id].Count == 0 ? Array.Empty<int>() : Games[id].ToDictionary(a => a["ID"]!.ToString()!);
+                body = new { ID = id, Title = $"Jogo de exemplo {id}", ConsoleName = "PlayStation 2", ImageIcon = "", NumDistinctPlayers = 100, Achievements = items };
+                break;
+            case "GetUserRecentAchievements": body = Recent; break;
+            case "GetUserRecentlyPlayedGames":
+                body = new[] { new { GameID = 2, Title = "Jogo 2", ConsoleName = "GameCube", ImageIcon = "", NumAchieved = 3, NumPossibleAchievements = 10 } };
+                break;
+            case "GetConsoleIDs": body = new[] { new { ID = 21, Name = "PlayStation 2" }, new { ID = 16, Name = "GameCube" } }; break;
+            case "GetGameList": body = new[] { new { ID = 3, Title = "Outro", NumAchievements = 0 }, new { ID = 1, Title = "Aventura", NumAchievements = 4 } }; break;
+            default: return new(HttpStatusCode.NotFound);
+        }
+        return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body)) };
+    }
+}
+
+sealed class FakeTime : TimeProvider
+{
+    long _now = 1;
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    public override long GetTimestamp() => _now;
+    public void Advance(double seconds) => _now += TimeSpan.FromSeconds(seconds).Ticks;
+}
+
+sealed class TempFolder : IDisposable
+{
+    public string Path { get; } = Directory.CreateTempSubdirectory("casualnomore").FullName;
+    public void Dispose() { try { Directory.Delete(Path, true); } catch (IOException) { } }
+}

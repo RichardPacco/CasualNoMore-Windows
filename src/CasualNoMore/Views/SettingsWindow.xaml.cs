@@ -1,0 +1,180 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace CasualNoMore;
+
+/// <summary>Tudo vale na hora, como no app mobile: não há o que salvar ou cancelar.</summary>
+public partial class SettingsWindow : Window
+{
+    readonly Settings _settings;
+    readonly List<Tile> _tiles;
+    bool _filling;
+
+    public bool LogoutRequested { get; private set; }
+
+    /// <summary>Miniatura de um fundo.</summary>
+    public sealed class Tile(string id) : Observable
+    {
+        public string Id => id;
+        public string Label => Lang.T("bg_" + id);
+        public string? Tip => id == "windows" ? Lang.T("windowsTip") : null;
+        public Brush Back { get; } = id == "windows" ? Split() : Theme.Brush(Surface(id).Bg);
+        public Brush Card { get; } = Theme.Brush(Surface(id).Card);
+        public Brush Line { get; } = Theme.Brush(Surface(id).Line);
+        public Brush Dot { get; private set; } = Brushes.Transparent;
+        public bool Selected { get; private set; }
+
+        static Palette.Surface Surface(string id) => Palette.Resolve(id, false);
+
+        /// <summary>Metade escura, metade clara.</summary>
+        static Brush Split()
+        {
+            var (dark, light) = (Theme.Color(Surface("black").Bg), Theme.Color(Surface("light").Bg));
+            var brush = new LinearGradientBrush([new(dark, 0), new(dark, 0.5), new(light, 0.5), new(light, 1)], new(0, 0), new(1, 1));
+            brush.Freeze();
+            return brush;
+        }
+
+        public void Update(string accent, string background)
+        {
+            // a cor de destaque como ela fica neste fundo (no claro ela escurece)
+            Dot = Theme.Brush(Palette.Accent(accent, Surface(id).Light));
+            Selected = background == id;
+            Raise("");
+        }
+    }
+
+    public SettingsWindow(Settings settings)
+    {
+        _settings = settings;
+        InitializeComponent();
+        Theme.Attach(this);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Languages.Settings = settings;
+        Tiles.ItemsSource = _tiles = Palette.Backgrounds.Select(b => b.Id).Prepend(Palette.DefaultBackground).Select(id => new Tile(id)).ToList();
+        ShowScheme();
+        ShowIntervals();
+        Theme.Changed += ShowScheme;
+        Lang.Changed += OnLanguageChanged;
+        Closed += (_, _) =>
+        {
+            Theme.Changed -= ShowScheme;
+            Lang.Changed -= OnLanguageChanged;
+            _settings.Save();
+        };
+    }
+
+    void OnLanguageChanged()
+    {
+        ShowScheme();
+        ShowIntervals();
+    }
+
+    // ---------- aparência ----------
+
+    void ShowScheme()
+    {
+        _filling = true;
+        var (accent, background) = (_settings.Data.Accent, _settings.Data.Background);
+        var light = Theme.IsLight;
+        White.IsChecked = accent == "white";
+        White.Background = Theme.Brush(Palette.Accent("white", light));
+        System.Windows.Automation.AutomationProperties.SetName(White, Lang.T(light ? "accentBlack" : "accentWhite"));
+        HueBar.Tag = accent == "white" ? "none" : null;
+        if (Palette.HueOf(accent) is { } hue) HueBar.Value = hue;
+        var stops = Enumerable.Range(0, 37).Select(i => new GradientStop(Theme.Color(Palette.Hue(i * 359 / 36, light)), i / 36.0));
+        HueBar.Background = new LinearGradientBrush(new GradientStopCollection(stops), 0);
+        AccentName.Text = Lang.T(accent != "white" ? "accentCustom" : light ? "accentBlack" : "accentWhite");
+        foreach (var tile in _tiles) tile.Update(accent, background);
+        RestoreColors.Visibility = accent == Palette.DefaultAccent && background == Palette.DefaultBackground
+            ? Visibility.Hidden : Visibility.Visible;
+        _filling = false;
+    }
+
+    internal void Pick(string? accent = null, string? background = null)
+    {
+        _settings.Data.Accent = accent ?? _settings.Data.Accent;
+        _settings.Data.Background = background ?? _settings.Data.Background;
+        Theme.Sync();
+        ShowScheme();
+    }
+
+    void White_Click(object sender, RoutedEventArgs e) => Pick(accent: "white");
+
+    void Tile_Click(object sender, RoutedEventArgs e) => Pick(background: ((Tile)((FrameworkElement)sender).DataContext).Id);
+
+    void RestoreColors_Click(object sender, RoutedEventArgs e) => Pick(Palette.DefaultAccent, Palette.DefaultBackground);
+
+    void Hue_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_filling && _settings != null) Pick(accent: ((int)Math.Round(e.NewValue)).ToString());
+    }
+
+    void Hue_Down(object sender, MouseButtonEventArgs e)
+    {
+        HueBar.Focus();
+        HueBar.CaptureMouse();
+        PickHueAt(e.GetPosition(HueBar).X);
+        e.Handled = true;
+    }
+
+    void Hue_Move(object sender, MouseEventArgs e)
+    {
+        if (HueBar.IsMouseCaptured) PickHueAt(e.GetPosition(HueBar).X);
+    }
+
+    void Hue_Up(object sender, MouseButtonEventArgs e) => HueBar.ReleaseMouseCapture();
+
+    internal void PickHueAt(double x)
+    {
+        const double thumb = 36; // o marcador anda só na parte útil
+        var hue = Math.Round(Math.Clamp((x - thumb / 2) / Math.Max(1, HueBar.ActualWidth - thumb), 0, 1) * 359);
+        Pick(accent: ((int)hue).ToString());
+    }
+
+    // ---------- tempo de atualização ----------
+
+    void ShowIntervals()
+    {
+        _filling = true;
+        var data = _settings.Data;
+        Fill(UnlockBox, data.UnlockSeconds, 5, 10, 15, 20, 30, 60, 120, 300);
+        Fill(ProfileBox, data.ProfileSeconds, 15, 30, 60, 120, 300);
+        Fill(FullBox, data.FullSeconds, 60, 120, 300, 600, 900, 1800);
+        RestoreTimes.Visibility = (data.UnlockSeconds, data.ProfileSeconds, data.FullSeconds)
+            == (Settings.DefaultUnlock, Settings.DefaultProfile, Settings.DefaultFull) ? Visibility.Hidden : Visibility.Visible;
+        _filling = false;
+    }
+
+    static void Fill(ComboBox box, int value, params int[] presets)
+    {
+        box.ItemsSource = Interval.Options(value, presets);
+        box.SelectedItem = new Interval(value);
+    }
+
+    void Interval_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_filling || ((ComboBox)sender).SelectedItem is not Interval { Seconds: var seconds }) return;
+        if (sender == UnlockBox) _settings.Data.UnlockSeconds = seconds;
+        else if (sender == ProfileBox) _settings.Data.ProfileSeconds = seconds;
+        else _settings.Data.FullSeconds = seconds;
+        _settings.Save();
+        ShowIntervals();
+    }
+
+    void RestoreTimes_Click(object sender, RoutedEventArgs e)
+    {
+        (_settings.Data.UnlockSeconds, _settings.Data.ProfileSeconds, _settings.Data.FullSeconds) =
+            (Settings.DefaultUnlock, Settings.DefaultProfile, Settings.DefaultFull);
+        _settings.Save();
+        ShowIntervals();
+    }
+
+    void Logout_Click(object sender, RoutedEventArgs e)
+    {
+        LogoutRequested = true;
+        Close();
+    }
+}
