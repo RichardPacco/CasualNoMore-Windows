@@ -34,12 +34,28 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
 
     public bool IsFresh { get => _fresh; private set => Set(ref _fresh, value); }
 
-    static double Percent(int count, int players) => players > 0 ? Math.Min(100, 100.0 * count / players) : 0;
-    static string Format(double percent) => percent.ToString("0.0", Lang.Culture) + "%";
+    internal static RarityTier TierOf(double percent) => percent switch
+    {
+        > 50 => RarityTier.Common,
+        > 25 => RarityTier.Uncommon,
+        > 10 => RarityTier.Rare,
+        > 5 => RarityTier.Epic,
+        > 1 => RarityTier.Legendary,
+        _ => RarityTier.Pearlescent,
+    };
 
-    public void Update(Achievement model, int players, bool pinned, bool fresh)
+    internal static double Percent(int count, int players) => players > 0 ? Math.Min(100, 100.0 * count / players) : 0;
+    internal static string Format(double percent) => percent.ToString("0.0", Lang.Culture) + "%";
+
+    /// <summary>"Caçando agora" na live.</summary>
+    public bool IsHunting { get; private set; }
+    public bool CanHunt { get; private set; }
+    public string HuntLabel => Lang.T(IsHunting ? "unhunt" : "hunt", Title);
+
+    public void Update(Achievement model, int players, bool pinned, bool fresh, bool hunting, bool canHunt)
     {
         Model = model;
+        (IsHunting, CanHunt) = (hunting && !model.Unlocked, canHunt && !model.Unlocked);
         IsPinned = pinned;
         IsFresh = fresh;
         Badge.SetPath(model.BadgePath);
@@ -47,20 +63,12 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
         var percent = Percent(Math.Max(model.NumAwarded, model.NumAwardedHardcore), players);
         Rarity = Format(percent);
         RarityHardcore = Format(Percent(model.NumAwardedHardcore, players));
-        Tier = percent switch
-        {
-            > 50 => RarityTier.Common,
-            > 25 => RarityTier.Uncommon,
-            > 10 => RarityTier.Rare,
-            > 5 => RarityTier.Epic,
-            > 1 => RarityTier.Legendary,
-            _ => RarityTier.Pearlescent,
-        };
+        Tier = TierOf(percent);
         Status = model.EarnedHardcore is { } at
             ? Lang.T("unlockedAt", at.ToLocalTime())
             : Lang.T(model.Earned != null ? "softcoreOnly" : "locked");
         foreach (var name in new[] { nameof(Title), nameof(Description), nameof(Unlocked), nameof(Type), nameof(Points),
                      nameof(Status), nameof(Rarity), nameof(RarityHardcore), nameof(Tier), nameof(Missable),
-                     nameof(CanPin), nameof(PinLabel) }) Raise(name);
+                     nameof(CanPin), nameof(PinLabel), nameof(IsHunting), nameof(CanHunt), nameof(HuntLabel) }) Raise(name);
     }
 }

@@ -112,6 +112,20 @@
             <TextBlock Text="{DynamicResource T_settings}" />
           </StackPanel>
         </Button>
+        <Button x:Name="StreamButton" DockPanel.Dock="Right" Margin="0,0,4,0" Click="Stream_Click" Style="{StaticResource Tool}">
+          <StackPanel Orientation="Horizontal">
+            <Path Data="{StaticResource StreamIcon}" StrokeThickness="1.6" Margin="0,0,8,0">
+              <Path.Style>
+                <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                  <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+                  <!-- ligado: verde -->
+                  <Style.Triggers><DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Stroke" Value="{DynamicResource RarityUncommon}" /></DataTrigger></Style.Triggers>
+                </Style>
+              </Path.Style>
+            </Path>
+            <TextBlock Text="{DynamicResource T_stream}" />
+          </StackPanel>
+        </Button>
       </DockPanel>
     </Border>
     <!-- Barra do jogo -->

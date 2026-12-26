@@ -1,0 +1,336 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using CasualNoMore;
+
+namespace CasualNoMore.Tests;
+
+public class StreamLayoutTests
+{
+    /// <summary>Todas as combinações de opções.</summary>
+    static IEnumerable<StreamOptions> All() =>
+        from wide in new[] { true, false } from height in new[] { 1080, 1440 } from cam in new[] { 0, 1, 2 } from low in new[] { true, false }
+        from chat in new[] { true, false } from right in new[] { true, false } from slots in Enumerable.Range(1, 15)
+        where cam > 0 || !low
+        select new StreamOptions
+        {
+            Wide = wide, Resolution = height, Webcam = cam > 0, WebcamWide = cam != 2, WebcamAtBottom = low, Chat = chat, ColumnOnRight = right,
+            ShowNext = (slots & 1) > 0, ShowMissable = (slots & 2) > 0, ShowHunting = (slots & 4) > 0, ShowLast = (slots & 8) > 0,
+        };
+
+    static bool Hit(StreamBox a, StreamBox b) => a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
+
+    [Fact]
+    public void Toda_combinacao_cabe_sem_sobrepor_e_com_as_proporcoes_certas()
+    {
+        var count = 0;
+        foreach (var o in All())
+        {
+            count++;
+            var boxes = StreamLayout.Build(o);
+            var (screenW, screenH) = StreamLayout.Screen(o);
+            var (unit, gap) = (screenH / 1080.0, screenH / 45);
+            var where = System.Text.Json.JsonSerializer.Serialize(o) + string.Join(" ", boxes);
+            void Check(bool ok, string what) => Assert.True(ok, $"{what}: {where}");
+
+            Check(boxes.All(b => b.X >= gap && b.Y >= gap && b.X + b.W <= screenW - gap && b.Y + b.H <= screenH - gap), "fora da tela");
+            Check(boxes.All(a => boxes.All(b => a == b || !Hit(a, b))), "sobreposto");
+            StreamBox? Of(string kind) => boxes.SingleOrDefault(b => b.Kind == kind);
+            var (game, cam, chat, card) = (Of("game")!, Of("webcam"), Of("chat"), Of("targets")!);
+            Check(Of("progress")!.H >= 139 * unit, "progresso baixo");
+            Check((cam != null) == o.Webcam && (chat != null) == o.Chat, "áreas pedidas");
+            Check(Math.Abs(game.H * (o.Wide ? 16 / 9.0 : 4 / 3.0) - game.W) < 0.001 && game.X == (o.ColumnOnRight ? gap : screenW - gap - game.W), "jogo");
+            if (cam != null)
+            {
+                Check(Math.Abs((double)cam.W / cam.H - (o.WebcamWide ? 16 / 9.0 : 4 / 3.0)) < 0.01, "proporção da webcam");
+                Check(cam.H >= 220 * unit, "webcam pequena");
+                Check(o.WebcamAtBottom ? cam.Y + cam.H == screenH - gap : cam.Y == gap, "posição da webcam");
+            }
+            if (chat != null) Check(chat.H >= 290 * unit, "chat baixo");
+            Check(card.H >= 171 * unit, "card baixo"); // ícone, rótulo, nome e duas linhas de descrição
+
+            var alert = StreamLayout.Alert(o);
+            Check(boxes.Where(b => b.IsHole).All(b => !Hit(alert, b)), "aviso cobre jogo, webcam ou chat");
+            Check(alert.H >= 180 * unit && alert.Y + alert.H <= screenH - gap && alert.X >= gap && alert.X + alert.W <= screenW - gap, "aviso");
+        }
+        Assert.Equal(2 * 2 * 5 * 2 * 2 * 15, count);
+    }
+}
+
+public sealed class StreamServerTests : IDisposable
+{
+    readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    readonly StreamServer _server = new(
+        path => Task.FromResult(path == "/Badge/1.png" ? [1, 2, 3] : (byte[]?)null), name => name == "a.ttf" ? [4] : null);
+    readonly int _port = FreePort();
+    string Url => StreamServer.Address(_port);
+
+    public void Dispose() { _server.Dispose(); _http.Dispose(); }
+
+    internal static int FreePort()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        return port;
+    }
+
+    async Task<StreamReader> EventsAsync() => new(await _http.GetStreamAsync(Url + "events"));
+
+    static async Task<string> NextAsync(StreamReader reader)
+    {
+        var text = new StringBuilder();
+        while (await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) is { Length: > 0 } line) text.Append(line).Append('|');
+        return text.ToString();
+    }
+
+    [Fact]
+    public async Task Entrega_a_pagina_com_o_estado_as_imagens_e_as_fontes()
+    {
+        Assert.True(_server.Start(_port));
+        _server.Publish("""{"a":1}""");
+        var page = await _http.GetStringAsync(Url);
+        Assert.Contains("""let state = {"a":1}, alerting""", page);
+        Assert.Equal([1, 2, 3], await _http.GetByteArrayAsync(Url + "img/Badge/1.png"));
+        Assert.Equal([4], await _http.GetByteArrayAsync(Url + "font/a.ttf"));
+        foreach (var path in new[] { "outra", "img/Badge/2.png", "font/b.ttf", "img/..%2f..%2fdesktop.json" })
+            Assert.Contains((await _http.GetAsync(Url + path)).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.Forbidden }); // 403: o Windows barra antes
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await _http.PostAsync(Url, null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Manda_as_novidades_na_hora_e_so_quando_mudam()
+    {
+        _server.Start(_port);
+        _server.Publish("1");
+        using var one = await EventsAsync();
+        Assert.Equal("event: state|data: 1|", await NextAsync(one));
+        using var two = await EventsAsync();
+        Assert.Equal("event: state|data: 1|", await NextAsync(two));
+        _server.Publish("1"); // igual: não manda
+        _server.Alert("9");
+        _server.Publish("2");
+        foreach (var client in new[] { one, two })
+        {
+            Assert.Equal("event: unlock|data: 9|", await NextAsync(client));
+            Assert.Equal("event: state|data: 2|", await NextAsync(client));
+        }
+        Assert.Equal(2, _server.Clients);
+    }
+
+    [Fact]
+    public async Task So_atende_por_localhost()
+    {
+        _server.Start(_port);
+        // outro site apontando o próprio domínio para este computador
+        using var request = new HttpRequestMessage(HttpMethod.Get, Url) { Headers = { Host = "site-malicioso.com" } };
+        Assert.False((await _http.SendAsync(request)).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task Desligar_libera_a_porta_e_porta_ocupada_avisa()
+    {
+        Assert.True(_server.Start(_port));
+        using var other = new StreamServer(_ => Task.FromResult<byte[]?>(null), _ => null);
+        Assert.False(other.Start(_port));
+        Assert.False(other.IsRunning);
+        using var events = await EventsAsync();
+        await NextAsync(events);
+        _server.Stop();
+        await Assert.ThrowsAnyAsync<Exception>(() => _http.GetStringAsync(Url));
+        Assert.True(other.Start(_port));
+    }
+}
+
+[Collection("Idioma")]
+public sealed class StreamControllerTests : IDisposable
+{
+    readonly TempFolder _folder = new();
+    readonly FakeSite _site = new();
+    readonly Settings _settings;
+    readonly Watcher _watcher;
+    readonly MainViewModel _model;
+    readonly StreamController _stream;
+
+    public StreamControllerTests()
+    {
+        Lang.Use("pt");
+        _settings = new Settings(_folder.Path);
+        _settings.Data.Stream.Port = StreamServerTests.FreePort();
+        _watcher = new Watcher(new ApiClient("usuario-secreto", FakeSite.Key, _site), _settings.Data);
+        var images = new ImageCache(Path.Combine(_folder.Path, "img"), _site);
+        _model = new MainViewModel(_watcher, _settings, images);
+        _stream = new StreamController(_watcher, _model, _settings, images);
+    }
+
+    public void Dispose()
+    {
+        _stream.Dispose();
+        _model.Detach();
+        _folder.Dispose();
+    }
+
+    JsonElement State() => JsonDocument.Parse(_stream.State()).RootElement;
+    static string[] Titles(JsonElement list) => list.EnumerateArray().Select(a => a.GetProperty("title").GetString()!).ToArray();
+
+    [Fact]
+    public async Task Estado_tem_o_jogo_e_nunca_a_chave_nem_o_nome_da_conta()
+    {
+        Assert.Equal(JsonValueKind.Null, State().GetProperty("game").ValueKind);
+        await _watcher.TickAsync();
+        var state = State();
+        Assert.Equal("1 de 4 conquistas", state.GetProperty("game").GetProperty("text").GetString());
+        var text = _stream.State();
+        Assert.DoesNotContain("usuario-secreto", text);
+        Assert.DoesNotContain("Jogador", text);
+        Assert.DoesNotContain("chave", text);
+    }
+
+    string Slots() => string.Join(" ", _stream.Targets().Select(t => $"{t.Kind}:{t.Achievement.Id}"));
+
+    [Fact]
+    public async Task Card_tem_a_proxima_a_perdivel_e_a_escolhida_sem_repetir()
+    {
+        Assert.Equal("", Slots());
+        _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 10:00:00"), FakeSite.Item(2, "missable"), FakeSite.Item(3), FakeSite.Item(4), FakeSite.Item(5, "missable"), FakeSite.Item(6)];
+        await _watcher.TickAsync();
+        Assert.Equal("next:3 missable:2", Slots());
+        _model.ToggleHunt(_model.Rows.Single(i => i.Id == 6));
+        Assert.Equal("next:3 missable:2 hunting:6", Slots());
+        _model.ToggleHunt(_model.Rows.Single(i => i.Id == 3)); // troca: só uma por vez; a próxima passa para a seguinte
+        Assert.Equal("next:4 missable:2 hunting:3", Slots());
+        _model.ToggleHunt(_model.Missable[0]);
+        Assert.Equal("next:3 missable:5 hunting:2", Slots());
+        Assert.Equal(2, new Settings(_folder.Path).Data.Hunting[1]);
+        _model.TogglePin(_model.Rows[0]); // fixar não muda o card
+        Assert.Equal("next:3 missable:5 hunting:2", Slots());
+
+        var state = State().GetProperty("targets").EnumerateArray().ToList();
+        Assert.Equal(["Próxima", "Perdível", "Caçando agora"], state.Select(t => t.GetProperty("about").GetProperty("heading").GetString()));
+        Assert.Equal("Conquista 2", state[2].GetProperty("about").GetProperty("title").GetString());
+
+        _site.Games[1][1]["DateEarnedHardcore"] = "2024-05-01 10:00:00"; // conseguiu a que caçava
+        await _watcher.RefreshAsync();
+        Assert.Equal("next:3 missable:5", Slots());
+        _model.ToggleHunt(_model.Rows[0]);
+        _model.ToggleHunt(_model.Rows[0]); // clicar de novo desmarca
+        Assert.Equal("next:3 missable:5", Slots());
+        await _watcher.WatchAsync(2);
+        Assert.Equal("next:20", Slots()); // jogo sem perdíveis
+    }
+
+    [Fact]
+    public async Task Mostra_so_o_que_foi_escolhido()
+    {
+        _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 10:00:00"), FakeSite.Item(2, hardcore: "2024-03-01 10:00:00"), FakeSite.Item(3), FakeSite.Item(4, "missable"), FakeSite.Item(5)];
+        await _watcher.TickAsync();
+        _model.ToggleHunt(_model.Rows[0]);
+        void Show(bool next, bool missable, bool hunting, bool last)
+        {
+            var o = _stream.Options;
+            (o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast) = (next, missable, hunting, last);
+            _stream.OptionsChanged();
+        }
+        Show(true, true, true, true);
+        Assert.Equal("next:5 missable:4 hunting:3 last:2", Slots());
+        Show(false, false, false, true);
+        Assert.Equal("last:2", Slots());
+        Assert.Equal("/img/Badge/00136.png", State().GetProperty("targets")[0].GetProperty("about").GetProperty("badge").GetString()); // ícone colorido
+        Show(true, false, false, false);
+        Assert.Equal("next:3", Slots()); // sem o espaço da caçada, ela volta a ser a próxima
+        Show(false, true, false, false);
+        Assert.Equal("missable:4", Slots());
+        Show(false, false, true, false);
+        Assert.Equal("hunting:3", Slots());
+        _model.ToggleHunt(_model.Rows[0]);
+        Assert.Equal("", Slots());
+        Assert.Equal("Nenhuma no momento", State().GetProperty("texts").GetProperty("empty").GetString());
+        Assert.False(new Settings(_folder.Path).Data.Stream.ShowNext);
+    }
+
+    [Fact]
+    public async Task Mira_so_aparece_nos_cartoes_com_o_modo_ligado()
+    {
+        await _watcher.TickAsync();
+        Assert.DoesNotContain(_model.Rows, i => i.CanHunt);
+        _stream.SetEnabled(true);
+        Assert.All(_model.Rows, i => Assert.True(i.CanHunt));
+        _model.ToggleHunt(_model.Rows[1]);
+        Assert.Equal([_model.Rows[1].Id], _model.Rows.Where(i => i.IsHunting).Select(i => i.Id));
+        _model.ShowUnlocked = true;
+        Assert.DoesNotContain(_model.Rows, i => i.CanHunt);
+        _model.ShowUnlocked = false;
+        _stream.Options.ShowHunting = false; // sem o espaço na moldura, a mira não serve
+        _stream.OptionsChanged();
+        Assert.DoesNotContain(_model.Rows, i => i.CanHunt);
+        _stream.Options.ShowHunting = true;
+        _stream.SetEnabled(false);
+        Assert.DoesNotContain(_model.Rows, i => i.CanHunt);
+    }
+
+    [Fact]
+    public async Task Desbloqueio_entra_na_live_e_sai_do_card()
+    {
+        await _watcher.TickAsync();
+        _stream.SetEnabled(true);
+        Assert.True(_stream.IsRunning);
+        Assert.Empty(State().GetProperty("recent").EnumerateArray()); // o que já tinha não é "desta live"
+        _site.Games[1][1]["DateEarnedHardcore"] = "2024-05-01 10:00:00";
+        await _watcher.RefreshAsync();
+        Assert.Equal(["Conquista 2"], Titles(State().GetProperty("recent")));
+        Assert.DoesNotContain(_stream.Targets(), t => t.Achievement.Id == 2);
+        _site.Games[1][2]["DateEarned"] = "2024-05-01 10:00:00"; // só softcore: não conta
+        await _watcher.RefreshAsync();
+        Assert.Single(State().GetProperty("recent").EnumerateArray());
+        _stream.SetEnabled(false);
+        Assert.Empty(State().GetProperty("recent").EnumerateArray());
+        Assert.False(new Settings(_folder.Path).Data.Stream.Enabled);
+    }
+
+    [Fact]
+    public async Task Texto_do_site_nao_vira_html()
+    {
+        _site.Games[1] = [FakeSite.Item(1, title: "</script><img src=x onerror=alert(1)>")];
+        await _watcher.TickAsync();
+        Assert.DoesNotContain("<", _stream.State());
+    }
+
+    [Fact]
+    public void Nao_consulta_o_site()
+    {
+        _stream.SetEnabled(true);
+        _stream.TestAlert();
+        _stream.OptionsChanged();
+        Assert.Empty(_site.Calls);
+    }
+
+    [Theory]
+    [InlineData("""{"Stream":{"Port":4747,"Turn":8,"Opacity":-5}}""", 1337, 5, 0)] // porta antiga e valores fora da lista
+    [InlineData("""{"Stream":{"Port":2000,"Turn":10,"Opacity":140}}""", 2000, 10, 100)]
+    [InlineData("{}", 1337, 5, 100)]
+    public void Porta_tempo_e_opacidade_validos(string saved, int port, int turn, int opacity)
+    {
+        using var folder = new TempFolder();
+        File.WriteAllText(Path.Combine(folder.Path, "desktop.json"), saved);
+        var o = new Settings(folder.Path).Data.Stream;
+        Assert.Equal((port, turn, opacity), (o.Port, o.Turn, o.Opacity));
+    }
+
+    [Fact]
+    public void Tempo_e_opacidade_chegam_a_pagina()
+    {
+        (_stream.Options.Turn, _stream.Options.Opacity) = (3, 40);
+        Assert.Equal((3, 40), (State().GetProperty("turn").GetInt32(), State().GetProperty("opacity").GetInt32()));
+    }
+
+    [Fact]
+    public void Opcoes_ficam_salvas()
+    {
+        (_stream.Options.Wide, _stream.Options.Chat, _stream.Options.Resolution) = (false, false, 1440);
+        _stream.OptionsChanged();
+        var saved = new Settings(_folder.Path).Data.Stream;
+        Assert.Equal((false, true, false, true, 1440), (saved.Wide, saved.Webcam, saved.Chat, saved.ColumnOnRight, saved.Resolution));
+    }
+}

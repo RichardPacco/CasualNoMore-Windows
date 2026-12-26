@@ -15,6 +15,8 @@ static class Theme
     static SettingsData _settings = new();
 
     public static bool IsLight { get; private set; }
+    /// <summary>As cores em uso, pelo nome.</summary>
+    public static IReadOnlyDictionary<string, string> Colors { get; private set; } = Palette.Build(Palette.Resolve(Palette.DefaultBackground, false), Palette.DefaultAccent);
     public static event Action? Changed;
 
     internal static Func<bool> WindowsIsLight = () => Registry.GetValue(
@@ -37,7 +39,8 @@ static class Theme
         _shown = scheme;
         IsLight = surface.Light;
         var palette = new ResourceDictionary();
-        foreach (var (name, color) in Palette.Build(surface, _settings.Accent)) palette[name] = Brush(color);
+        Colors = Palette.Build(surface, _settings.Accent);
+        foreach (var (name, color) in Colors) palette[name] = Brush(color);
         app.Resources.MergedDictionaries.Add(palette); // por último: vale sobre o tema do WPF
         if (_palette != null) app.Resources.MergedDictionaries.Remove(_palette);
         _palette = palette;

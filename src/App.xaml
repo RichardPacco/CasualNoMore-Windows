@@ -48,6 +48,8 @@
     <Geometry x:Key="GameIcon">M7,7 L17,7 A5,5 0 0 1 17,17 L7,17 A5,5 0 0 1 7,7 M8,10 L8,14 M6,12 L10,12 M15,13 L15,13.2 M17.5,11 L17.5,11.2</Geometry>
     <Geometry x:Key="RefreshIcon">M20,11 A8,8 0 1 0 18,17 M20,5 L20,11 14,11</Geometry>
     <Geometry x:Key="SettingsIcon">M4,7 L11,7 M15,7 L20,7 M13,4.5 L13,9.5 M4,17 L7,17 M11,17 L20,17 M9,14.5 L9,19.5</Geometry>
+    <Geometry x:Key="TargetIcon">M12,5 A7,7 0 1 0 12,19 A7,7 0 1 0 12,5 M12,2 L12,8 M12,16 L12,22 M2,12 L8,12 M16,12 L22,12</Geometry>
+    <Geometry x:Key="StreamIcon">M12,10 A2,2 0 1 0 12,14 A2,2 0 1 0 12,10 M8,8 A5.6,5.6 0 0 0 8,16 M16,8 A5.6,5.6 0 0 1 16,16 M5,5 A9.9,9.9 0 0 0 5,19 M19,5 A9.9,9.9 0 0 1 19,19</Geometry>
     <Geometry x:Key="CommentIcon">M4,5 L20,5 20,16 11,16 7,20 7,16 4,16 4,5 M8,9 L16,9 M8,12 L13,12</Geometry>
     <Geometry x:Key="PinIcon">M9,3 L15,3 14,10 18,14 6,14 10,10 9,3 M12,14 L12,21</Geometry>
     <Geometry x:Key="WarnIcon">M12,4 L2.5,20 21.5,20 12,4 M12,10 L12,14 M12,17 L12,17.5</Geometry>

@@ -27,12 +27,22 @@ public sealed partial class ImageCache(string folder, HttpMessageHandler? handle
         return image;
     }
 
+    /// <summary>O arquivo da imagem, baixado se ainda não estiver no disco.</summary>
+    public async Task<byte[]?> BytesAsync(string path)
+    {
+        if (await GetAsync(path) == null) return null;
+        try { return await File.ReadAllBytesAsync(FileOf(path)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    string FileOf(string path) => Path.Combine(folder, path[1..].Replace('/', '_'));
+
     async Task<ImageSource?> LoadAsync(string path)
     {
         await _slots.WaitAsync();
         try
         {
-            var file = Path.Combine(folder, path[1..].Replace('/', '_'));
+            var file = FileOf(path);
             // O avatar pode mudar mantendo o mesmo endereço.
             var valid = File.Exists(file) && (!path.StartsWith("/UserPic/")
                 || DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < TimeSpan.FromDays(1));

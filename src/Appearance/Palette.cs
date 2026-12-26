@@ -81,7 +81,9 @@ public static class Palette
                      ("CheckBoxCheckBackgroundFillCheckedPressed", "AccentHover"),
                      ("CheckBoxCheckBackgroundStrokeChecked", "Accent"), ("CheckBoxCheckGlyphForegroundChecked", "OnAccent"),
                      ("TextControlFocusedBorderBrush", "Accent"), ("ListViewItemPillFillBrush", "Accent"),
-                     ("ComboBoxItemPillFillBrush", "Accent"),
+                     ("ComboBoxItemPillFillBrush", "Accent"), ("SliderTrackValueFill", "Accent"), ("SliderTrackValueFillPointerOver", "Accent"),
+                     ("SliderTrackValueFillPressed", "Accent"), ("SliderThumbBackground", "Accent"), ("SliderThumbBackgroundPointerOver", "AccentHover"),
+                     ("SliderThumbBackgroundPressed", "AccentHover"),
                  })
             colors[key] = colors[source];
         return colors;

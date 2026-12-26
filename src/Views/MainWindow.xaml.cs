@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     readonly Settings _settings;
     readonly ImageCache _images;
     readonly MainViewModel _model;
+    readonly StreamController _stream;
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly DispatcherTimer _bannerTimer = new() { Interval = TimeSpan.FromSeconds(12) };
 
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Theme.Attach(this);
         DataContext = _model = new MainViewModel(watcher, settings, images);
+        StreamButton.DataContext = _stream = new StreamController(watcher, _model, settings, images);
         // Tela menor que o tamanho padrão (ex.: 720p): cabe na área livre, sem ficar atrás da barra de tarefas.
         (Width, Height) = (Math.Min(Width, SystemParameters.WorkArea.Width), Math.Min(Height, SystemParameters.WorkArea.Height));
         RestorePosition();
@@ -136,6 +138,26 @@ public partial class MainWindow : Window
         await _watcher.WatchAsync(picker.GameId);
     }
 
+    StreamWindow? _streamWindow;
+
+    void Stream_Click(object sender, RoutedEventArgs e) => OpenStream();
+
+    /// <summary>Janela independente: a principal continua clicável, para marcar a conquista "caçando agora".</summary>
+    internal StreamWindow OpenStream(Action<Window>? prepare = null)
+    {
+        if (_streamWindow != null)
+        {
+            if (_streamWindow.WindowState == WindowState.Minimized) _streamWindow.WindowState = WindowState.Normal;
+            _streamWindow.Activate();
+            return _streamWindow;
+        }
+        _streamWindow = new StreamWindow(_stream) { Topmost = Topmost }; // senão ficaria atrás de uma principal "sempre visível"
+        _streamWindow.Closed += (_, _) => _streamWindow = null;
+        prepare?.Invoke(_streamWindow);
+        _streamWindow.Show();
+        return _streamWindow;
+    }
+
     void Settings_Click(object sender, RoutedEventArgs e)
     {
         var window = new SettingsWindow(_settings) { Owner = this };
@@ -174,6 +196,8 @@ public partial class MainWindow : Window
         _watcher.Stop();
         _tick.Stop();
         _bannerTimer.Stop();
+        _streamWindow?.Close();
+        _stream.Dispose();
         _model.Detach();
         if (RestoreBounds is { IsEmpty: false } b) _settings.Data.Bounds = [b.Left, b.Top, b.Width, b.Height];
         _settings.Data.Maximized = WindowState == WindowState.Maximized;

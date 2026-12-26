@@ -34,7 +34,7 @@ public class UiTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(100)), "A interface travou.");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(180)), "A interface travou.");
         if (error != null) throw new Exception(error.ToString());
     }
 
@@ -169,6 +169,21 @@ public class UiTests
         CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
         CheckSettings(window, model, settings, folder.Path, shots);
 
+        // A janela do modo streamer não trava a principal, abre uma vez só e fecha pelo botão
+        var side = window.OpenStream(w => (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -6000, -6000, false, false));
+        Pause(100);
+        Assert.True(IsWindowEnabled(new WindowInteropHelper(window).Handle));
+        Assert.Null(side.Owner); // não fica presa por cima da principal
+        Assert.Same(side, window.OpenStream());
+        Lang.Use("pt");
+        Assert.StartsWith("Desligado", ((TextBlock)side.FindName("Status")).Text);
+        Find<Button>(side, b => b.IsCancel).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(side.IsVisible);
+        Assert.NotSame(side, side = window.OpenStream(w => (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -6000, -6000, false, false)));
+        Lang.Use("en");
+
+        CheckStream(watcher, model, settings, images, site, folder.Path, shots);
+
         var picker = Show(new GameWindow(watcher.Api, settings, images));
         var games = (ListBox)picker.FindName("Games");
         var source = (ComboBox)picker.FindName("SourceBox");
@@ -192,6 +207,7 @@ public class UiTests
         Assert.Equal(FakeSite.Key, new Settings(folder.Path).Key);
         login.Close();
         window.Close();
+        Assert.False(side.IsVisible); // fecha junto com a principal
     }
 
     /// <summary>
@@ -313,6 +329,133 @@ public class UiTests
             var text = Find<TextBlock>(card, t => t.Text == ((AchievementItem)card.DataContext).Description);
             Assert.True(text.ActualWidth >= 125, $"{where}: descrição com {text.ActualWidth:0} de largura em {name}");
         }
+    }
+
+    static void CheckStream(Watcher watcher, MainViewModel model, Settings settings, ImageCache images, FakeSite site, string folder, string? shots)
+    {
+        settings.Data.Stream.Port = StreamServerTests.FreePort();
+        using var stream = new StreamController(watcher, model, settings, images);
+        var window = Show(new StreamWindow(stream));
+        T Find<T>(string name) => (T)window.FindName(name);
+        void Press(string name)
+        {
+            var button = Find<ButtonBase>(name);
+            if (button is CheckBox box) box.IsChecked = box.IsChecked != true;
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+        Assert.False(Find<Button>("Test").IsEnabled);
+        Press("Toggle");
+        Assert.True(stream.IsRunning && settings.Data.Stream.Enabled && Find<Button>("Test").IsEnabled);
+        foreach (var name in new[] { "Tall", "CamTall", "CamBottom", "ChatOff", "SideLeft", "Quad", "Turn10", "ShowNext", "ShowMissable", "ShowHunting" }) Press(name);
+        var o = new Settings(folder).Data.Stream;
+        Assert.Equal((false, true, false, true, false, false, 1440), (o.Wide, o.Webcam, o.WebcamWide, o.WebcamAtBottom, o.Chat, o.ColumnOnRight, o.Resolution));
+        Find<Slider>("OpacityBar").Value = 45;
+        Assert.Equal((10, 45, "45%"), (new Settings(folder).Data.Stream.Turn, new Settings(folder).Data.Stream.Opacity, Find<TextBlock>("OpacityText").Text));
+        Find<Slider>("OpacityBar").Value = 100;
+        // desmarcar a última não vale: sempre sobra uma
+        Assert.Equal((false, false, true, false), (o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast));
+        Assert.True(Find<CheckBox>("ShowHunting").IsChecked);
+        Assert.Contains("2560", Find<TextBlock>("Steps").Text);
+        Assert.Equal(StreamLayout.Build(o), Find<ItemsControl>("Preview").Items.Cast<StreamWindow.Area>().Select(a => a.Box));
+        foreach (var name in new[] { "CamOff", "Wide", "CamWide", "CamTop", "ChatOn", "SideRight", "Full", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
+        Pause(150);
+        if (shots != null)
+        {
+            Save(window, shots, "stream");
+            model.ToggleHunt(model.Rows[0]);
+            Pause(200);
+            Save(Application.Current.Windows.OfType<MainWindow>().First(), shots, "mira");
+            model.ToggleHunt(model.Rows[0]);
+            RenderOverlay(stream, watcher, model, settings, site, shots);
+        }
+        Press("Toggle");
+        Assert.False(stream.IsRunning);
+        window.Close();
+    }
+
+    /// <summary>Só com CNM_SHOTS: a página da moldura no Edge, o mesmo motor do navegador do OBS.</summary>
+    static void RenderOverlay(StreamController stream, Watcher watcher, MainViewModel model, Settings settings, FakeSite site, string shots)
+    {
+        var edge = new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
+            .Select(f => Path.Combine(Environment.GetFolderPath(f), @"Microsoft\Edge\Application\msedge.exe")).FirstOrDefault(File.Exists);
+        if (edge == null) return;
+        // Página de fora: um fundo que imita o jogo, a moldura por cima e uma imagem lenta, que segura a captura.
+        using var stage = new System.Net.HttpListener();
+        var root = StreamServer.Address(StreamServerTests.FreePort());
+        stage.Prefixes.Add(root);
+        stage.Start();
+        var hold = new TaskCompletionSource();
+        _ = Task.Run(async () =>
+        {
+            while (stage.IsListening)
+            {
+                System.Net.HttpListenerContext context;
+                try { context = await stage.GetContextAsync(); } catch { return; }
+                _ = Task.Run(async () =>
+                {
+                    if (context.Request.Url!.AbsolutePath != "/") await hold.Task;
+                    else
+                    {
+                        context.Response.ContentType = "text/html";
+                        await context.Response.OutputStream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(
+                            $"<body style='margin:0;background:linear-gradient(135deg,#2f6f5e,#6a4fa3)'><iframe src='{stream.Address}' style='border:0;width:100vw;height:100vh;position:absolute'></iframe><img src='lenta.png' width=1 height=1>"));
+                    }
+                    context.Response.Close();
+                });
+            }
+        });
+        void Shot(string name, bool alert = false, (int, int)? window = null, int wait = 1300)
+        {
+            hold = new();
+            var (width, height) = window ?? StreamLayout.Screen(stream.Options);
+            var connected = stream.Server.Connections;
+            using var profile = new TempFolder();
+            var start = new System.Diagnostics.ProcessStartInfo(edge) { UseShellExecute = false, RedirectStandardError = true };
+            foreach (var a in new[] { "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", $"--window-size={width},{height}",
+                         $"--user-data-dir={profile.Path}", $"--screenshot={Path.Combine(shots, $"obs_{name}.png")}", root }) start.ArgumentList.Add(a);
+            using var process = System.Diagnostics.Process.Start(start)!;
+            process.ErrorDataReceived += (_, _) => { };
+            process.BeginErrorReadLine();
+            Assert.True(Pump(() => stream.Server.Connections > connected, 10000), "a página não conectou");
+            Pause(200);
+            if (alert) stream.TestAlert();
+            Pause(wait);
+            hold.SetResult();
+            Pump(() => process.HasExited, 15000);
+            if (!process.HasExited) process.Kill(true);
+        }
+        var (background, language) = (settings.Data.Background, Lang.Current);
+        settings.Data.Background = "black";
+        Theme.Sync();
+        Lang.Use("pt");
+        var o = stream.Options;
+        void Set(bool wide, bool chat) { (o.Wide, o.Chat) = (wide, chat); stream.OptionsChanged(); }
+        site.Games[1][7]["DateEarnedHardcore"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+        _ = watcher.RefreshAsync();
+        Pause(300);
+        model.ToggleHunt(model.Rows.First(i => i.Id == 6));
+        Set(true, true); Shot("169_chat"); Shot("janela_larga", window: (2554, 1278)); Shot("janela_alta", window: (1300, 1100)); Shot("169_chat_aviso", alert: true);
+        Set(true, false); Shot("169"); 
+        Set(false, true); Shot("43_chat"); Shot("43_chat_aviso", alert: true);
+        Set(false, false); Shot("43"); 
+        // webcam 4:3 embaixo e o card alternando a cada 8 segundos
+        (o.WebcamWide, o.WebcamAtBottom, o.ShowLast) = (false, true, true);
+        Set(false, true); Shot("43_chat_cam43"); o.Turn = 3; stream.OptionsChanged(); Shot("43_chat_cam43_segunda", wait: 4000); o.Turn = 5; o.Opacity = 50;
+        Set(false, false); Shot("43_opacidade50"); Shot("43_opacidade50_aviso", alert: true);
+        o.Opacity = 0;
+        Set(true, true); Shot("169_opacidade0");
+        o.Opacity = 100;
+        (o.ShowNext, o.ShowMissable, o.ShowHunting) = (false, false, false);
+        Set(true, true); Shot("169_chat_so_ultima");
+        (o.WebcamWide, o.WebcamAtBottom, o.ShowLast, o.ShowNext, o.ShowMissable, o.ShowHunting) = (true, false, false, true, true, true);
+        o.Resolution = 1440;
+        Set(true, true); Shot("1440_169_chat");
+        Set(false, true); Shot("1440_43_chat"); Shot("1440_43_chat_aviso", alert: true);
+        o.Resolution = 1080;
+        Set(true, true);
+        settings.Data.Background = background;
+        Theme.Sync();
+        Lang.Use(language);
     }
 
     static void CheckSettings(MainWindow window, MainViewModel model, Settings settings, string folder, string? shots)
@@ -517,6 +660,7 @@ public class UiTests
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] static extern nint SendMessage(nint h, int m, nint w, string l);
     [DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern nint SendMessage(nint h, int m, nint w, nint l);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h, int attribute, out int value, int size);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(nint h);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h, out Area r);
     [DllImport("user32.dll")] static extern bool PrintWindow(nint h, nint dc, uint flags);
     [DllImport("user32.dll")] static extern nint GetDC(nint h);

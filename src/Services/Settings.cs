@@ -25,6 +25,9 @@ public sealed class SettingsData
     /// <summary>Parte da largura das listas que fica com as perdíveis.</summary>
     public double ListSplit { get; set; } = Settings.DefaultSplit;
     public double CommentsWidth { get; set; } = Settings.DefaultComments;
+    public StreamOptions Stream { get; set; } = new();
+    /// <summary>A conquista marcada como "caçando agora" em cada jogo.</summary>
+    public Dictionary<int, int> Hunting { get; set; } = [];
     public double[]? Bounds { get; set; }
     public bool Maximized { get; set; }
 }
@@ -52,6 +55,13 @@ public sealed class Settings
         Data.ListSplit = Math.Clamp(Data.ListSplit, 0.1, 0.9);
         Data.CommentsWidth = Math.Clamp(Data.CommentsWidth, 200, 2000);
         Data.Pins ??= [];
+        Data.Stream ??= new();
+        if (Data.Stream.Slots() == 0) Data.Stream.ShowNext = true;
+        Data.Hunting ??= [];
+        if (Data.Stream.Resolution != 1440) Data.Stream.Resolution = 1080;
+        if (Data.Stream.Port is < 1024 or > 65535 or StreamOptions.OldPort) Data.Stream.Port = StreamOptions.DefaultPort;
+        if (!StreamOptions.Turns.Contains(Data.Stream.Turn)) Data.Stream.Turn = StreamOptions.DefaultTurn;
+        Data.Stream.Opacity = Math.Clamp(Data.Stream.Opacity, 0, 100);
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
     }
@@ -75,6 +85,13 @@ public sealed class Settings
     }
 
     public HashSet<int> PinsOf(int game) => Data.Pins.GetValueOrDefault(game) ?? [];
+
+    /// <summary>Marca a conquista como "caçando agora" (uma por jogo) ou desmarca, se já era ela.</summary>
+    public void ToggleHunt(int game, int achievement)
+    {
+        if (!Data.Hunting.Remove(game, out var old) || old != achievement) Data.Hunting[game] = achievement;
+        Save();
+    }
 
     public void TogglePin(int game, int achievement)
     {

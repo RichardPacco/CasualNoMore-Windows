@@ -30,6 +30,8 @@ public sealed class MainViewModel : Observable
     }
 
     public event Action? Celebrate;
+    /// <summary>Jogo, fixadas ou idioma mudaram.</summary>
+    public event Action? Refreshed;
 
     public ObservableCollection<AchievementItem> Pinned { get; } = [];
     public ObservableCollection<AchievementItem> Missable { get; } = [];
@@ -153,6 +155,21 @@ public sealed class MainViewModel : Observable
         finally { IsRefreshing = false; }
     }
 
+    bool _huntEnabled;
+
+    /// <summary>Com o modo streamer ligado, os cartões ganham o botão "caçando agora".</summary>
+    public void EnableHunt(bool on)
+    {
+        _huntEnabled = on;
+        Refresh();
+    }
+
+    public void ToggleHunt(AchievementItem item)
+    {
+        _settings.ToggleHunt(_shownGame, item.Id);
+        Refresh();
+    }
+
     HashSet<int>? _cleared; // o que o Limpar tirou, para o Desfazer
 
     public bool CanClearPins => Pinned.Count > 0;
@@ -205,7 +222,8 @@ public sealed class MainViewModel : Observable
         foreach (var a in (game?.Achievements.Values.ToList() ?? []).OrderBy(a => a.Order).ThenBy(a => a.Id))
         {
             if (!_items.TryGetValue(a.Id, out var item)) _items[a.Id] = item = new(a.Id, _images);
-            item.Update(a, game!.Players, pins.Contains(a.Id), _fresh.Contains(a.Id));
+            item.Update(a, game!.Players, pins.Contains(a.Id), _fresh.Contains(a.Id),
+                hunting: _settings.Data.Hunting.GetValueOrDefault(game.Id) == a.Id, canHunt: _huntEnabled);
             all.Add(item);
         }
         var text = _filter.Trim();
@@ -232,6 +250,7 @@ public sealed class MainViewModel : Observable
             : text != "" ? Lang.T("noMatch")
             : Lang.T(_showUnlocked ? "noneUnlocked" : "noneLocked");
         Raise(""); // atualiza todas as propriedades calculadas
+        Refreshed?.Invoke();
     }
 
     /// <summary>Ajusta a lista sem recriá-la, para não perder a posição da rolagem.</summary>

@@ -31,7 +31,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
-      <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
       <!-- Ícone: borda na cor da raridade; apagado e com cadeado se bloqueada -->
       <Border Width="{Binding BadgeSize, ElementName=Self}" Height="{Binding BadgeSize, ElementName=Self}" CornerRadius="12"
               BorderThickness="2" BorderBrush="{Binding Foreground, ElementName=Self}" Background="{DynamicResource Panel}" VerticalAlignment="Top">
@@ -55,7 +55,7 @@
           </Border>
         </Grid>
       </Border>
-      <StackPanel Grid.Column="1" Grid.RowSpan="2" Margin="12,0,10,0">
+      <StackPanel Grid.Column="1" Grid.RowSpan="3" Margin="12,0,10,0">
         <TextBlock Text="{Binding Title}" FontSize="{Binding TitleSize, ElementName=Self}" FontWeight="SemiBold"
                    Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
         <TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" FontSize="13" Foreground="{DynamicResource Soft}" TextWrapping="Wrap"
@@ -107,7 +107,7 @@
           <TextBlock Text="{Binding RarityHardcore}" Foreground="{DynamicResource Gold}" FontSize="12" FontWeight="SemiBold" Margin="10,0,0,0" ToolTip="{DynamicResource T_hardcoreTip}" />
         </StackPanel>
       </StackPanel>
-      <StackPanel x:Name="RaritySide" Grid.Column="2" Grid.RowSpan="2" Margin="0,2,8,0">
+      <StackPanel x:Name="RaritySide" Grid.Column="2" Grid.RowSpan="3" Margin="0,2,8,0">
         <TextBlock Text="{Binding Rarity}" Foreground="{Binding Foreground, ElementName=Self}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" ToolTip="{DynamicResource T_rarityTip}" />
         <TextBlock Text="{Binding RarityHardcore}" Foreground="{DynamicResource Gold}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,4,0,0" ToolTip="{DynamicResource T_hardcoreTip}" />
       </StackPanel>
@@ -131,6 +131,30 @@
           <Style TargetType="ToggleButton">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Style.Triggers><DataTrigger Binding="{Binding CanPin}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+          </Style>
+        </ToggleButton.Style>
+      </ToggleButton>
+      <!-- Só com o modo streamer ligado -->
+      <ToggleButton x:Name="Hunt" Grid.Column="3" Grid.Row="1" Width="36" Height="36" Padding="0" VerticalAlignment="Top" Click="Hunt_Click"
+                    IsChecked="{Binding IsHunting, Mode=OneWay}" ToolTip="{Binding HuntLabel}" AutomationProperties.Name="{Binding HuntLabel}">
+        <ToggleButton.Template>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Back" CornerRadius="8" Background="Transparent">
+              <Path x:Name="Glyph" Style="{StaticResource Icon}" Data="{StaticResource TargetIcon}" Stroke="{DynamicResource Dim}" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Gold}" />
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource GoldTag}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </ToggleButton.Template>
+        <ToggleButton.Style>
+          <Style TargetType="ToggleButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Style.Triggers><DataTrigger Binding="{Binding CanHunt}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
           </Style>
         </ToggleButton.Style>
       </ToggleButton>

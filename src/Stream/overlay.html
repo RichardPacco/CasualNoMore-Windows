@@ -1,0 +1,202 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CasualNoMore</title>
+<style>
+@font-face { font-family: Inter; font-weight: 400; src: url(/font/Inter_400Regular.ttf); }
+@font-face { font-family: Inter; font-weight: 500; src: url(/font/Inter_500Medium.ttf); }
+@font-face { font-family: Inter; font-weight: 600; src: url(/font/Inter_600SemiBold.ttf); }
+@font-face { font-family: Grotesk; font-weight: 700; src: url(/font/SpaceGrotesk_700Bold.ttf); }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: transparent; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font: 400 20px/1.35 Inter, 'Segoe UI', sans-serif; color: var(--ink); }
+#frame { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: visible; }
+.box { position: absolute; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
+.panel { isolation: isolate; padding: 16px 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.panel::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--panel); opacity: var(--opacity); } /* só o fundo: o texto fica firme */
+.panel > * { flex-shrink: 0; } /* sem espaço, corta no fim em vez de espremer o texto */
+.clear .panel { text-shadow: 0 0 6px var(--ground), 0 1px 2px var(--ground); } /* fundo quase transparente: o texto se apoia na sombra */
+.title { font: 700 28px/1.2 Grotesk, 'Segoe UI', sans-serif; }
+.clip { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.two { -webkit-line-clamp: 2; }
+.bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; flex: none; }
+.bar i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .8s; }
+.bar.full i { background: var(--gold); }
+.between { display: flex; justify-content: space-between; color: var(--soft); }
+.between b { font-weight: 600; color: var(--ink); }
+.head { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 600; color: var(--gold); }
+.list { display: flex; flex-direction: column; gap: 18px; }
+.list.row { flex-direction: row; gap: 22px; }
+.list.row > * { flex: 1; }
+.item { display: flex; gap: 14px; min-width: 0; align-items: flex-start; }
+.item.center { align-items: center; }
+.body { flex: 1; min-width: 0; }
+.name { font-size: 21px; line-height: 1.25; font-weight: 600; }
+.text { font-size: 18px; line-height: 1.32; color: var(--soft); margin: 3px 0; }
+.meta { display: flex; flex-wrap: wrap; column-gap: 12px; font-size: 18px; font-weight: 600; }
+.meta span { white-space: nowrap; }
+.badge { width: 60px; height: 60px; flex: none; border: 3px solid var(--line); border-radius: 12px; background: var(--card) center / cover; }
+.slot { display: flex; align-items: center; gap: 7px; font-size: 18px; line-height: 1.3; font-weight: 600; margin-bottom: 2px; }
+.slot svg { width: 18px; height: 18px; flex: none; } .slot span { margin-left: auto; padding-left: 10px; }
+.solo { gap: 18px; align-items: center; }
+.solo .badge { width: 84px; height: 84px; border-radius: 16px; } .solo .slot { font-size: 19px; } .solo .slot svg { width: 20px; height: 20px; }
+.solo .name { font-size: 25px; } .solo .text { font-size: 19px; margin: 2px 0 0; }
+.wide { gap: 28px; } .wide .badge { width: 124px; height: 124px; border-radius: 22px; } .wide .slot { font-size: 22px; justify-content: flex-start; } .wide .slot span { margin-left: 8px; }
+.wide .name { font-size: 34px; } .wide .text { font-size: 23px; }
+.tall { flex-direction: column; text-align: center; gap: 22px; } .tall .badge { width: 150px; height: 150px; border-radius: 26px; }
+.tall .body { width: 100%; flex: none; } .tall .slot { justify-content: center; font-size: 21px; } .tall .slot span { margin-left: 6px; }
+.tall .name { font-size: 28px; -webkit-line-clamp: 2; margin: 4px 0; } .tall .text { font-size: 21px; -webkit-line-clamp: 4; }
+.dots { position: absolute; right: 22px; bottom: 14px; display: flex; gap: 8px; } .dots div { width: 8px; height: 8px; border-radius: 4px; background: var(--line); } .dots .on { background: var(--ink); }
+.turn { animation: turn .5s ease-out both; }
+@keyframes turn { from { opacity: 0; transform: translateY(14px); } }
+.big .badge { width: 72px; height: 72px; } .big .name { font-size: 24px; }
+#alert { position: absolute; display: none; align-items: center; gap: 34px; padding: 0 40px; border: 4px solid var(--gold); border-radius: 16px; background: var(--goldsoft); overflow: hidden; }
+#alert.on { display: flex; animation: light .6s ease-out both; }
+#alert > div:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+#alert .badge { width: 146px; height: 146px; border-color: var(--gold); border-radius: 24px; }
+#alert h2 { font: 700 48px/1.12 Grotesk, 'Segoe UI', sans-serif; }
+#alert .text { font-size: 25px; color: var(--ink); margin: 0; }
+#alert .meta { font-size: 23px; column-gap: 20px; }
+#alert.tall .meta { justify-content: center; }
+#alert .head { font-size: 24px; }
+#alert.narrow { gap: 22px; padding: 0 24px; } #alert.narrow .badge { width: 112px; height: 112px; }
+#alert.narrow h2 { font-size: 32px; } #alert.narrow .text, #alert.narrow .meta { font-size: 20px; } #alert.narrow .head { font-size: 20px; }
+#alert.tall { flex-direction: column; justify-content: center; text-align: center; } #alert.tall > div:last-child { flex: none; width: 100%; align-items: center; } #alert.tall .badge { width: 170px; height: 170px; }
+@keyframes light { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="stage"><svg id="frame" viewBox="0 0 1920 1080"></svg><div id="boxes"></div><div id="alert"></div></div>
+<script>
+const CUP = 'M7 4h10v5a5 5 0 0 1-10 0V4M7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 20h8';
+const FLAG = 'M6 21V4h13l-3 4 3 4H6', WARN = 'M12 4 2.5 20h19L12 4M12 10v4M12 17v.5', TARGET = 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 2v6M12 16v6M2 12h6M16 12h6';
+const SLOTS = { next: [FLAG, 'var(--accent)'], missable: [WARN, 'var(--danger)'], hunting: [TARGET, 'var(--gold)'], last: [CUP, 'var(--rarityuncommon)'] };
+const SHOW = 9000;
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+let state = /*STATE*/null, alerting = false, showing = 'next';
+const waiting = [];
+
+// Os textos vêm do site: sempre como texto, nunca como HTML.
+function el(cls, ...children) { const e = document.createElement('div'); e.className = cls; e.append(...children.filter(c => c != null && c !== '')); return e; }
+function svg(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function icon(d) { const s = svg('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); s.append(svg('path', { d })); return s; }
+function badge(url, color) { const b = el('badge'); b.style.backgroundImage = `url(${encodeURI(url)})`; if (color) b.style.borderColor = color; return b; }
+function colored(text, color) { const s = document.createElement('span'); s.textContent = text; s.style.color = color; return s; }
+// O desenho é feito em 1920×1080 e ampliado para a tela do OBS; as áreas chegam nos pixels finais.
+const unit = () => state.height / 1080;
+function place(e, b) { const u = unit(); Object.assign(e.style, { left: b.x / u + 'px', top: b.y / u + 'px', width: b.w / u + 'px', height: b.h / u + 'px' }); return e; }
+
+function ago(at) {
+  const minutes = Math.round((at - Date.now()) / 60000), f = new Intl.RelativeTimeFormat(state.lang, { numeric: 'auto' });
+  if (minutes >= 0) return state.texts.now;
+  return minutes > -60 ? f.format(minutes, 'minute') : minutes > -1440 ? f.format(Math.round(minutes / 60), 'hour') : f.format(Math.round(minutes / 1440), 'day');
+}
+
+function drawFrame() {
+  const u = unit(), W = state.width, H = state.height, f = $('frame');
+  // o fundo passa da tela: numa janela que não é 16:9, a sobra fica preenchida
+  f.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const round = (b, r) => `M${b.x + r} ${b.y}h${b.w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${b.h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - b.w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - b.h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+  f.replaceChildren(svg('path', { 'fill-rule': 'evenodd', fill: 'var(--ground)', 'fill-opacity': state.opacity / 100, d: `M${-W} ${-H}h${3 * W}v${3 * H}h${-3 * W}z` + state.boxes.map(b => b.kind === 'game' ? `M${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}z` : round(b, 16 * u)).join('') }));
+}
+
+const draw = {
+  progress(p, b) {
+    const g = state.game;
+    if (!g) { p.append(el('title clip two', state.texts.noGame)); return; }
+    const fill = document.createElement('i'), bar = el('bar' + (g.total && g.done === g.total ? ' full' : ''), fill), percent = document.createElement('b');
+    fill.style.width = (g.total ? g.done / g.total * 100 : 0) + '%';
+    percent.textContent = g.percent;
+    p.append(el('title clip' + (b.h / unit() > 190 ? ' two' : ''), g.title), bar, el('between', g.text, percent));
+  },
+  // Uma conquista por vez, alternando entre as escolhidas.
+  targets(p, b) {
+    const all = state.targets;
+    if (!all.length) { p.append(el('text', state.game ? state.texts.empty : '')); return; }
+    let at = all.findIndex(t => t.kind === showing);
+    if (at < 0) at = 0; // a que estava na vez saiu do card
+    const { kind, about: a } = all[at], [shape, color] = SLOTS[kind];
+    showing = kind;
+    const slot = el('slot', icon(shape), el('clip', a.heading), colored(a.percent, a.color));
+    slot.style.color = color;
+    const w = b.w / unit(), h = b.h / unit();
+    p.append(el('item solo' + (w > 700 ? ' wide' : h > 300 ? ' tall' : ''), badge(a.badge, a.color), el('body', slot, el('name clip', a.title), el('text clip two', a.description))));
+    if (all.length > 1) p.append(el('dots', ...all.map((_, i) => el(i === at ? 'on' : ''))));
+  },
+  recent(p) {
+    const head = el('head', icon(CUP), state.texts.recent);
+    head.style.color = 'var(--rarityuncommon)';
+    p.append(head);
+    if (!state.recent.length) { p.append(el('text', state.texts.none)); return; }
+    const list = el('list row big');
+    for (const a of state.recent) list.append(el('item center', badge(a.badge, 'var(--rarityuncommon)'), el('body', el('name clip two', a.title), el('text', ago(a.at)))));
+    while (list.children.length < 4) list.append(el(''));
+    p.append(list);
+  },
+};
+
+function render() {
+  if (!state) return;
+  for (const k in state.colors) document.documentElement.style.setProperty('--' + k, state.colors[k]);
+  document.documentElement.lang = state.lang;
+  document.documentElement.style.setProperty('--opacity', state.opacity / 100);
+  $('stage').className = state.opacity < 70 ? 'clear' : '';
+  drawFrame();
+  $('boxes').replaceChildren(...state.boxes.filter(b => b.kind !== 'game').map(b => {
+    const p = place(el('box' + (draw[b.kind] ? ' panel' : '')), b);
+    p.dataset.kind = b.kind;
+    draw[b.kind]?.(p, b);
+    return p;
+  }));
+  place($('alert'), state.alert);
+}
+
+function next() {
+  const a = waiting.shift();
+  alerting = !!a;
+  const box = $('alert');
+  box.className = '';
+  if (!a) return;
+  const b = state.alert;
+  const title = document.createElement('h2');
+  title.className = 'clip two';
+  title.textContent = a.title;
+  box.replaceChildren(badge(a.badge), el('', el('head', a.heading), title, el('text clip two', a.description), el('meta', colored(a.points, 'var(--gold)'), a.rarity ? colored(a.rarity, a.color) : null)));
+  void box.offsetWidth; // recomeça a animação
+  box.className = 'on' + (b.w / unit() < 700 ? b.h / unit() > 420 ? ' narrow tall' : ' narrow' : '');
+  setTimeout(next, SHOW);
+}
+
+function fit() {
+  const scale = Math.min(innerWidth / 1920, innerHeight / 1080); // 1440p: 1,33
+  $('stage').style.transform = `translate(${(innerWidth - 1920 * scale) / 2}px, ${(innerHeight - 1080 * scale) / 2}px) scale(${scale})`;
+}
+addEventListener('resize', fit);
+fit();
+render();
+let turning;
+function schedule() {
+  clearInterval(turning);
+  turning = setInterval(() => {
+    const all = state.targets;
+    if (all.length < 2) return;
+    showing = all[(all.findIndex(t => t.kind === showing) + 1) % all.length].kind;
+    render();
+    document.querySelector('.solo')?.classList.add('turn');
+  }, state.turn * 1000);
+}
+if (state) schedule();
+setInterval(render, 30000); // "há 5 minutos"
+const events = new EventSource('/events'); // reconecta sozinho se o app reiniciar
+events.addEventListener('state', e => {
+  const before = state?.turn;
+  state = JSON.parse(e.data);
+  if (state.turn !== before) schedule(); // só recomeça a contagem se o tempo mudou
+  render();
+});
+events.addEventListener('unlock', e => { waiting.push(JSON.parse(e.data)); if (!alerting && state) next(); });
+</script>
+</body>
+</html>

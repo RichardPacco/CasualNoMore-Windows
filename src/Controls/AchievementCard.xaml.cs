@@ -40,6 +40,8 @@ public partial class AchievementCard : UserControl
         RarityBelow.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetColumn(Pin, narrow ? 0 : 3);
         Grid.SetRow(Pin, narrow ? 1 : 0);
+        Grid.SetColumn(Hunt, narrow ? 0 : 3);
+        Grid.SetRow(Hunt, narrow ? 2 : 1);
     }
 
     MainViewModel? Main => Window.GetWindow(this)?.DataContext as MainViewModel;
@@ -61,6 +63,11 @@ public partial class AchievementCard : UserControl
 
     Task OpenCommentsAsync() =>
         DataContext is AchievementItem item && Main is { } main ? main.Comments.OpenAsync(item) : Task.CompletedTask;
+
+    void Hunt_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is AchievementItem item) Main?.ToggleHunt(item);
+    }
 
     void Pin_Click(object sender, RoutedEventArgs e)
     {
