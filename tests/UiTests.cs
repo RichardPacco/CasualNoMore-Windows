@@ -60,6 +60,7 @@ public class UiTests
         var images = new ImageCache(Path.Combine(folder.Path, "img"), shots == null ? site : null);
         var watcher = new Watcher(new ApiClient("jogador", FakeSite.Key, site), settings.Data);
         var window = Show(new MainWindow(watcher, settings, images));
+        (window.Width, window.Height) = (1360, 860); // o tamanho inicial depende do monitor; o do GitHub é menor
         var model = (MainViewModel)window.DataContext;
         Wait(() => model.Rows.Count > 0);
         Assert.Equal((3, 4, 1), (model.Missable.Count, model.LockedCount, model.UnlockedCount));
@@ -464,11 +465,14 @@ public class UiTests
         finally { DeleteObject(bitmap); DeleteDC(dc); _ = ReleaseDC(0, screen); }
     }
 
-    static int Brightness(BitmapSource image, int x, int y)
+    /// <summary>Brilho predominante de uma linha: um ponto só poderia cair em cima de uma letra.</summary>
+    static int Brightness(BitmapSource image, int y)
     {
-        var pixel = new byte[4];
-        new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0).CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
-        return (pixel[0] + pixel[1] + pixel[2]) / 3;
+        var margin = 20;
+        var width = image.PixelWidth - 2 * margin;
+        var pixels = new byte[width * 4];
+        new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0).CopyPixels(new Int32Rect(margin, y, width, 1), pixels, width * 4, 0);
+        return pixels.Chunk(4).Select(p => (p[0] + p[1] + p[2]) / 3).Order().ElementAt(width / 2);
     }
 
     /// <summary>Simula o aviso que o Windows manda ao trocar entre claro e escuro.</summary>
@@ -485,7 +489,7 @@ public class UiTests
         }
         foreach (var y in windows11 ? [image.PixelHeight - 60] : new[] { 12, image.PixelHeight - 60 }) // barra de título e conteúdo
         {
-            var value = Brightness(image, image.PixelWidth / 2, y);
+            var value = Brightness(image, y);
             Assert.True(light ? value > 200 : value < 60, $"claro={light} y={y} brilho={value}");
         }
     }
