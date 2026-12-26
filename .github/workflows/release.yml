@@ -49,6 +49,11 @@ jobs:
             Write-Host "::error::A tag $env:GITHUB_REF_NAME não bate com a versão do CasualNoMore.csproj (v$version)"
             exit 1
           }
+          # a descrição da release vem deste arquivo: não publicar com a da versão anterior
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not (Select-String -Path docs/novidades.md -SimpleMatch $version -Quiet)) {
+            Write-Host "::error::docs/novidades.md não fala da versão $version"
+            exit 1
+          }
 
       - name: Testes
         run: dotnet test --nologo
@@ -91,4 +96,5 @@ jobs:
         with:
           files: ${{ env.EXE }}
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          name: CasualNoMore ${{ steps.version.outputs.version }}
+          body_path: docs/novidades.md

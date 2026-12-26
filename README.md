@@ -4,7 +4,7 @@ Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachieveme
 
 É a versão para Windows do [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com o mesmo visual e as mesmas regras. Projeto pessoal, sem vínculo com o RetroAchievements.
 
-Versão atual: **0.3.2** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
+Versão atual: **0.4.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
 
 ![Janela principal, com dados de exemplo](docs/janela.png)
 
@@ -32,7 +32,7 @@ Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador
 
 ## Modo streamer
 
-Uma moldura para a live, com o seu progresso, as conquistas do momento e um aviso grande a cada desbloqueio, que nunca cobre o jogo. Há uma versão para jogos **16:9** e outra para **4:3**, com ou sem espaço para webcam e chat. Ela se ajusta sozinha ao tamanho da tela no OBS, como **1080p** ou **1440p**.
+Uma moldura para a live, com o seu progresso, as conquistas do momento e um aviso grande a cada desbloqueio, que nas posições originais não cobre o jogo. Há uma versão para jogos **16:9** e outra para **4:3**, com ou sem espaço para webcam e chat. Ela se ajusta sozinha ao tamanho da tela no OBS, como **1080p** ou **1440p**.
 
 O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista, a **perdível** mais ao topo, a que você está **caçando agora** e a **última obtida**. Com o modo ligado, cada cartão da janela principal ganha uma mira para escolher a "caçando agora". A webcam pode ser 16:9 ou 4:3.
 
@@ -44,7 +44,7 @@ Cada card tem o próprio **estilo**. Clique nele na prévia para escolher:
 - **Fundo:** opaco, translúcido ou transparente. O contorno no texto liga junto, para dar leitura sobre o jogo.
 - **Cores:** oito combinações prontas, e dá para trocar uma a uma a cor do nome, da descrição, do destaque e do fundo.
 
-**Usar em todos** copia o visual para os outros cards. O aviso de desbloqueio segue o estilo do card de conquistas. Dois cards são opcionais: a **grade de ícones**, com todas as conquistas do jogo e as suas acesas, e os **desbloqueios da live**, com as últimas que você conseguiu desde que ligou o modo streamer. Os **cantos** de todas as áreas podem ser quadrados, arredondados ou mais redondos.
+**Usar em todos** copia o visual para os outros cards. O aviso de desbloqueio segue o estilo do card de conquistas e fica 5 segundos na tela; se vierem várias juntas, são 3 segundos cada, com um contador. **Testar aviso** e **Testar 3 juntas** mostram como fica antes da live. Dois cards são opcionais: a **grade de ícones**, com todas as conquistas do jogo e as suas acesas, e os **desbloqueios da live**, com as últimas que você conseguiu desde que ligou o modo streamer. Os **cantos** de todas as áreas podem ser quadrados, arredondados ou mais redondos.
 
 1. Clique em **Modo streamer**: as opções abrem num painel à direita da janela. Escolha o formato e ligue.
 2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura da sua tela no OBS, e deixe-a no topo da lista.
@@ -91,17 +91,17 @@ src/
   Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
 tests/          testes com um site falso, sem internet e sem os seus dados
-docs/           imagem deste README
+docs/           imagem deste README e a descrição da próxima release
 dist/           programa pronto (gerado)
 ```
 
 ### Publicar uma versão
 
-1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, faça commit e push.
+1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, escreva em `docs/novidades.md` o que mudou (vira a descrição da release), faça commit e push.
 2. Crie e envie a tag, que precisa bater com a versão:
 
-       git tag v0.3.2
-       git push origin v0.3.2
+       git tag v0.4.0
+       git push origin v0.4.0
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 
