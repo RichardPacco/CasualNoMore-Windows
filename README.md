@@ -10,6 +10,7 @@ Janela para Windows que acompanha as conquistas de um jogo do RetroAchievements 
 
 - **Fixadas:** as que você está tentando, sempre no topo. **Limpar** desfixa todas as do jogo atual, e **Desfazer** as traz de volta.
 - **Perdíveis:** as marcadas como *missable* no site e ainda não obtidas. Uma perdível fixada aparece nos dois lugares.
+- **Comentários:** clique numa conquista para ler, à direita, o que os jogadores escreveram no RetroAchievements. Esc fecha.
 - **Só hardcore conta.** As obtidas só em softcore aparecem como "não conta".
 - **Porcentagens:** em cima, todos os jogadores (na cor da raridade); embaixo, em dourado, só hardcore.
 

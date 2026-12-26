@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Media;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
@@ -31,6 +32,21 @@ public partial class MainWindow : Window
         _bannerTimer.Tick += (_, _) => { _bannerTimer.Stop(); _model.HideBanner(); };
         _tick.Tick += async (_, _) => await _watcher.TickAsync();
         Loaded += async (_, _) => { _tick.Start(); await _watcher.TickAsync(); };
+    }
+
+    /// <summary>Com os comentários abertos ou a janela pequena, menos fixadas por linha e sem tomar o lugar das listas.</summary>
+    void Lists_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        PinnedCards.Tag = Math.Clamp((int)(Lists.ActualWidth / 330), 1, 3);
+        PinnedScroll.MaxHeight = Math.Clamp(Lists.ActualHeight * 0.36, 150, 236);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key != Key.Escape || !_model.Comments.IsOpen) return;
+        _model.Comments.Close();
+        e.Handled = true;
     }
 
     void ClearPins_Click(object sender, RoutedEventArgs e) => _model.ClearPins();

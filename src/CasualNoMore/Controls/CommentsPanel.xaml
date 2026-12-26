@@ -1,0 +1,69 @@
+<UserControl x:Class="CasualNoMore.CommentsPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="Show" />
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource Tool}">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+  </UserControl.Resources>
+  <Border CornerRadius="12" Background="{DynamicResource Panel}" Padding="14,14,4,14">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" LastChildFill="False" MinHeight="32" Margin="0,0,10,0">
+        <Path Style="{StaticResource Icon}" Data="{StaticResource CommentIcon}" Stroke="{DynamicResource Accent}" />
+        <TextBlock Text="{DynamicResource T_comments}" Style="{StaticResource Section}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="{DynamicResource T_closeComments}"
+                AutomationProperties.Name="{DynamicResource T_closeComments}">
+          <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Soft}" Width="12" Height="12" StrokeThickness="1.6" />
+        </Button>
+        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Reload_Click" ToolTip="{DynamicResource T_reloadComments}"
+                AutomationProperties.Name="{DynamicResource T_reloadComments}">
+          <Path Style="{StaticResource Icon}" Data="{StaticResource RefreshIcon}" Stroke="{DynamicResource Soft}" Width="15" Height="15" StrokeThickness="1.6" />
+        </Button>
+      </DockPanel>
+      <!-- Conquista escolhida -->
+      <DockPanel DockPanel.Dock="Top" Margin="0,10,10,10">
+        <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource Card}" VerticalAlignment="Top" Margin="0,0,12,0">
+          <Border CornerRadius="10" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Selected.Badge.Source}" /></Border.Background></Border>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Selected.Title}" FontFamily="{StaticResource Display}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding CountText}" FontSize="13" Foreground="{DynamicResource Dim}" />
+        </StackPanel>
+      </DockPanel>
+      <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource Line}" Margin="0,0,10,0" />
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,10,0"
+                  Visibility="{Binding HasPages, Converter={StaticResource Show}}">
+        <Button Style="{StaticResource IconButton}" Click="Back_Click" IsEnabled="{Binding CanGoBack, Mode=OneWay}" AutomationProperties.Name="{DynamicResource T_previousPage}" ToolTip="{DynamicResource T_previousPage}">
+          <Path Style="{StaticResource Icon}" Data="M15,5 L8,12 15,19" Stroke="{DynamicResource Ink}" Height="13" Width="8" />
+        </Button>
+        <TextBlock Text="{Binding PageText}" FontSize="13" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" TextAlignment="Center" MinWidth="110" />
+        <Button Style="{StaticResource IconButton}" Click="Forward_Click" IsEnabled="{Binding CanGoForward, Mode=OneWay}" AutomationProperties.Name="{DynamicResource T_nextPage}" ToolTip="{DynamicResource T_nextPage}">
+          <Path Style="{StaticResource Icon}" Data="M9,5 L16,12 9,19" Stroke="{DynamicResource Ink}" Height="13" Width="8" />
+        </Button>
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Hint}" Style="{StaticResource Hint}" Margin="0,16,10,8" AutomationProperties.LiveSetting="Polite" />
+      <Button DockPanel.Dock="Top" Content="{DynamicResource T_tryAgain}" Click="Reload_Click" Visibility="{Binding HasError, Converter={StaticResource Show}}" />
+      <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+        <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,12">
+                <DockPanel>
+                  <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource Card}" VerticalAlignment="Top" Margin="0,0,12,0">
+                    <Border CornerRadius="17"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border>
+                  </Border>
+                  <StackPanel>
+                    <TextBlock Text="{Binding User}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Date}" FontSize="12" Foreground="{DynamicResource Dim}" />
+                    <TextBlock Text="{Binding Text}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" LineHeight="20" Margin="0,5,0,0" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

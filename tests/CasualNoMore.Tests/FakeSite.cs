@@ -14,6 +14,8 @@ sealed class FakeSite : HttpMessageHandler
     public bool Offline { get; set; }
     public int LastGame { get; set; } = 1;
     public List<object> Recent { get; } = [];
+    public Dictionary<int, List<object>> Comments { get; } = [];
+    public List<string> CommentQueries { get; } = [];
     public Dictionary<int, TaskCompletionSource> Gates { get; } = [];
     public Dictionary<int, List<Dictionary<string, object?>>> Games { get; } = new()
     {
@@ -29,6 +31,9 @@ sealed class FakeSite : HttpMessageHandler
         ["BadgeName"] = "00136", ["DisplayOrder"] = id, ["NumAwarded"] = awarded, ["NumAwardedHardcore"] = awardedHardcore,
         ["type"] = type, ["DateEarned"] = softcore ?? hardcore, ["DateEarnedHardcore"] = hardcore,
     };
+
+    public static object Comment(string user, string text, string date = "2024-07-31T11:22:23.000000Z") =>
+        new { User = user, ULID = "x", Submitted = date, CommentText = text };
 
     public void Unlock(int id, bool hardcore = true) => Recent.Add(new
     {
@@ -62,6 +67,12 @@ sealed class FakeSite : HttpMessageHandler
                 body = new { ID = id, Title = $"Jogo de exemplo {id}", ConsoleName = "PlayStation 2", ImageIcon = "", NumDistinctPlayers = 100, Achievements = items };
                 break;
             case "GetUserRecentAchievements": body = Recent; break;
+            case "GetComments":
+                CommentQueries.Add(request.RequestUri.Query.Split("&y=")[0]);
+                var all = Comments.GetValueOrDefault(int.Parse(query["i"]!)) ?? [];
+                var slice = all.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).ToList();
+                body = new { Count = slice.Count, Total = all.Count, Results = slice };
+                break;
             case "GetUserRecentlyPlayedGames":
                 body = new[] { new { GameID = 2, Title = "Jogo 2", ConsoleName = "GameCube", ImageIcon = "", NumAchieved = 3, NumPossibleAchievements = 10 } };
                 break;

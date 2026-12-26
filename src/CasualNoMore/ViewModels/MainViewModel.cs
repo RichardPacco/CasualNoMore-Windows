@@ -20,6 +20,7 @@ public sealed class MainViewModel : Observable
         (_watcher, _settings, _images) = (watcher, settings, images);
         Avatar = new(images);
         GameIcon = new(images);
+        Comments = new(watcher, images);
         watcher.Changed += Refresh;
         watcher.Unlocked += OnUnlocked;
         watcher.Updated += () =>
@@ -28,7 +29,7 @@ public sealed class MainViewModel : Observable
             SetStatus(() => Lang.T("updatedAt", now));
         };
         watcher.Failed += (error, seconds) => SetStatus(() => Lang.T("retryIn", error.Message, seconds));
-        Lang.Changed += Refresh;
+        Lang.Changed += OnLanguageChanged;
         Refresh();
     }
 
@@ -39,6 +40,7 @@ public sealed class MainViewModel : Observable
     public ObservableCollection<AchievementItem> Rows { get; } = [];
     public LazyImage Avatar { get; }
     public LazyImage GameIcon { get; }
+    public CommentsViewModel Comments { get; }
 
     public string UserName => _watcher.Profile?.User ?? _watcher.Api.Username;
     public string UserPoints => _watcher.Profile is not { } p ? ""
@@ -79,7 +81,13 @@ public sealed class MainViewModel : Observable
     public void HideBanner() => SetBanner(null);
 
     /// <summary>A janela fechou: para de acompanhar o idioma.</summary>
-    public void Detach() => Lang.Changed -= Refresh;
+    public void Detach() => Lang.Changed -= OnLanguageChanged;
+
+    void OnLanguageChanged()
+    {
+        Refresh();
+        Comments.Relabel();
+    }
 
     public string Filter { get => _filter; set { if (Set(ref _filter, value)) Refresh(); } }
     public bool ShowUnlocked
@@ -179,6 +187,7 @@ public sealed class MainViewModel : Observable
         if (game != null && game.Id != _shownGame)
         {
             _shownGame = game.Id;
+            Comments.Close();
             _items.Clear();
             _fresh.Clear();
             _cleared = null;

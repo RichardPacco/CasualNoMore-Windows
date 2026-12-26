@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -71,6 +72,29 @@ public class UiTests
         Assert.Equal((2, 2), (model.Missable.Count, model.UnlockedCount));
         if (shots != null) { Pause(2500); Save(window, shots, "main"); }
 
+        // Clicar no cartão abre os comentários; clicar no alfinete, não; Esc fecha
+        site.Comments[1] =
+        [
+            FakeSite.Comment("Exploradora", "O alarme só toca se você passar pela porta da frente. Dá para entrar pelo telhado subindo nas caixas à esquerda.", "2026-11-02T14:10:00Z"),
+            FakeSite.Comment("Server", "Exploradora edited this achievement's logic."),
+            FakeSite.Comment("RetroFan", "Consegui na terceira tentativa!", "2026-08-19T21:45:00Z"),
+            .. Enumerable.Range(1, 14).Select(i => FakeSite.Comment($"Jogador{i}", "Dica: salve antes de entrar na fase, porque depois não dá para voltar.", "2025-03-10T09:00:00Z")),
+        ];
+        var card = Find<AchievementCard>(window, c => c.DataContext == model.Pinned[0]);
+        Click(Find<System.Windows.Controls.Primitives.ToggleButton>(card, _ => true), Mouse.MouseUpEvent);
+        Assert.False(model.Comments.IsOpen);
+        Click(card, Mouse.MouseUpEvent);
+        Wait(() => model.Comments.Items.Count == 10);
+        Pause(150);
+        var panel = Find<CommentsPanel>(window, _ => true);
+        Assert.True(panel.IsVisible);
+        Assert.Equal(2, (int)((FrameworkElement)window.FindName("PinnedCards")).Tag);
+        if (shots != null) { Pause(500); Save(window, shots, "comments"); }
+        window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
+        Pause(100);
+        Assert.False(panel.IsVisible);
+        Assert.Equal(3, (int)((FrameworkElement)window.FindName("PinnedCards")).Tag);
+
         // Atualizar: gira enquanto a consulta não termina, ignora cliques repetidos e para no fim
         var gate = site.Gates[1] = new();
         var spin = (RotateTransform)((UIElement)window.FindName("RefreshGlyph")).RenderTransform;
@@ -131,7 +155,14 @@ public class UiTests
         Wait(() => model.Rows.Count > 0);
         (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
         Pause(200);
-        if (shots != null) Save(window, shots, "small");
+        if (shots != null)
+        {
+            Save(window, shots, "small");
+            _ = model.Comments.OpenAsync(model.Missable[0]);
+            Pause(300);
+            Save(window, shots, "small_comments");
+            model.Comments.Close();
+        }
 
         CheckSettings(window, model, settings, folder.Path, shots);
 
@@ -218,6 +249,16 @@ public class UiTests
         SendMessage(new WindowInteropHelper(window).Handle, 0x001A, 0, "ImmersiveColorSet");
         Pause(500);
     }
+
+    static T Find<T>(DependencyObject root, Func<T, bool> match) where T : DependencyObject
+    {
+        IEnumerable<DependencyObject> All(DependencyObject node) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(node))
+            .Select(i => VisualTreeHelper.GetChild(node, i)).SelectMany(c => All(c).Prepend(c));
+        return All(root).OfType<T>().First(match);
+    }
+
+    static void Click(UIElement target, RoutedEvent routed) =>
+        target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
 
     static T Show<T>(T window) where T : Window
     {

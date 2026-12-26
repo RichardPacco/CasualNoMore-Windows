@@ -23,6 +23,15 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
     public bool CanPin => IsPinned || !Model.Unlocked;
     public string PinLabel => Lang.T(IsPinned ? "unpin" : "pin", Title);
     public bool IsPinned { get => _pinned; private set => Set(ref _pinned, value); }
+    public bool IsSelected { get; private set; }
+
+    /// <summary>Marca a conquista cujos comentários estão abertos.</summary>
+    public void SetSelected(bool selected)
+    {
+        IsSelected = selected;
+        Raise(nameof(IsSelected));
+    }
+
     public bool IsFresh { get => _fresh; private set => Set(ref _fresh, value); }
 
     static double Percent(int count, int players) => players > 0 ? Math.Min(100, 100.0 * count / players) : 0;

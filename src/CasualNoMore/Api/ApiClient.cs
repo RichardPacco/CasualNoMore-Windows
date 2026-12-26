@@ -44,6 +44,21 @@ public sealed class ApiClient : IDisposable
     public Task<List<RecentUnlock>> RecentUnlocksAsync(int minutes) =>
         ReadAsync(RecentUnlock.ParseList, "GetUserRecentAchievements", ("u", Username), ("m", minutes));
 
+    /// <summary>Todos os comentários de uma conquista, mais novos primeiro.</summary>
+    public async Task<List<Comment>> CommentsAsync(int achievement)
+    {
+        const int page = 500; // máximo aceito pelo site
+        var all = new List<Comment>();
+        while (true)
+        {
+            var (items, total) = await ReadAsync(e => (e.Get("Results")?.Items().Select(Comment.Parse).ToList()
+                    ?? throw new FormatException("Sem Results."), e.Int("Total")),
+                "GetComments", ("t", 2), ("i", achievement), ("c", page), ("o", all.Count), ("sort", "-submitted"));
+            all.AddRange(items);
+            if (items.Count < page || all.Count >= total) return all;
+        }
+    }
+
     public Task<List<GameEntry>> RecentGamesAsync() => ReadAsync(e => e.Items()
         .Select(g => new GameEntry(g.Int("GameID"), g.Text("Title"),
             g.Text("ImageIcon"), g.Int("NumPossibleAchievements"), g.Text("ConsoleName"), g.Int("NumAchievedHardcore"))).ToList(), "GetUserRecentlyPlayedGames", ("u", Username), ("c", 50));
