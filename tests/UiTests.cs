@@ -678,7 +678,7 @@ public class UiTests
                 });
             }
         });
-        void Shot(string name, bool alert = false, (int, int)? window = null, int wait = 1300)
+        void Shot(string name, bool alert = false, (int, int)? window = null, int wait = 1300, params Action[] steps)
         {
             if (turn++ % part[1] != part[0]) return;
             hold = new();
@@ -694,6 +694,7 @@ public class UiTests
             Assert.True(Pump(() => stream.Server.Connections > connected, 10000), "a página não conectou");
             Pause(200);
             if (alert) stream.TestAlert();
+            foreach (var step in steps) { step(); Pause(2000); }
             Pause(wait);
             hold.SetResult();
             Pump(() => process.HasExited, 15000);
@@ -710,6 +711,21 @@ public class UiTests
         Pause(300);
         model.ToggleHunt(model.Rows.First(i => i.Id == 6));
         Set(true, true); Shot("169_chat"); Shot("janela_larga", window: (2554, 1278)); Shot("janela_alta", window: (1300, 1100)); Shot("169_chat_aviso", alert: true);
+        // sozinho: 5 s; mais de um: 3 s cada, com o contador. Cada passo espera 2 s.
+        void Real() => stream.Server.Alert(System.Text.Json.JsonSerializer.Serialize(new { title = "De verdade", heading = "Conquista desbloqueada", description = "Não pode sumir por causa do teste", points = "5 pontos", rarity = "", badge = "", test = false, reset = false }));
+        Shot("sozinho_4s", wait: 2000, steps: [() => stream.TestAlert()]);
+        foreach (var ms in new[] { 2450, 2550, 2650, 2750 }) Shot("saindo_" + ms, wait: ms, steps: [() => stream.TestAlert()]);
+        Shot("sozinho_6s", wait: 3700, steps: [() => stream.TestAlert()]);
+        Shot("varias_1", wait: 100, steps: [() => stream.TestAlert(3)]);
+        Shot("varias_2", wait: 2400, steps: [() => stream.TestAlert(3)]);
+        Shot("varias_fim", wait: 7900, steps: [() => stream.TestAlert(3)]);
+        Shot("chegou_outra", wait: 100, steps: [Real, Real]); // a primeira encurta: aos 3 s entra a segunda
+        // apertar de novo recomeça, sem fila; um aviso de verdade não some por causa do teste
+        Shot("teste_recomecou", wait: 1700, steps: [() => stream.TestAlert(3), () => stream.TestAlert()]);
+        Shot("teste_sem_fila", wait: 3900, steps: [() => stream.TestAlert(3), () => stream.TestAlert()]);
+        Shot("verdadeira_fica", wait: 100, steps: [Real, () => stream.TestAlert(3)]);
+        Set(false, true); Shot("varias_43", wait: 100, steps: [() => stream.TestAlert(3)]);
+        Set(true, true);
         Set(true, false); Shot("169");
         o.Recent = true;
         Set(true, false); Shot("169_recentes"); Shot("169_recentes_aviso", alert: true);

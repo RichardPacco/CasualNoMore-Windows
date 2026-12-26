@@ -426,6 +426,37 @@ public sealed class StreamControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Teste_recomeca_e_varias_vem_em_sequencia()
+    {
+        await _watcher.TickAsync();
+        _stream.SetEnabled(true);
+        using var http = new HttpClient();
+        using var reader = new StreamReader(await http.GetStreamAsync(_stream.Address + "events"));
+        async Task<JsonElement> Alert()
+        {
+            for (; ; )
+            {
+                var kind = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                if (kind != "event: unlock") continue;
+                return JsonDocument.Parse((await reader.ReadLineAsync())!["data: ".Length..]).RootElement;
+            }
+        }
+        (string?, bool, bool) About(JsonElement a) => (a.GetProperty("title").GetString(), a.GetProperty("test").GetBoolean(), a.GetProperty("reset").GetBoolean());
+        _stream.TestAlert();
+        Assert.Equal(("Conquista 1", true, true), About(await Alert()));
+        _stream.TestAlert(3);
+        Assert.Equal([("Conquista 1", true, true), ("Conquista 2", true, false), ("Conquista 3", true, false)], [About(await Alert()), About(await Alert()), About(await Alert())]);
+        _stream.TestAlert(6); // mais do que o jogo tem: completa com o exemplo
+        for (var i = 0; i < 4; i++) await Alert();
+        Assert.Equal(("Conquista de exemplo", true, false), About(await Alert()));
+        await Alert();
+        // duas de verdade na mesma consulta: nunca apagam nem são apagadas
+        foreach (var item in _site.Games[1].Skip(1).Take(2)) item["DateEarnedHardcore"] = "2024-05-01 10:00:00";
+        await _watcher.RefreshAsync();
+        Assert.Equal([("Conquista 2", false, false), ("Conquista 3", false, false)], new[] { About(await Alert()), About(await Alert()) }.OrderBy(a => a.Item1));
+    }
+
+    [Fact]
     public void Nao_consulta_o_site()
     {
         _stream.SetEnabled(true);

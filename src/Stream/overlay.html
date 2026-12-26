@@ -13,7 +13,7 @@
 html, body { background: transparent; overflow: hidden; }
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font: 400 20px/1.35 Inter, 'Segoe UI', sans-serif; color: var(--ink); }
 #frame { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: visible; }
-.box { position: absolute; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
+.box { transition: opacity .3s; position: absolute; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
 .panel, #alert { isolation: isolate; color: var(--ink); }
 .in { position: absolute; inset: 0; overflow: hidden; } /* o conteúdo, com o zoom que o tamanho da área pede */
 .panel .in { padding: 16px 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
@@ -71,7 +71,7 @@ html, body { background: transparent; overflow: hidden; }
 @keyframes turn { from { opacity: 0; transform: translateY(14px); } }
 .big .badge { width: 72px; height: 72px; } .big .name { font-size: 24px; }
 #alert { position: absolute; display: none; border: 4px solid var(--line); border-radius: 16px; overflow: hidden; }
-#alert.on { display: block; animation: light .6s ease-out both; }
+#alert.on { display: block; animation: light .6s ease-out both; } #alert.off { animation: leave .4s ease-in both; }
 #alert .in { display: flex; align-items: center; gap: 34px; padding: 0 40px; }
 #alert .in > div:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 #alert .badge { width: 146px; height: 146px; border-color: var(--gold); border-radius: 24px; }
@@ -79,10 +79,12 @@ html, body { background: transparent; overflow: hidden; }
 #alert .text { font-size: 25px; margin: 0; } #alert.themed .text { color: var(--ink); }
 #alert .meta { font-size: 23px; column-gap: 20px; }
 #alert .tall .meta { justify-content: center; }
-#alert .head { font-size: 24px; }
+#alert .head { font-size: 24px; } #alert .place { margin-left: 6px; padding: 1px 14px; border: 2px solid currentColor; border-radius: 99px; white-space: nowrap; } .square .place { border-radius: 0 !important; }
+#alert .tall .head { flex-wrap: wrap; justify-content: center; }
 #alert .narrow { gap: 22px; padding: 0 24px; } #alert .narrow .badge { width: 112px; height: 112px; }
 #alert .narrow h2 { font-size: 32px; } #alert .narrow .text, #alert .narrow .meta { font-size: 20px; } #alert .narrow .head { font-size: 20px; }
 #alert .tall { flex-direction: column; justify-content: center; text-align: center; } #alert .tall > div:last-child { flex: none; width: 100%; align-items: center; } #alert .tall .badge { width: 170px; height: 170px; }
+@keyframes leave { to { opacity: 0; transform: scale(.96); } }
 @keyframes light { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -93,9 +95,9 @@ html, body { background: transparent; overflow: hidden; }
 const CUP = 'M7 4h10v5a5 5 0 0 1-10 0V4M7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 20h8';
 const FLAG = 'M6 21V4h13l-3 4 3 4H6', WARN = 'M12 4 2.5 20h19L12 4M12 10v4M12 17v.5', TARGET = 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 2v6M12 16v6M2 12h6M16 12h6';
 const SLOTS = { next: [FLAG, 'var(--accent)'], missable: [WARN, 'var(--danger)'], hunting: [TARGET, 'var(--gold)'], last: [CUP, 'var(--rarityuncommon)'] };
-const SHOW = 9000;
+const ALONE = 5000, QUEUED = 3000, LEAVE = 400; // tempo do aviso: sozinho e com mais de um na fila, já contando a saída
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
-let state = /*STATE*/null, alerting = false, alerted = null, showing = 'next';
+let state = /*STATE*/null, alerting = false, alerted = null, closing, leaving = false, started = 0, at = 0 /* o aviso na tela é o 1º, 2º... desta fila */, showing = 'next';
 const waiting = [];
 
 // Os textos vêm do site: sempre como texto, nunca como HTML.
@@ -131,7 +133,7 @@ function cover() {
   const a = state.alert, see = alerting && state.styles.targets.opacity < 100;
   for (const p of $('boxes').children) {
     const b = state.boxes.find(x => x.kind === p.dataset.kind);
-    p.style.visibility = see && draw[b.kind] && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h ? 'hidden' : '';
+    p.style.opacity = see && draw[b.kind] && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h ? 0 : '';
   }
 }
 
@@ -276,9 +278,10 @@ function render() {
   cover();
 }
 
+const total = () => at + waiting.length;
 function drawAlert(a) {
   const s = state.styles.targets;
-  $('alert').className = 'on';
+  $('alert').className = 'on' + (leaving ? ' off' : '');
   dress($('alert'), s, state.alert, true);
   fill($('alert'), state.alert, (p, w, h) => {
     if (w < 700) p.classList.add('narrow');
@@ -286,13 +289,28 @@ function drawAlert(a) {
     const title = document.createElement('h2');
     title.className = 'clip lines';
     title.textContent = a.title;
-    p.append(badge(a.badge), el('', el('head', a.heading), title, el('text clip lines', a.description), el('meta', colored(a.points, 'var(--gold)'), a.rarity ? colored(a.rarity, s.themed ? a.color : 'var(--accent)') : null)));
+    p.append(badge(a.badge), el('', el('head', a.heading, total() > 1 ? el('place', state.texts.count.replace('{0}', at).replace('{1}', total())) : null), title, el('text clip lines', a.description), el('meta', colored(a.points, 'var(--gold)'), a.rarity ? colored(a.rarity, s.themed ? a.color : 'var(--accent)') : null)));
   }, 2);
+}
+
+// Quando outro chega com um aviso na tela, o tempo que falta encurta.
+function time() {
+  if (leaving) return; // já está saindo: o próximo entra em seguida
+  clearTimeout(closing);
+  closing = setTimeout(leave, Math.max(0, started + (total() > 1 ? QUEUED : ALONE) - LEAVE - Date.now()));
+}
+function leave() {
+  leaving = true;
+  $('alert').classList.add('off');
+  closing = setTimeout(next, LEAVE);
 }
 
 function next() {
   const a = waiting.shift();
   alerted = a;
+  leaving = false;
+  at = a ? at + 1 : 0;
+  started = Date.now();
   alerting = !!a;
   const box = $('alert');
   box.className = '';
@@ -300,7 +318,7 @@ function next() {
   if (!a) return;
   void box.offsetWidth; // recomeça a animação
   drawAlert(a);
-  setTimeout(next, SHOW);
+  time();
 }
 
 function fit() {
@@ -331,7 +349,17 @@ events.addEventListener('state', e => {
   if (state.turn !== before) schedule(); // só recomeça a contagem se o tempo mudou
   render();
 });
-events.addEventListener('unlock', e => { waiting.push(JSON.parse(e.data)); if (!alerting && state) next(); });
+events.addEventListener('unlock', e => {
+  const a = JSON.parse(e.data);
+  if (a.reset) { // novo teste: recomeça, sem tocar nos avisos de verdade
+    waiting.splice(0, waiting.length, ...waiting.filter(w => !w.test));
+    if (alerted?.test) { clearTimeout(closing); alerting = false; at = 0; }
+  }
+  waiting.push(a);
+  if (!state) return;
+  if (!alerting) next();
+  else { drawAlert(alerted); time(); }
+});
 </script>
 </body>
 </html>

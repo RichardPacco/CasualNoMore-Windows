@@ -95,7 +95,7 @@ public partial class StreamPanel : UserControl
         Status.Text = _stream.Failed ? Lang.T("streamBusy", o.Port) : Lang.T(running ? "streamOn" : "streamOff");
         Status.SetResourceReference(ForegroundProperty, _stream.Failed ? "Danger" : running ? "RarityUncommon" : "Dim");
         Address.Text = _stream.Address;
-        Open.IsEnabled = Test.IsEnabled = running;
+        Open.IsEnabled = Test.IsEnabled = TestMany.IsEnabled = running;
 
         var boxes = StreamLayout.Build(o);
         Steps.Text = Lang.T("streamSteps");
@@ -329,6 +329,8 @@ public partial class StreamPanel : UserControl
     void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
     void Test_Click(object sender, RoutedEventArgs e) => _stream.TestAlert();
+
+    void TestMany_Click(object sender, RoutedEventArgs e) => _stream.TestAlert(3);
 
     void Open_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(_stream.Address) { UseShellExecute = true });

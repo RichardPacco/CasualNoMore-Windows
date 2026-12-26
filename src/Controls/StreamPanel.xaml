@@ -138,7 +138,8 @@
           <WrapPanel>
             <Button x:Name="Copy" Content="{DynamicResource T_copy}" Click="Copy_Click" Margin="0,0,6,6" />
             <Button x:Name="Open" Content="{DynamicResource T_streamOpen}" Click="Open_Click" Margin="0,0,6,6" />
-            <Button x:Name="Test" Content="{DynamicResource T_streamTestButton}" Click="Test_Click" Margin="0,0,0,6" />
+            <Button x:Name="Test" Content="{DynamicResource T_streamTestButton}" Click="Test_Click" Margin="0,0,6,6" />
+            <Button x:Name="TestMany" Content="{DynamicResource T_streamTestMany}" Click="TestMany_Click" Margin="0,0,0,6" />
           </WrapPanel>
           <TextBlock x:Name="Steps" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" LineHeight="20" Margin="0,4,0,10" />
           <TextBlock x:Name="Sizes" Style="{StaticResource Small}" LineHeight="20" Margin="0,0,0,10" />

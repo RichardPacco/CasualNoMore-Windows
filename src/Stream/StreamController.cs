@@ -57,13 +57,18 @@ public sealed class StreamController : Observable, IDisposable
         Publish();
     }
 
-    /// <summary>Mostra um aviso de exemplo, para posicionar tudo no OBS antes da live.</summary>
-    public void TestAlert()
+    /// <summary>
+    /// Mostra avisos de exemplo, para posicionar tudo no OBS antes da live. Vários saem em sequência, como quando se ganha mais de uma conquista ao mesmo tempo.
+    /// O primeiro leva <c>reset</c>: a página recomeça o teste em vez de pôr outro na fila.
+    /// </summary>
+    public void TestAlert(int count = 1)
     {
         var game = _watcher.Game;
-        var sample = game?.Achievements.Values.OrderBy(a => a.Order).FirstOrDefault()
-            ?? new Achievement { Id = 0, Title = Lang.T("streamSample"), Description = Lang.T("streamSampleText"), Points = 10, Badge = "00000" };
-        Server.Alert(Serialize(Describe(sample, game?.Players ?? 0, Lang.T("streamTest"), unlocked: true)));
+        var samples = game?.Achievements.Values.OrderBy(a => a.Order).ThenBy(a => a.Id).Take(count).ToList() ?? [];
+        while (samples.Count < count)
+            samples.Add(new Achievement { Id = 0, Title = Lang.T("streamSample"), Description = Lang.T("streamSampleText"), Points = 10, Badge = "00000" });
+        for (var i = 0; i < count; i++)
+            Server.Alert(Serialize(Describe(samples[i], game?.Players ?? 0, Lang.T("streamTest"), unlocked: true, test: true, reset: i == 0)));
     }
 
     void Start()
@@ -116,7 +121,7 @@ public sealed class StreamController : Observable, IDisposable
             Texts = new
             {
                 Recent = Lang.T("streamRecent"),
-                None = Lang.T("streamNone"), NoGame = Lang.T("noGame"), Empty = Lang.T(all.Count > 0 && all.All(a => a.Unlocked) ? "streamAllDone" : "streamEmpty"), Now = Lang.T("streamNow"),
+                None = Lang.T("streamNone"), NoGame = Lang.T("noGame"), Empty = Lang.T(all.Count > 0 && all.All(a => a.Unlocked) ? "streamAllDone" : "streamEmpty"), Now = Lang.T("streamNow"), Count = Lang.T("streamCount"),
             },
             Game = game == null ? null : new
             {
@@ -157,12 +162,12 @@ public sealed class StreamController : Observable, IDisposable
         };
     }
 
-    static object Describe(Achievement a, int players, string heading, bool unlocked)
+    static object Describe(Achievement a, int players, string heading, bool unlocked, bool test = false, bool reset = false)
     {
         var percent = AchievementItem.Percent(Math.Max(a.NumAwarded, a.NumAwardedHardcore), players);
         return new
         {
-            Heading = heading, a.Title, a.Description, Points = Lang.T("points", a.Points), Score = a.Points,
+            Test = test, Reset = reset, Heading = heading, a.Title, a.Description, Points = Lang.T("points", a.Points), Score = a.Points,
             Rarity = players > 0 ? Lang.T("streamRarity", AchievementItem.Format(percent)) : "",
             Percent = players > 0 ? AchievementItem.Format(percent) : "",
             Color = Theme.Colors["Rarity" + AchievementItem.TierOf(percent)],
