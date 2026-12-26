@@ -169,6 +169,71 @@ public class WatcherTests
     }
 
     [Fact]
+    public async Task Espera_dobra_a_cada_erro_ate_cinco_minutos_e_zera_no_sucesso()
+    {
+        _site.Status = HttpStatusCode.InternalServerError;
+        foreach (var seconds in new[] { 30, 60, 120, 240, 300, 300 })
+        {
+            await _watcher.TickAsync();
+            Assert.EndsWith($" {seconds} s", _errors[^1]);
+            _time.Advance(seconds);
+        }
+        _site.Status = HttpStatusCode.OK;
+        await _watcher.TickAsync();
+        _site.Status = HttpStatusCode.InternalServerError;
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        Assert.EndsWith(" 30 s", _errors[^1]);
+    }
+
+    [Fact]
+    public async Task Softcore_e_depois_hardcore_sao_dois_avisos()
+    {
+        await _watcher.TickAsync();
+        _site.Unlock(2, hardcore: false);
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        Assert.Equal((UnlockState.Softcore, 1), (_watcher.Game!.Achievements[2].State, _watcher.Game.NumUnlocked));
+        _site.Unlock(2);
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        Assert.Equal([2, 2], _unlocked);
+        Assert.Equal(2, _watcher.Game.NumUnlocked);
+    }
+
+    [Fact]
+    public async Task Trocar_de_jogo_nao_avisa_o_que_ja_estava_desbloqueado()
+    {
+        _site.Games[2][0]["DateEarnedHardcore"] = "2024-01-01 10:00:00";
+        await _watcher.TickAsync();
+        await _watcher.WatchAsync(2);
+        Assert.Equal(1, _watcher.Game!.NumUnlocked);
+        Assert.Empty(_unlocked);
+    }
+
+    [Fact]
+    public async Task Escolher_o_mesmo_jogo_nao_consulta_de_novo()
+    {
+        await _watcher.TickAsync();
+        await _watcher.WatchAsync(1);
+        Assert.Equal(1, Count(Full));
+    }
+
+    [Fact]
+    public async Task Resposta_que_chega_depois_de_parar_e_ignorada()
+    {
+        _data.GameId = 1;
+        var gate = _site.Gates[1] = new();
+        var tick = _watcher.TickAsync();
+        _watcher.Stop();
+        gate.SetResult();
+        await tick;
+        Assert.Null(_watcher.Game);
+        await _watcher.RefreshAsync();
+        Assert.Equal(1, Count(Full));
+    }
+
+    [Fact]
     public async Task Jogo_sem_conquistas()
     {
         _site.LastGame = 3;

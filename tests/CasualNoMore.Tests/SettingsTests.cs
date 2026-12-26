@@ -51,6 +51,48 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Chave_de_outro_computador_pede_login_de_novo()
+    {
+        using var folder = new TempFolder();
+        foreach (var key in new[] { "não é base64", Convert.ToBase64String(new byte[64]) })
+        {
+            var settings = new Settings(folder.Path) { Data = { Username = "jogador", ProtectedKey = key } };
+            Assert.Null(settings.Key);
+        }
+    }
+
+    [Fact]
+    public async Task Lista_fica_guardada_uma_semana_e_a_de_formato_antigo_e_refeita()
+    {
+        using var folder = new TempFolder();
+        var settings = new Settings(folder.Path);
+        var file = Path.Combine(folder.Path, "desktop_games_1.json");
+        var fetches = 0;
+        Task<List<GameEntry>> Load() => settings.CachedAsync("games_1", () =>
+        {
+            fetches++;
+            return Task.FromResult(new List<GameEntry> { new(7, "Jogo", "/Images/1.png", 30) });
+        });
+        Assert.Equal(await Load(), await Load());
+        Assert.Equal(1, fetches);
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-8));
+        await Load();
+        Assert.Equal(2, fetches);
+        File.WriteAllText(file, """[{"Id":7,"Title":"Jogo","Detail":"30 conquistas","Icon":""}]""");
+        Assert.Equal(30, (await Load())[0].Total);
+        Assert.Equal(3, fetches);
+    }
+
+    [Fact]
+    public async Task Falha_ao_buscar_lista_nao_guarda_nada()
+    {
+        using var folder = new TempFolder();
+        var settings = new Settings(folder.Path);
+        await Assert.ThrowsAsync<ApiException>(() => settings.CachedAsync<GameEntry>("x", () => throw new ApiException(ApiErrorKind.Network, "errNetwork")));
+        Assert.Empty(Directory.GetFiles(folder.Path));
+    }
+
+    [Fact]
     public void Sync_reordena_sem_recriar()
     {
         var list = new ObservableCollection<string> { "a", "b", "c", "d" };

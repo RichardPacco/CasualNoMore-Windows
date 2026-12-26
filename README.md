@@ -33,7 +33,7 @@ Ficam em `%APPDATA%\CasualNoMore` (ou na pasta indicada com `--dados <pasta>`). 
 
 ## Desenvolvimento
 
-Precisa do SDK do .NET 11. Abra `CasualNoMore.slnx` no Visual Studio ou use o terminal:
+Precisa do SDK do .NET 9 (9.0.300 ou mais novo, fixado no `global.json`). Abra `CasualNoMore.slnx` no Visual Studio ou use o terminal:
 
     dotnet test
     .\publicar.ps1        # testa e gera dist/CasualNoMore.exe (usa o .NET instalado)
@@ -65,3 +65,7 @@ dist/                       programa pronto (gerado)
 Para testar o build sem criar release: **Actions > Build Windows > Run workflow**.
 
 As fontes Inter e Space Grotesk são distribuídas sob a SIL Open Font License (textos em `src/CasualNoMore/Assets/Fonts`).
+
+## Licença
+
+[MIT](LICENSE), a mesma do app mobile.

@@ -7,7 +7,11 @@ namespace CasualNoMore;
 /// <summary>Imagens do site, com cache em memória e em disco.</summary>
 public sealed partial class ImageCache(string folder, HttpMessageHandler? handler = null)
 {
-    readonly HttpClient _http = handler == null ? new() { Timeout = TimeSpan.FromSeconds(20) } : new(handler);
+    readonly HttpClient _http = new(handler ?? new SocketsHttpHandler())
+    {
+        Timeout = TimeSpan.FromSeconds(20),
+        DefaultRequestHeaders = { { "User-Agent", ApiClient.UserAgent } },
+    };
     readonly SemaphoreSlim _slots = new(6);
     readonly Dictionary<string, Task<ImageSource?>> _images = [];
 

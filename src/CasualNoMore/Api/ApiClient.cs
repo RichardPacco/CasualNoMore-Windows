@@ -17,6 +17,8 @@ public sealed class ApiException(ApiErrorKind kind, string text, TimeSpan retryA
 public sealed class ApiClient : IDisposable
 {
     public const string SiteUrl = "https://retroachievements.org";
+    /// <summary>Como o app se identifica ao site.</summary>
+    public const string UserAgent = "CasualNoMore-Windows/0.2";
     readonly HttpClient _http;
     readonly string _key;
 
@@ -31,7 +33,7 @@ public sealed class ApiClient : IDisposable
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         }) { Timeout = TimeSpan.FromSeconds(20) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("CasualNoMore-Windows/0.2");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
     }
 
     public Task<Profile> ProfileAsync() => ReadAsync(Profile.Parse, "GetUserProfile", ("u", Username));

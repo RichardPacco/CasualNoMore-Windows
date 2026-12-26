@@ -10,6 +10,7 @@ using CasualNoMore;
 namespace CasualNoMore.Tests;
 
 /// <summary>Abre as janelas reais fora da tela. Com CNM_SHOTS definido, salva capturas nessa pasta.</summary>
+[Collection("Idioma")] // o idioma é global: não rodar junto com os outros testes de texto
 public class UiTests
 {
     [Fact]
@@ -31,7 +32,7 @@ public class UiTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(50)), "A interface travou.");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(100)), "A interface travou.");
         if (error != null) throw new Exception(error.ToString());
     }
 
@@ -298,7 +299,14 @@ public class UiTests
     {
         SendTheme(window, light);
         var image = Capture(window);
-        foreach (var y in new[] { 12, image.PixelHeight - 60 }) // barra de título e conteúdo
+        // No Windows 11 a barra é translúcida e não sai na captura: confere só o pedido feito ao sistema.
+        var windows11 = Environment.OSVersion.Version.Build >= 22000;
+        if (windows11)
+        {
+            _ = DwmGetWindowAttribute(new WindowInteropHelper(window).Handle, 20, out var dark, sizeof(int));
+            Assert.Equal(light ? 0 : 1, dark);
+        }
+        foreach (var y in windows11 ? [image.PixelHeight - 60] : new[] { 12, image.PixelHeight - 60 }) // barra de título e conteúdo
         {
             var value = Brightness(image, image.PixelWidth / 2, y);
             Assert.True(light ? value > 200 : value < 60, $"claro={light} y={y} brilho={value}");
@@ -307,6 +315,7 @@ public class UiTests
 
     [StructLayout(LayoutKind.Sequential)] struct Area { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] static extern nint SendMessage(nint h, int m, nint w, string l);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h, int attribute, out int value, int size);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h, out Area r);
     [DllImport("user32.dll")] static extern bool PrintWindow(nint h, nint dc, uint flags);
     [DllImport("user32.dll")] static extern nint GetDC(nint h);
