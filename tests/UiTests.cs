@@ -55,6 +55,7 @@ public class UiTests
             FakeSite.Item(8, "progression", title: "A torre", description: "Chegue ao topo da torre", awarded: 40, awardedHardcore: 30),
         ];
         var settings = new Settings(folder.Path) { Data = { Sound = false } };
+        settings.Data.Stream.Port = StreamServerTests.FreePort();
         Lang.Use("pt");
         Theme.Use(settings.Data);
         var images = new ImageCache(Path.Combine(folder.Path, "img"), shots == null ? site : null);
@@ -92,8 +93,7 @@ public class UiTests
         Assert.True(panel.IsVisible);
         Assert.Equal(2, (int)((FrameworkElement)window.FindName("PinnedCards")).Tag);
         if (shots != null) { Pause(500); Save(window, shots, "comments"); }
-        window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
-        Pause(100);
+        Escape(window);
         Assert.False(panel.IsVisible);
         Assert.Equal(3, (int)((FrameworkElement)window.FindName("PinnedCards")).Tag);
 
@@ -169,20 +169,7 @@ public class UiTests
         CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
         CheckSettings(window, model, settings, folder.Path, shots);
 
-        // A janela do modo streamer não trava a principal, abre uma vez só e fecha pelo botão
-        var side = window.OpenStream(w => (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -6000, -6000, false, false));
-        Pause(100);
-        Assert.True(IsWindowEnabled(new WindowInteropHelper(window).Handle));
-        Assert.Null(side.Owner); // não fica presa por cima da principal
-        Assert.Same(side, window.OpenStream());
-        Lang.Use("pt");
-        Assert.StartsWith("Desligado", ((TextBlock)side.FindName("Status")).Text);
-        Find<Button>(side, b => b.IsCancel).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.False(side.IsVisible);
-        Assert.NotSame(side, side = window.OpenStream(w => (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -6000, -6000, false, false)));
-        Lang.Use("en");
-
-        CheckStream(watcher, model, settings, images, site, folder.Path, shots);
+        CheckStream(window, watcher, model, settings, site, folder.Path, shots);
 
         var picker = Show(new GameWindow(watcher.Api, settings, images));
         var games = (ListBox)picker.FindName("Games");
@@ -207,17 +194,16 @@ public class UiTests
         Assert.Equal(FakeSite.Key, new Settings(folder.Path).Key);
         login.Close();
         window.Close();
-        Assert.False(side.IsVisible); // fecha junto com a principal
     }
 
     /// <summary>
-    /// 720p e 1080p, tela cheia e com a barra de tarefas (40 px), com e sem comentários e com as divisórias no mínimo,
+    /// 720p e 1080p, tela cheia e com a barra de tarefas (40 px), sem painel, com os comentários e com o modo streamer, e com as divisórias no mínimo,
     /// no padrão e no máximo: nada cortado, nada sobreposto e pelo menos um cartão inteiro em cada lista.
     /// </summary>
     static void CheckLayouts(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string folder, string? shots)
     {
         T Find<T>(string name) => (T)window.FindName(name);
-        var (list, side) = (Find<GridSplitter>("ListSplitter"), Find<GridSplitter>("CommentsSplitter"));
+        var (list, side) = (Find<GridSplitter>("ListSplitter"), Find<GridSplitter>("SideSplitter"));
         site.Games[4] = Enumerable.Range(1, 40).Select(i => FakeSite.Item(i, i % 3 == 0 ? "missable" : "progression",
             title: i % 2 == 0 ? $"Conquista de nome bem comprido, número {i}" : $"Conquista {i}",
             description: "Termine a fase sem perder nenhuma vida e sem usar itens de cura, na dificuldade mais alta", points: 10,
@@ -231,28 +217,34 @@ public class UiTests
         foreach (var (width, height) in new[] { (1280, 680), (1280, 720), (1920, 1040), (1920, 1080) })
         {
             (window.Width, window.Height) = (width, height);
-            foreach (var comments in new[] { false, true })
+            foreach (var panel in new[] { null, "CommentsArea", "StreamArea" })
             {
+                var comments = panel == "CommentsArea";
                 if (comments) _ = model.Comments.OpenAsync(model.Rows[0]); else model.Comments.Close();
+                window.ShowStream(panel == "StreamArea");
                 Wait(() => !comments || model.Comments.Items.Count == 10);
                 Pause(60);
-                var name = $"{width}x{height}{(comments ? " com comentários" : "")}";
+                var name = $"{width}x{height} {panel}";
                 Assert.Equal(((double)width, (double)height), (window.ActualWidth, window.ActualHeight));
-                CheckFits(window, comments, name + " padrão");
-                if (shots != null) Save(window, shots, $"tela_{width}x{height}{(comments ? "_comentarios" : "")}");
+                CheckFits(window, panel, name + " padrão");
+                if (shots != null) Save(window, shots, $"tela_{width}x{height}_{panel}");
                 foreach (var pixels in new[] { -3000, 3000 })
                 {
                     var before = Find<FrameworkElement>("MissableArea").ActualWidth;
                     Drag(list, pixels);
-                    if (comments) Drag(side, pixels);
-                    Assert.True(pixels < 0 == Find<FrameworkElement>("MissableArea").ActualWidth < before, name);
-                    CheckFits(window, comments, $"{name} arrastado {pixels}");
-                    if (shots != null && comments && height is 680 or 1040) Save(window, shots, $"tela_{width}x{height}_arrastado{pixels}");
+                    if (panel != null) Drag(side, pixels);
+                    var after = Find<FrameworkElement>("MissableArea").ActualWidth;
+                    Assert.True(pixels < 0 ? after < before || after < 281 : after > before, name); // 280 já é o mínimo
+                    CheckFits(window, panel, $"{name} arrastado {pixels}");
+                    if (shots != null && panel != null && height is 680 or 1040) Save(window, shots, $"tela_{width}x{height}_{panel}_arrastado{pixels}");
                     DoubleClick(list);
                     DoubleClick(side);
                 }
             }
         }
+        window.ShowStream(false);
+        _ = model.Comments.OpenAsync(model.Rows[0]);
+        Pause(60);
 
         // a largura escolhida fica salva, sobrevive a fechar o painel e a uma janela menor
         var start = Find<FrameworkElement>("CommentsArea").ActualWidth;
@@ -267,7 +259,7 @@ public class UiTests
         window.Width = window.MinWidth;
         _ = model.Comments.OpenAsync(model.Rows[0]);
         Pause(60);
-        CheckFits(window, true, "janela mínima com painel largo");
+        CheckFits(window, "CommentsArea", "janela mínima com painel largo");
         Assert.True(Find<FrameworkElement>("CommentsArea").ActualWidth < chosen);
         window.Width = 1920;
         Pause(60);
@@ -276,6 +268,21 @@ public class UiTests
         Assert.Equal(Settings.DefaultComments, Find<FrameworkElement>("CommentsArea").ActualWidth, 1.0);
         DoubleClick(list);
         model.Comments.Close();
+
+        // o painel do modo streamer tem largura própria
+        window.ShowStream(true);
+        Pause(60);
+        Drag(side, -100);
+        Assert.Equal((560.0, (double)Settings.DefaultComments), (new Settings(folder).Data.StreamWidth, new Settings(folder).Data.CommentsWidth));
+        window.Width = window.MinWidth;
+        Pause(60);
+        CheckFits(window, "StreamArea", "janela mínima com modo streamer");
+        if (shots != null) Save(window, shots, "small_stream");
+        window.Width = 1920;
+        Pause(60);
+        DoubleClick(side);
+        Assert.Equal(Settings.DefaultStream, Find<FrameworkElement>("StreamArea").ActualWidth, 1.0);
+        window.ShowStream(false);
         _ = watcher.WatchAsync(1);
         Wait(() => model.Rows.Count is > 0 and < 10);
     }
@@ -294,13 +301,13 @@ public class UiTests
         Pause(40);
     }
 
-    static void CheckFits(MainWindow window, bool comments, string where)
+    static void CheckFits(MainWindow window, string? panel, string where)
     {
         var root = (FrameworkElement)window.Content;
         FrameworkElement Get(string name) => (FrameworkElement)window.FindName(name);
         Rect Area(FrameworkElement e, Visual? to = null) => e.TransformToAncestor(to ?? root).TransformBounds(new Rect(e.RenderSize));
         var names = new List<string> { "MissableArea", "RowsArea", "Tabs", "FilterArea", "PinnedScroll" };
-        if (comments) names.Add("CommentsArea");
+        if (panel != null) names.Add(panel);
         var screen = new Rect(root.RenderSize);
         screen.Inflate(0.5, 0.5);
         foreach (var name in names)
@@ -308,14 +315,31 @@ public class UiTests
         void Apart(string left, string right) =>
             Assert.True(Area(Get(left)).Right <= Area(Get(right)).Left + 0.5, $"{where}: {left} por cima de {right}");
         Apart("MissableArea", "RowsArea");
-        if (comments) Apart("RowsArea", "CommentsArea");
+        if (panel != null) Apart("RowsArea", panel);
+        if (panel == "StreamArea")
+        {
+            var stream = Get(panel);
+            var scroll = Area((FrameworkElement)stream.FindName("Scroll"));
+            foreach (var control in FindAll<Control>(stream).Where(c => c.IsVisible && c is ButtonBase or TextBox or Slider && c.TemplatedParent == null))
+            {
+                Assert.True(Area(control).Left >= scroll.Left - 0.5 && Area(control).Right <= scroll.Right + 0.5, $"{where}: {control} cortado");
+                foreach (var text in FindAll<TextBlock>(control).Where(t => t.IsVisible))
+                {
+                    text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    Assert.True(control is TextBox || Area(text).Width <= Area(control).Width - 4, $"{where}: \"{text.Text}\" não cabe no botão");
+                    Assert.True(LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
+                    text.InvalidateMeasure();
+                }
+            }
+            Pause(20);
+        }
         Assert.True(!Area(Get("Tabs")).IntersectsWith(Area(Get("FilterArea"))) || Area(Get("Tabs")).Right <= Area(Get("FilterArea")).Left + 0.5
             || Area(Get("Tabs")).Bottom <= Area(Get("FilterArea")).Top + 0.5, $"{where}: abas sobre o filtro");
         Assert.True(Get("FilterArea").ActualWidth >= 120, $"{where}: filtro com {Get("FilterArea").ActualWidth}");
         Assert.True(Area(Get("Tabs")).Right <= Area(Get("RowsArea")).Right, $"{where}: abas cortadas");
-        // Listas: o primeiro cartão inteiro visível. Com a divisória no extremo ou os comentários abertos em 720p,
+        // Listas: o primeiro cartão inteiro visível. Com a divisória no extremo ou um painel aberto em 720p,
         // o texto quebra em mais linhas; aí basta aparecer a maior parte dele (o resto rola).
-        var tight = where.Contains("arrastado") || where.Contains("mínima") || comments && window.ActualHeight < 780;
+        var tight = where.Contains("arrastado") || where.Contains("mínima") || panel != null && window.ActualHeight < 780;
         foreach (var name in new[] { "MissableList", "RowsList" })
         {
             var list = Area(Get(name));
@@ -331,18 +355,55 @@ public class UiTests
         }
     }
 
-    static void CheckStream(Watcher watcher, MainViewModel model, Settings settings, ImageCache images, FakeSite site, string folder, string? shots)
+    static void Escape(Window window)
     {
-        settings.Data.Stream.Port = StreamServerTests.FreePort();
-        using var stream = new StreamController(watcher, model, settings, images);
-        var window = Show(new StreamWindow(stream));
-        T Find<T>(string name) => (T)window.FindName(name);
+        window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
+        Pause(100);
+    }
+
+    static void CheckStream(MainWindow window, Watcher watcher, MainViewModel model, Settings settings, FakeSite site, string folder, string? shots)
+    {
+        var stream = window.Stream;
+        var panel = (StreamPanel)window.FindName("StreamArea");
+        T Find<T>(string name) => (T)panel.FindName(name);
         void Press(string name)
         {
             var button = Find<ButtonBase>(name);
             if (button is CheckBox box) box.IsChecked = box.IsChecked != true;
             button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         }
+        (window.Width, window.Height) = (1360, 860);
+        // Abre dentro da principal, sem outra janela
+        void PressMain()
+        {
+            ((Button)window.FindName("StreamButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pause(60);
+        }
+        var windows = Application.Current.Windows.Count;
+        Assert.False(panel.IsVisible);
+        PressMain();
+        Assert.Equal((true, windows), (panel.IsVisible, Application.Current.Windows.Count));
+        // Os comentários tomam o lugar e, ao fechar, o painel volta; Esc de novo fecha o painel
+        _ = model.Comments.OpenAsync(model.Rows[0]);
+        Pause(100);
+        Assert.False(panel.IsVisible);
+        Escape(window);
+        Assert.Equal((true, false), (panel.IsVisible, model.Comments.IsOpen));
+        _ = model.Comments.OpenAsync(model.Rows[0]);
+        Pause(100);
+        PressMain(); // o botão também traz o painel de volta
+        Assert.Equal((true, false), (panel.IsVisible, model.Comments.IsOpen));
+        Escape(window);
+        Assert.False(panel.IsVisible);
+        PressMain();
+        PressMain();
+        Assert.False(panel.IsVisible);
+        PressMain();
+        // Troca de idioma com o painel aberto
+        Lang.Use("pt");
+        Assert.StartsWith("Desligado", Find<TextBlock>("Status").Text);
+        Lang.Use("en");
+        Assert.False(Find<TextBlock>("Status").Text.StartsWith("Desligado"));
         Assert.False(Find<Button>("Test").IsEnabled);
         Press("Toggle");
         Assert.True(stream.IsRunning && settings.Data.Stream.Enabled && Find<Button>("Test").IsEnabled);
@@ -356,7 +417,7 @@ public class UiTests
         Assert.Equal((false, false, true, false), (o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast));
         Assert.True(Find<CheckBox>("ShowHunting").IsChecked);
         Assert.Contains("2560", Find<TextBlock>("Steps").Text);
-        Assert.Equal(StreamLayout.Build(o), Find<ItemsControl>("Preview").Items.Cast<StreamWindow.Area>().Select(a => a.Box));
+        Assert.Equal(StreamLayout.Build(o), Find<ItemsControl>("Preview").Items.Cast<StreamPanel.Area>().Select(a => a.Box));
         foreach (var name in new[] { "CamOff", "Wide", "CamWide", "CamTop", "ChatOn", "SideRight", "Full", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
         Pause(150);
         if (shots != null)
@@ -364,13 +425,18 @@ public class UiTests
             Save(window, shots, "stream");
             model.ToggleHunt(model.Rows[0]);
             Pause(200);
-            Save(Application.Current.Windows.OfType<MainWindow>().First(), shots, "mira");
+            Save(window, shots, "mira");
             model.ToggleHunt(model.Rows[0]);
             RenderOverlay(stream, watcher, model, settings, site, shots);
         }
+        // Fechar o painel não desliga a moldura no OBS
+        UiTests.Find<Button>(panel, b => b.Name == "" && b.TemplatedParent == null).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Pause(60);
+        Assert.Equal((false, true), (panel.IsVisible, stream.IsRunning));
+        PressMain();
         Press("Toggle");
         Assert.False(stream.IsRunning);
-        window.Close();
+        window.ShowStream(false);
     }
 
     /// <summary>Só com CNM_SHOTS: a página da moldura no Edge, o mesmo motor do navegador do OBS.</summary>
@@ -660,7 +726,6 @@ public class UiTests
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] static extern nint SendMessage(nint h, int m, nint w, string l);
     [DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern nint SendMessage(nint h, int m, nint w, nint l);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h, int attribute, out int value, int size);
-    [DllImport("user32.dll")] static extern bool IsWindowEnabled(nint h);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h, out Area r);
     [DllImport("user32.dll")] static extern bool PrintWindow(nint h, nint dc, uint flags);
     [DllImport("user32.dll")] static extern nint GetDC(nint h);

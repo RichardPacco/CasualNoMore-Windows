@@ -25,6 +25,7 @@ public sealed class SettingsData
     /// <summary>Parte da largura das listas que fica com as perdíveis.</summary>
     public double ListSplit { get; set; } = Settings.DefaultSplit;
     public double CommentsWidth { get; set; } = Settings.DefaultComments;
+    public double StreamWidth { get; set; } = Settings.DefaultStream;
     public StreamOptions Stream { get; set; } = new();
     /// <summary>A conquista marcada como "caçando agora" em cada jogo.</summary>
     public Dictionary<int, int> Hunting { get; set; } = [];
@@ -35,7 +36,7 @@ public sealed class SettingsData
 public sealed class Settings
 {
     public const int DefaultUnlock = 5, DefaultProfile = 60, DefaultFull = 300;
-    public const double DefaultSplit = 0.36, DefaultComments = 350;
+    public const double DefaultSplit = 0.36, DefaultComments = 350, DefaultStream = 460;
     static readonly TimeSpan ListMaxAge = TimeSpan.FromDays(7);
     readonly string _file;
 
@@ -54,6 +55,7 @@ public sealed class Settings
         Data.FullSeconds = Math.Clamp(Data.FullSeconds, 60, 3600);
         Data.ListSplit = Math.Clamp(Data.ListSplit, 0.1, 0.9);
         Data.CommentsWidth = Math.Clamp(Data.CommentsWidth, 200, 2000);
+        Data.StreamWidth = Math.Clamp(Data.StreamWidth, 200, 2000);
         Data.Pins ??= [];
         Data.Stream ??= new();
         if (Data.Stream.Slots() == 0) Data.Stream.ShowNext = true;

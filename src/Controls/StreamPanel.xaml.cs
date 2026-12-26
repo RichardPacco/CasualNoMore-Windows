@@ -1,32 +1,37 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace CasualNoMore;
 
-/// <summary>Modo streamer: liga a moldura e escolhe como ela fica. Tudo vale na hora, inclusive no OBS aberto.</summary>
-public partial class StreamWindow : Window
+/// <summary>Modo streamer, dentro da janela principal: liga a moldura e escolhe como ela fica. Tudo vale na hora no OBS.</summary>
+public partial class StreamPanel : UserControl
 {
-    readonly StreamController _stream;
+    StreamController _stream = null!; // Attach, logo depois de criar a janela
+
+    /// <summary>Clicaram no X.</summary>
+    public event Action? CloseRequested;
 
     /// <summary>Uma área da prévia.</summary>
     public sealed record Area(StreamBox Box, string Label, Brush Fill, Brush Ink);
 
-    public StreamWindow(StreamController stream)
+    public StreamPanel() => InitializeComponent();
+
+    public void Attach(StreamController stream)
     {
         _stream = stream;
-        InitializeComponent();
-        Theme.Attach(this);
-        MaxHeight = SystemParameters.WorkArea.Height;
         Refresh();
         Theme.Changed += Refresh;
-        Lang.Changed += Refresh; // a janela principal continua em uso: tema e idioma podem mudar
-        Closed += (_, _) =>
-        {
-            Theme.Changed -= Refresh;
-            Lang.Changed -= Refresh;
-        };
+        Lang.Changed += Refresh;
+    }
+
+    /// <summary>A janela fechou: para de acompanhar o tema e o idioma.</summary>
+    public void Detach()
+    {
+        Theme.Changed -= Refresh;
+        Lang.Changed -= Refresh;
     }
 
     void Refresh()
@@ -47,7 +52,7 @@ public partial class StreamWindow : Window
 
         var running = _stream.IsRunning;
         Toggle.Content = Lang.T(running ? "turnOff" : "turnOn");
-        Toggle.Style = (Style)FindResource(running ? typeof(System.Windows.Controls.Button) : "Primary");
+        Toggle.Style = (Style)FindResource(running ? typeof(Button) : "Primary");
         Status.Text = _stream.Failed ? Lang.T("streamBusy", o.Port) : Lang.T(running ? "streamOn" : "streamOff");
         Status.SetResourceReference(ForegroundProperty, _stream.Failed ? "Danger" : running ? "RarityUncommon" : "Dim");
         Address.Text = _stream.Address;
@@ -58,7 +63,7 @@ public partial class StreamWindow : Window
         Steps.Text = Lang.T("streamSteps", Preview.Width, Preview.Height);
         Brush Named(string name) => Theme.Brush(Theme.Colors[name]);
         Preview.ItemsSource = boxes.Select(b => new Area(b, Lang.T("area_" + b.Kind), Named(b.IsHole ? "Hover" : "Panel"), Named(b.IsHole ? "Ink" : "Dim"))).ToList();
-        Sizes.Text = string.Join("   ·   ", boxes.Where(b => b.IsHole).Select(b => Lang.T("streamSize", Lang.T("area_" + b.Kind), b.W, b.H, b.X, b.Y)));
+        Sizes.Text = string.Join("\n", boxes.Where(b => b.IsHole).Select(b => Lang.T("streamSize", Lang.T("area_" + b.Kind), b.W, b.H, b.X, b.Y)));
     }
 
     void Option_Click(object sender, RoutedEventArgs e)
@@ -103,7 +108,7 @@ public partial class StreamWindow : Window
         Refresh();
     }
 
-    void Close_Click(object sender, RoutedEventArgs e) => Close();
+    void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
     void Test_Click(object sender, RoutedEventArgs e) => _stream.TestAlert();
 
