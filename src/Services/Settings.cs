@@ -59,12 +59,14 @@ public sealed class Settings
         Data.Pins ??= [];
         Data.Stream ??= new();
         Data.Stream.Custom ??= [];
+        Data.Stream.Recent ??= Data.Stream.Wide && !Data.Stream.Chat;
+        if (!StreamOptions.CornerRadius.ContainsKey(Data.Stream.Corners ?? "")) Data.Stream.Corners = StreamOptions.DefaultCorners;
         if (Data.Stream.Slots() == 0) Data.Stream.ShowNext = true;
         Data.Hunting ??= [];
-        if (Data.Stream.Resolution != 1440) Data.Stream.Resolution = 1080;
         if (Data.Stream.Port is < 1024 or > 65535 or StreamOptions.OldPort) Data.Stream.Port = StreamOptions.DefaultPort;
         if (!StreamOptions.Turns.Contains(Data.Stream.Turn)) Data.Stream.Turn = StreamOptions.DefaultTurn;
         Data.Stream.Opacity = Math.Clamp(Data.Stream.Opacity, 0, 100);
+        Data.Stream.Styles = CardStyles.Normalize(Data.Stream.Styles, Data.Stream.Opacity);
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
     }

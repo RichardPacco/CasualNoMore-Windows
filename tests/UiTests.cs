@@ -415,20 +415,25 @@ public class UiTests
         Assert.False(Find<Button>("Test").IsEnabled);
         Press("Toggle");
         Assert.True(stream.IsRunning && settings.Data.Stream.Enabled && Find<Button>("Test").IsEnabled);
-        foreach (var name in new[] { "Tall", "CamTall", "CamBottom", "ChatOff", "SideLeft", "Quad", "Turn10", "ShowNext", "ShowMissable", "ShowHunting" }) Press(name);
+        foreach (var name in new[] { "Tall", "CamTall", "ChatOff", "WallOn", "RecentOn", "CornerRounder", "Turn10", "ShowNext", "ShowMissable", "ShowHunting" }) Press(name);
         var o = new Settings(folder).Data.Stream;
-        Assert.Equal((false, true, false, true, false, false, 1440), (o.Wide, o.Webcam, o.WebcamWide, o.WebcamAtBottom, o.Chat, o.ColumnOnRight, o.Resolution));
+        Assert.Equal((false, true, false, false, true, true, "rounder"), (o.Wide, o.Webcam, o.WebcamWide, o.Chat, o.Wall, o.Recent, o.Corners));
+        Assert.False(Find<UIElement>("CornerHint").IsVisible);
         Find<Slider>("OpacityBar").Value = 45;
         Assert.Equal((10, 45, "45%"), (new Settings(folder).Data.Stream.Turn, new Settings(folder).Data.Stream.Opacity, Find<TextBlock>("OpacityText").Text));
+        Pause(20);
+        Assert.True(Find<UIElement>("CornerHint").IsVisible); // moldura transparente não arredonda o jogo
         Find<Slider>("OpacityBar").Value = 100;
         // desmarcar a última não vale: sempre sobra uma
         Assert.Equal((false, false, true, false), (o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast));
         Assert.True(Find<CheckBox>("ShowHunting").IsChecked);
-        Assert.Contains("2560", Find<TextBlock>("Steps").Text);
+        Assert.Contains("1376 × 1032", Find<TextBlock>("Sizes").Text); // 1080p
+        Assert.Contains("1835 × 1376", Find<TextBlock>("Sizes").Text); // 1440p
         Assert.Equal(StreamLayout.Build(o), Find<ItemsControl>("Preview").Items.Cast<StreamPanel.Area>().Select(a => a.Box));
-        foreach (var name in new[] { "CamOff", "Wide", "CamWide", "CamTop", "ChatOn", "SideRight", "Full", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
+        foreach (var name in new[] { "CamOff", "Wide", "CamWide", "ChatOn", "WallOff", "RecentOff", "CornerRound", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
         Pause(150);
         CheckDrag(window, panel, stream, folder, shots);
+        CheckStyle(window, panel, stream, folder, shots);
         if (shots != null)
         {
             Save(window, shots, "stream");
@@ -548,6 +553,99 @@ public class UiTests
         Assert.NotEqual("", tip);
     }
 
+    /// <summary>Formato, fundo e cores do card escolhido na prévia.</summary>
+    static void CheckStyle(MainWindow window, StreamPanel panel, StreamController stream, string folder, string? shots)
+    {
+        var look = (StyleEditor)panel.FindName("Look");
+        var o = stream.Options;
+        T Part<T>(string name) => (T)look.FindName(name);
+        void Press(ButtonBase button)
+        {
+            if (button is ToggleButton toggle) toggle.IsChecked = button is RadioButton || toggle.IsChecked != true;
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+        void Pick(string grid, string id) => Press(((UniformGrid)look.FindName(grid)).Children.OfType<RadioButton>().Single(b => (string)b.Tag == id));
+        void Select(string kind)
+        {
+            var box = StreamLayout.Build(o).Single(b => b.Kind == kind);
+            panel.Hold(new(box.X + box.W / 2.0, box.Y + box.H / 2.0));
+            panel.Release();
+        }
+        CardStyle Saved(string kind) => new Settings(folder).Data.Stream.StyleOf(kind);
+        StreamPanel.Area Area(string kind) => ((ItemsControl)panel.FindName("Preview")).Items.Cast<StreamPanel.Area>().Single(a => a.Kind == kind);
+
+        Select("progress");
+        Assert.Equal(("progress", true, false), (look.Kind, Area("progress").Selected, Area("targets").Selected));
+        Assert.Equal(["bar", "blocks", "ring", "score"], Part<UniformGrid>("Formats").Children.OfType<RadioButton>().Select(b => (string)b.Tag));
+        Pick("Formats", "ring");
+        Select("game"); // um espaço não tem estilo: continua no mesmo card
+        Assert.Equal("progress", look.Kind);
+        Select("targets");
+        Pick("Formats", "plate");
+        Assert.Equal(("ring", "plate"), (Saved("progress").Format, Saved("targets").Format));
+
+        Pick("Schemes", "neon");
+        Press(Part<RadioButton>("Glass"));
+        Assert.Equal(("neon", 55, true, true), (Saved("targets").Scheme, Saved("targets").Opacity, Saved("targets").Outline, Part<CheckBox>("Outline").IsChecked == true));
+        Assert.True(Part<UIElement>("OpacityArea").IsVisible);
+        Part<Slider>("OpacityBar").Value = 70;
+        Assert.Equal("70%", Part<TextBlock>("OpacityText").Text);
+        Press(Part<CheckBox>("Outline"));
+        Assert.Contains(Lang.T("styleWarnGlass"), Part<TextBlock>("Warning").Text);
+        Press(Part<CheckBox>("Outline"));
+        Assert.False(Part<UIElement>("Warning").IsVisible);
+        Assert.Equal(70, Saved("targets").Opacity);
+
+        // uma cor só, pelo código e pelas barras; várias mudanças seguidas são salvas juntas
+        var picker = Part<ColorPicker>("Picker");
+        Pause(30);
+        Assert.False(picker.IsVisible);
+        Press(Part<ToggleButton>("PartName"));
+        Pause(30);
+        Assert.True(picker.IsVisible);
+        ((TextBox)picker.FindName("Code")).Text = "#12"; // ainda digitando
+        Assert.Null(o.StyleOf("targets").Name);
+        ((TextBox)picker.FindName("Code")).Text = "#00C8FF";
+        Assert.Equal("#00C8FF", o.StyleOf("targets").Name);
+        ((Slider)picker.FindName("LightBar")).Value = 0;
+        ((Slider)picker.FindName("LightBar")).Value = 100; // passar pelo preto não perde o tom
+        Assert.Equal("#00C8FF", o.StyleOf("targets").Name);
+        Wait(() => Saved("targets").Name == "#00C8FF");
+        Assert.DoesNotContain(Part<UniformGrid>("Schemes").Children.OfType<RadioButton>(), b => b.IsChecked == true);
+        if (shots != null)
+        {
+            Lang.Use("pt");
+            window.Height = 1240;
+            Pause(100);
+            Save(window, shots, "estilo");
+            ((ScrollViewer)panel.FindName("Scroll")).ScrollToEnd();
+            Pause(100);
+            Save(window, shots, "opcoes");
+            ((ScrollViewer)panel.FindName("Scroll")).ScrollToTop();
+            window.Height = 860;
+            Lang.Use("en");
+        }
+
+        Press(Part<Button>("All"));
+        Assert.Equal(("ring", "neon", "#00C8FF", 70), (Saved("progress").Format, Saved("progress").Scheme, Saved("progress").Name, Saved("progress").Opacity));
+        Press(Part<Button>("Reset"));
+        Assert.Equal(("panel", "app", null, 100), (Saved("targets").Format, Saved("targets").Scheme, Saved("targets").Name, Saved("targets").Opacity));
+        Assert.Equal("neon", Saved("progress").Scheme); // só o card selecionado
+
+        // a grade entra na prévia e, ao sair, o editor volta para um card que existe
+        var wallOn = (RadioButton)panel.FindName("WallOn");
+        wallOn.IsChecked = true;
+        wallOn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Select("wall");
+        Pause(30);
+        Assert.Equal((true, "wall", false), (Saved("wall") != null && new Settings(folder).Data.Stream.Wall, look.Kind, Part<UIElement>("FormatArea").IsVisible));
+        ((RadioButton)panel.FindName("WallOff")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal("targets", look.Kind);
+        foreach (var kind in CardStyles.Formats.Keys) o.Styles[kind] = CardStyles.Default(kind);
+        stream.OptionsChanged();
+        Lang.Use("pt"); Lang.Use("en");
+    }
+
     /// <summary>Só com CNM_SHOTS e CNM_OBS ("0/4" = a primeira de 4 partes, para rodar ao mesmo tempo): a página da moldura no Edge, o mesmo motor do navegador do OBS.</summary>
     static void RenderOverlay(StreamController stream, Watcher watcher, MainViewModel model, Settings settings, FakeSite site, string shots, int[] part)
     {
@@ -584,7 +682,7 @@ public class UiTests
         {
             if (turn++ % part[1] != part[0]) return;
             hold = new();
-            var (width, height) = window ?? StreamLayout.Screen(stream.Options);
+            var (width, height) = window ?? (StreamLayout.Width, StreamLayout.Height);
             var connected = stream.Server.Connections;
             using var profile = new TempFolder();
             var start = new System.Diagnostics.ProcessStartInfo(edge) { UseShellExecute = false, RedirectStandardError = true };
@@ -612,19 +710,38 @@ public class UiTests
         Pause(300);
         model.ToggleHunt(model.Rows.First(i => i.Id == 6));
         Set(true, true); Shot("169_chat"); Shot("janela_larga", window: (2554, 1278)); Shot("janela_alta", window: (1300, 1100)); Shot("169_chat_aviso", alert: true);
-        Set(true, false); Shot("169"); 
+        Set(true, false); Shot("169");
+        o.Recent = true;
+        Set(true, false); Shot("169_recentes"); Shot("169_recentes_aviso", alert: true);
+        Set(true, true); Shot("169_chat_recentes");
+        o.Wall = true;
+        Set(false, true); Shot("43_chat_recentes_grade");
+        Set(false, false); Shot("43_recentes_grade");
+        (o.Wall, o.Recent) = (false, false);
+        foreach (var corners in new[] { "square", "rounder" })
+        {
+            o.Corners = corners;
+            Set(true, true); Shot("cantos_" + corners); Shot("cantos_" + corners + "_aviso", alert: true);
+        }
+        o.StyleOf("targets").Format = "plate";
+        Set(true, true); Shot("cantos_rounder_placa");
+        o.StyleOf("targets").Format = "pill";
+        Set(true, true); Shot("cantos_rounder_selo");
+        o.StyleOf("targets").Format = "panel";
+        o.Corners = "round";
         Set(false, true); Shot("43_chat"); Shot("43_chat_aviso", alert: true);
         Set(false, false); Shot("43"); 
-        // webcam 4:3 embaixo e o card alternando a cada 8 segundos
-        (o.WebcamWide, o.WebcamAtBottom, o.ShowLast) = (false, true, true);
+        // webcam 4:3 e o card alternando a cada 8 segundos
+        (o.WebcamWide, o.ShowLast) = (false, true);
         Set(false, true); Shot("43_chat_cam43"); o.Turn = 3; stream.OptionsChanged(); Shot("43_chat_cam43_segunda", wait: 4000); o.Turn = 5; o.Opacity = 50;
         Set(false, false); Shot("43_opacidade50"); Shot("43_opacidade50_aviso", alert: true);
-        o.Opacity = 0;
+        void All(int opacity) { o.Opacity = opacity; foreach (var s in o.Styles.Values) (s.Opacity, s.Outline) = (opacity, opacity < 70); }
+        All(0);
         Set(true, true); Shot("169_opacidade0");
-        o.Opacity = 100;
+        All(100);
         (o.ShowNext, o.ShowMissable, o.ShowHunting) = (false, false, false);
         Set(true, true); Shot("169_chat_so_ultima");
-        (o.WebcamWide, o.WebcamAtBottom, o.ShowLast, o.ShowNext, o.ShowMissable, o.ShowHunting) = (true, false, false, true, true, true);
+        (o.WebcamWide, o.ShowLast, o.ShowNext, o.ShowMissable, o.ShowHunting) = (true, false, true, true, true);
         // tamanho livre: cards maiores, menores, por cima do jogo e na vertical
         void Put(string kind, int x, int y, int w, int h) => StreamLayout.Keep(o, new(kind, x, y, w, h));
         Put("game", 24, 24, 1424, 801); Put("progress", 24, 849, 260, 100); Put("targets", 24, 961, 340, 110);
@@ -634,6 +751,39 @@ public class UiTests
         Put("game", 500, 24, 1392, 783); Put("targets", 24, 24, 440, 700); Put("progress", 24, 748, 440, 300); Put("webcam", 500, 831, 384, 216); Put("chat", 908, 831, 984, 225);
         Set(true, true); Shot("livre_vertical"); Shot("livre_vertical_aviso", alert: true);
         StreamLayout.Reset(o);
+        // cada formato: no rodapé, na lateral e em pé, com cores e fundos diferentes
+        void Look(string kind, string format, string scheme, int opacity)
+        {
+            var s = o.StyleOf(kind);
+            s.Format = format;
+            s.SetScheme(scheme);
+            s.SetBackground(opacity);
+        }
+        var looks = new[] { ("strip", "app", 100, "blocks"), ("pill", "neon", 55, "ring"), ("poster", "ruby", 100, "score"), ("plate", "score", 100, "blocks"), ("arcade", "phosphor", 100, "ring"), ("panel", "cartridge", 55, "bar") };
+        foreach (var (format, scheme, opacity, progress) in looks)
+        {
+            Look("targets", format, scheme, opacity);
+            Look("progress", progress, scheme, opacity);
+            Set(true, true); Shot("estilo_rodape_" + format);
+            Set(false, true); Shot("estilo_lateral_" + format);
+            Set(false, false); Shot("estilo_empe_" + format);
+        }
+        o.Wall = true;
+        Look("wall", "grid", "app", 100);
+        Set(false, true); Shot("grade_43");
+        Set(true, true); Shot("grade_169");
+        // jogo em tela cheia e tudo transparente; o aviso segue o estilo
+        foreach (var (format, scheme) in new[] { ("panel", "app"), ("arcade", "amber"), ("plate", "score") })
+        {
+            Look("targets", format, scheme, 0); Look("progress", "score", scheme, 0); Look("wall", "grid", scheme, 0);
+            Put("game", 0, 0, 1920, 1080); Put("progress", 40, 40, 460, 150); Put("targets", 40, 840, 800, 200); Put("wall", 1420, 820, 460, 220); Put("webcam", 1560, 40, 320, 180); Put("chat", 1600, 260, 280, 420);
+            Set(true, true); Shot("transparente_" + format); Shot("transparente_" + format + "_aviso", alert: true);
+            StreamLayout.Reset(o);
+        }
+        Look("targets", "arcade", "phosphor", 100); Set(false, true); Shot("aviso_arcade", alert: true);
+        Look("targets", "plate", "score", 100); Set(true, true); Shot("aviso_placa", alert: true);
+        o.Wall = false;
+        foreach (var kind in CardStyles.Formats.Keys) o.Styles[kind] = CardStyles.Default(kind);
         // textos longos: usam o espaço que houver, sem encostar nos pontinhos
         site.Games[1][3]["Title"] = "First Steps on the Long Road to the Capital";
         site.Games[1][3]["Description"] = "Clear your first area. Every other achievement requires Normal difficulty or higher, without using any continues or the easy mode from the options menu";
@@ -647,11 +797,20 @@ public class UiTests
         Set(true, true); Shot("texto_169");
         Set(false, true); Shot("texto_43");
         Set(true, false); Shot("texto_sem_chat");
-        o.Resolution = 1440;
-        Set(true, true); Shot("1440_169_chat");
-        Set(false, true); Shot("1440_43_chat"); Shot("1440_43_chat_aviso", alert: true);
-        o.Resolution = 1080;
+        // a mesma página numa fonte de 1440p
+        Set(true, true); Shot("1440_169_chat", window: (2560, 1440));
+        Set(false, true); Shot("1440_43_chat", window: (2560, 1440)); Shot("1440_43_chat_aviso", alert: true, window: (2560, 1440));
         Set(true, true);
+        // jogo com muitas conquistas: a grade e os blocos continuam cabendo
+        site.Games[1].AddRange(Enumerable.Range(100, 122).Select(i => FakeSite.Item(i, hardcore: i % 3 == 0 ? "2026-01-01 10:00:00" : null)));
+        _ = watcher.RefreshAsync();
+        Pause(500);
+        o.Wall = true;
+        o.StyleOf("progress").Format = "blocks";
+        Set(true, true); Shot("muitas_169");
+        Set(false, true); Shot("muitas_43");
+        o.Wall = false;
+        o.StyleOf("progress").Format = "bar";
         settings.Data.Background = background;
         Theme.Sync();
         Lang.Use(language);

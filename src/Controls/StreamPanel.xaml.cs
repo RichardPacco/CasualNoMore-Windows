@@ -19,21 +19,32 @@ public partial class StreamPanel : UserControl
     public sealed class Area(string kind) : Observable
     {
         StreamBox _box = new(kind, 0, 0, 0, 0);
-        bool _active;
+        bool _active, _selected;
         public string Kind { get; } = kind;
         public StreamBox Box { get => _box; set { if (Set(ref _box, value)) Raise(nameof(Size)); } }
         public bool Active { get => _active; set => Set(ref _active, value); }
+        /// <summary>O card em edição no painel de estilo.</summary>
+        public bool Selected { get => _selected; set => Set(ref _selected, value); }
+        public CornerRadius Corner { get; private set; }
         public string Label { get; private set; } = "";
         public Brush? Fill { get; private set; }
         public Brush? Ink { get; private set; }
         public string Size => Lang.T("streamSize", Label, Box.W, Box.H, Box.X, Box.Y);
 
-        public void Show(StreamBox box)
+        /// <param name="style">null = espaço para o jogo, a webcam ou o chat.</param>
+        public void Show(StreamBox box, CardStyle? style, int radius)
         {
             _box = box;
+            Corner = new(Math.Min(radius, Math.Min(box.W, box.H) / 2));
             Label = Lang.T("area_" + Kind);
-            Fill = Theme.Brush(Theme.Colors[box.IsHole ? "Hover" : "Panel"]);
-            Ink = Theme.Brush(Theme.Colors[box.IsHole ? "Ink" : "Dim"]);
+            Fill = Theme.Brush(Theme.Colors["Hover"]);
+            Ink = Theme.Brush(Theme.Colors["Ink"]);
+            if (style != null)
+            {
+                var colors = CardStyles.Colors(style, Theme.Colors);
+                Fill = Theme.Brush($"#{style.Opacity * 255 / 100:X2}{colors.Back[1..]}");
+                if (style.Opacity >= 50) Ink = Theme.Brush(colors.Name); // mais transparente que isso, vale o fundo da prévia
+            }
             Raise("");
         }
     }
@@ -47,6 +58,8 @@ public partial class StreamPanel : UserControl
     public void Attach(StreamController stream)
     {
         _stream = stream;
+        Look.Attach(stream);
+        Look.Changed += ShowAreas;
         Refresh();
         Theme.Changed += Refresh;
         Lang.Changed += Refresh;
@@ -55,6 +68,7 @@ public partial class StreamPanel : UserControl
     /// <summary>A janela fechou: para de acompanhar o tema e o idioma.</summary>
     public void Detach()
     {
+        Look.Flush();
         Theme.Changed -= Refresh;
         Lang.Changed -= Refresh;
     }
@@ -63,17 +77,17 @@ public partial class StreamPanel : UserControl
     {
         var o = _stream.Options;
         (Wide.IsChecked, Tall.IsChecked) = (o.Wide, !o.Wide);
-        (Full.IsChecked, Quad.IsChecked) = (o.Resolution != 1440, o.Resolution == 1440);
         (CamOff.IsChecked, CamWide.IsChecked, CamTall.IsChecked) = (!o.Webcam, o.Webcam && o.WebcamWide, o.Webcam && !o.WebcamWide);
-        (CamTop.IsChecked, CamBottom.IsChecked) = (!o.WebcamAtBottom, o.WebcamAtBottom);
-        CamPlace.Visibility = o.Webcam ? Visibility.Visible : Visibility.Hidden;
         (ShowNext.IsChecked, ShowMissable.IsChecked, ShowHunting.IsChecked, ShowLast.IsChecked) = (o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast);
         foreach (var button in new[] { Turn3, Turn5, Turn10 }) button.IsChecked = button.Tag.ToString() == o.Turn.ToString();
         OpacityBar.Value = o.Opacity;
         OpacityText.Text = $"{o.Opacity}%";
         HuntHint.Visibility = o.ShowHunting ? Visibility.Visible : Visibility.Hidden;
         (ChatOn.IsChecked, ChatOff.IsChecked) = (o.Chat, !o.Chat);
-        (SideRight.IsChecked, SideLeft.IsChecked) = (o.ColumnOnRight, !o.ColumnOnRight);
+        (WallOn.IsChecked, WallOff.IsChecked) = (o.Wall, !o.Wall);
+        (RecentOn.IsChecked, RecentOff.IsChecked) = (o.Recent == true, o.Recent != true);
+        foreach (var button in new[] { CornerSquare, CornerRound, CornerRounder }) button.IsChecked = (string)button.Tag == o.Corners;
+        ShowCornerHint();
 
         var running = _stream.IsRunning;
         Toggle.Content = Lang.T(running ? "turnOff" : "turnOn");
@@ -84,14 +98,20 @@ public partial class StreamPanel : UserControl
         Open.IsEnabled = Test.IsEnabled = running;
 
         var boxes = StreamLayout.Build(o);
-        (Preview.Width, Preview.Height) = StreamLayout.Screen(o);
-        Steps.Text = Lang.T("streamSteps", Preview.Width, Preview.Height);
+        Steps.Text = Lang.T("streamSteps");
         if (!_areas.Select(a => a.Kind).SequenceEqual(boxes.Select(b => b.Kind)))
             Preview.ItemsSource = _areas = boxes.Select(b => new Area(b.Kind)).ToList();
-        foreach (var (area, box) in _areas.Zip(boxes)) area.Show(box);
+        ShowAreas();
+        Look.Refresh();
         Restore.Visibility = StreamLayout.IsCustom(o) ? Visibility.Visible : Visibility.Collapsed;
         ShowHint();
-        Sizes.Text = string.Join("\n", boxes.Where(b => b.IsHole).Select(b => Lang.T("streamSize", Lang.T("area_" + b.Kind), b.W, b.H, b.X, b.Y)));
+        // As mesmas áreas nas duas telas mais comuns; a página se ajusta sozinha, mas as outras fontes do OBS precisam dos números.
+        Sizes.Text = string.Join("\n\n", new[] { 1080, 1440 }.Select(height =>
+        {
+            int Scaled(int v) => (int)Math.Round(v * height / (double)StreamLayout.Height);
+            return Lang.T("streamSizes", height + "p") + "\n" + string.Join("\n", boxes.Where(b => b.IsHole)
+                .Select(b => Lang.T("streamSize", Lang.T("area_" + b.Kind), Scaled(b.W), Scaled(b.H), Scaled(b.X), Scaled(b.Y))));
+        }));
     }
 
     // ---------- esticar, diminuir e mover na prévia ----------
@@ -138,6 +158,13 @@ public partial class StreamPanel : UserControl
         _ => Cursors.SizeNESW,
     };
 
+    void SelectCard(Area area)
+    {
+        if (area.Box.IsHole) return; // só os cards têm estilo
+        Look.Select(area.Kind);
+        foreach (var a in _areas) a.Selected = a == area;
+    }
+
     void Highlight(Area? one) { foreach (var area in _areas) area.Active = area == one; }
 
     /// <summary>Posição do ponteiro na prévia, em pixels da tela do OBS. Os testes trocam, para não usar o mouse de verdade.</summary>
@@ -156,6 +183,7 @@ public partial class StreamPanel : UserControl
         if (area == null) return false;
         (_held, _edges, _from, _start) = (area, edges, point, area.Box);
         (Preview.ItemContainerGenerator.ContainerFromItem(area) as UIElement)?.Focus();
+        SelectCard(area);
         Highlight(area);
         ShowHint();
         return true;
@@ -210,7 +238,9 @@ public partial class StreamPanel : UserControl
     void Preview_Focus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (_held != null) return;
-        Highlight((e.NewFocus as FrameworkElement)?.DataContext as Area);
+        var area = (e.NewFocus as FrameworkElement)?.DataContext as Area;
+        if (area != null) SelectCard(area);
+        Highlight(area);
         ShowHint();
     }
 
@@ -225,7 +255,7 @@ public partial class StreamPanel : UserControl
     internal void Nudge(Area area, int x, int y, bool stretch)
     {
         // o jogo só muda de 16 em 16 pixels de largura, para a medida ser exata
-        var step = (stretch && area.Kind is ("game" or "webcam") ? 16 : 4) * Preview.Height / 1080;
+        var step = (stretch && area.Kind is ("game" or "webcam") ? 16 : 4);
         var edges = !stretch ? Edges.None : x != 0 ? Edges.Right : Edges.Bottom;
         var box = StreamLayout.Drag(_stream.Options, area.Box, edges, x * step, y * step, snap: false);
         if (box with { Scale = area.Box.Scale } != area.Box) Keep(box);
@@ -238,20 +268,35 @@ public partial class StreamPanel : UserControl
         Refresh();
     }
 
+    /// <summary>Redesenha as áreas da prévia com a posição e o estilo atuais.</summary>
+    void ShowAreas()
+    {
+        var o = _stream.Options;
+        if (_areas.All(a => a.Kind != Look.Kind)) Look.Select("targets"); // o card em edição saiu da moldura
+        foreach (var (area, box) in _areas.Zip(StreamLayout.Build(o)))
+        {
+            area.Show(box, box.IsHole ? null : o.StyleOf(box.Kind), o.Radius);
+            area.Selected = area.Kind == Look.Kind;
+        }
+    }
+
     void Option_Click(object sender, RoutedEventArgs e)
     {
         var o = _stream.Options;
         if (sender == Wide || sender == Tall) o.Wide = sender == Wide;
-        else if (sender == Full || sender == Quad) o.Resolution = sender == Quad ? 1440 : 1080;
         else if (sender == Turn3 || sender == Turn5 || sender == Turn10) o.Turn = int.Parse((string)((FrameworkElement)sender).Tag);
         else if (sender == CamOff) o.Webcam = false;
         else if (sender == CamWide || sender == CamTall) (o.Webcam, o.WebcamWide) = (true, sender == CamWide);
-        else if (sender == CamTop || sender == CamBottom) o.WebcamAtBottom = sender == CamBottom;
         else if (sender == ChatOn || sender == ChatOff) o.Chat = sender == ChatOn;
-        else o.ColumnOnRight = sender == SideRight;
+        else if (sender == WallOn || sender == WallOff) o.Wall = sender == WallOn;
+        else if (sender == RecentOn || sender == RecentOff) o.Recent = sender == RecentOn;
+        else o.Corners = (string)((FrameworkElement)sender).Tag;
         _stream.OptionsChanged();
         Refresh();
     }
+
+    void ShowCornerHint() =>
+        CornerHint.Visibility = _stream.Options.Opacity < 50 && _stream.Options.Radius > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     void Opacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
@@ -259,6 +304,7 @@ public partial class StreamPanel : UserControl
         if (_stream == null || value == _stream.Options.Opacity) return; // ainda abrindo, ou só mostrando o valor salvo
         _stream.Options.Opacity = value;
         OpacityText.Text = $"{value}%";
+        ShowCornerHint();
         _stream.OptionsChanged();
     }
 

@@ -1,5 +1,5 @@
 <UserControl x:Class="CasualNoMore.StreamPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CasualNoMore">
   <UserControl.Resources>
     <Style x:Key="Label" TargetType="TextBlock">
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -11,26 +11,8 @@
       <Setter Property="Foreground" Value="{DynamicResource Dim}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
-    <Style TargetType="RadioButton">
-      <Setter Property="MinWidth" Value="0" />
-      <Setter Property="Margin" Value="0,0,6,0" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Style TargetType="RadioButton" BasedOn="{StaticResource Choice}">
       <EventSetter Event="Click" Handler="Option_Click" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Back" Height="36" CornerRadius="9" BorderThickness="2" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Panel}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Card}" /></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
     </Style>
   </UserControl.Resources>
   <Border CornerRadius="12" Background="{DynamicResource Panel}" Padding="14,14,4,14">
@@ -65,7 +47,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Grid Width="{Binding Box.W}" Height="{Binding Box.H}">
-                      <Border x:Name="Edge" CornerRadius="14" Background="{Binding Fill}" BorderBrush="{DynamicResource Line}" BorderThickness="4">
+                      <Border x:Name="Edge" CornerRadius="{Binding Corner}" Background="{Binding Fill}" BorderBrush="{DynamicResource Line}" BorderThickness="4">
                         <Viewbox StretchDirection="DownOnly" Margin="16,8">
                           <TextBlock Text="{Binding Label}" FontSize="52" FontWeight="SemiBold" Foreground="{Binding Ink}" />
                         </Viewbox>
@@ -83,6 +65,10 @@
                       </Grid>
                     </Grid>
                     <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding Selected}" Value="True">
+                        <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        <Setter TargetName="Edge" Property="BorderThickness" Value="10" />
+                      </DataTrigger>
                       <DataTrigger Binding="{Binding Active}" Value="True">
                         <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Accent}" />
                         <Setter TargetName="Edge" Property="BorderThickness" Value="8" />
@@ -98,6 +84,9 @@
             <Button x:Name="Restore" DockPanel.Dock="Right" Content="{DynamicResource T_streamRestore}" Click="Restore_Click" VerticalAlignment="Top" Margin="10,0,0,0" />
             <TextBlock x:Name="DragHint" ToolTip="{DynamicResource T_streamKeys}" Style="{StaticResource Small}" />
           </DockPanel>
+          <Border BorderThickness="0,1" BorderBrush="{DynamicResource Line}" Padding="0,12,0,8" Margin="0,2,0,0">
+            <local:StyleEditor x:Name="Look" />
+          </Border>
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
@@ -106,41 +95,22 @@
               <UniformGrid Rows="1"><RadioButton x:Name="Wide" Content="16:9" /><RadioButton x:Name="Tall" Content="4:3" /></UniformGrid>
             </StackPanel>
             <StackPanel Grid.Column="2">
-              <TextBlock Text="{DynamicResource T_streamResolution}" Style="{StaticResource Label}" />
-              <UniformGrid Rows="1"><RadioButton x:Name="Full" Content="1080p" /><RadioButton x:Name="Quad" Content="1440p" /></UniformGrid>
-            </StackPanel>
-            <StackPanel Grid.Row="1">
               <TextBlock Text="{DynamicResource T_area_webcam}" Style="{StaticResource Label}" />
               <UniformGrid Rows="1"><RadioButton x:Name="CamOff" Content="{DynamicResource T_streamNoWebcam}" /><RadioButton x:Name="CamWide" Content="16:9" /><RadioButton x:Name="CamTall" Content="4:3" /></UniformGrid>
             </StackPanel>
-            <StackPanel x:Name="CamPlace" Grid.Row="1" Grid.Column="2">
-              <TextBlock Text="{DynamicResource T_streamCamPlace}" Style="{StaticResource Label}" />
-              <UniformGrid Rows="1"><RadioButton x:Name="CamTop" Content="{DynamicResource T_top}" /><RadioButton x:Name="CamBottom" Content="{DynamicResource T_bottom}" /></UniformGrid>
-            </StackPanel>
-            <StackPanel Grid.Row="2">
+            <StackPanel Grid.Row="1">
               <TextBlock Text="{DynamicResource T_streamChat}" Style="{StaticResource Label}" />
               <UniformGrid Rows="1"><RadioButton x:Name="ChatOn" Content="{DynamicResource T_show}" /><RadioButton x:Name="ChatOff" Content="{DynamicResource T_streamNoChat}" /></UniformGrid>
             </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="2">
+              <TextBlock Text="{DynamicResource T_streamWall}" Style="{StaticResource Label}" />
+              <UniformGrid Rows="1"><RadioButton x:Name="WallOn" Content="{DynamicResource T_show}" /><RadioButton x:Name="WallOff" Content="{DynamicResource T_streamNoWebcam}" /></UniformGrid>
+            </StackPanel>
+            <StackPanel Grid.Row="2">
+              <TextBlock Text="{DynamicResource T_streamRecentCard}" Style="{StaticResource Label}" />
+              <UniformGrid Rows="1"><RadioButton x:Name="RecentOn" Content="{DynamicResource T_show}" /><RadioButton x:Name="RecentOff" Content="{DynamicResource T_streamNoWebcam}" /></UniformGrid>
+            </StackPanel>
             <StackPanel Grid.Row="2" Grid.Column="2">
-              <TextBlock Text="{DynamicResource T_streamSide}" Style="{StaticResource Label}" />
-              <UniformGrid Rows="1"><RadioButton x:Name="SideLeft" Content="{DynamicResource T_left}" /><RadioButton x:Name="SideRight" Content="{DynamicResource T_right}" /></UniformGrid>
-            </StackPanel>
-          </Grid>
-          <TextBlock Text="{DynamicResource T_streamSlots}" Style="{StaticResource Label}" Margin="0,16,0,0" />
-          <WrapPanel>
-            <CheckBox x:Name="ShowNext" MinWidth="0" Margin="0,0,18,0" Content="{DynamicResource T_slot_next}" Click="Slot_Click" />
-            <CheckBox x:Name="ShowMissable" MinWidth="0" Margin="0,0,18,0" Content="{DynamicResource T_slot_missable}" Click="Slot_Click" />
-            <CheckBox x:Name="ShowHunting" MinWidth="0" Margin="0,0,18,0" Content="{DynamicResource T_slot_hunting}" Click="Slot_Click" />
-            <CheckBox x:Name="ShowLast" MinWidth="0" Content="{DynamicResource T_slot_last}" Click="Slot_Click" />
-          </WrapPanel>
-          <TextBlock x:Name="HuntHint" Text="{DynamicResource T_streamHunt}" Style="{StaticResource Small}" Margin="0,2,0,0" />
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock Text="{DynamicResource T_streamTurn}" Style="{StaticResource Label}" />
-              <UniformGrid Rows="1"><RadioButton x:Name="Turn3" Tag="3" Content="3 s" /><RadioButton x:Name="Turn5" Tag="5" Content="5 s" /><RadioButton x:Name="Turn10" Tag="10" Content="10 s" /></UniformGrid>
-            </StackPanel>
-            <StackPanel Grid.Column="2">
               <DockPanel>
                 <TextBlock x:Name="OpacityText" DockPanel.Dock="Right" Foreground="{DynamicResource Dim}" Margin="4,14,0,7" />
                 <TextBlock Text="{DynamicResource T_streamOpacity}" Style="{StaticResource Label}" />
@@ -149,6 +119,19 @@
                       ValueChanged="Opacity_Changed" AutomationProperties.Name="{DynamicResource T_streamOpacity}" />
             </StackPanel>
           </Grid>
+          <TextBlock Text="{DynamicResource T_streamCorners}" Style="{StaticResource Label}" />
+          <UniformGrid Rows="1"><RadioButton x:Name="CornerSquare" Tag="square" Content="{DynamicResource T_corner_square}" /><RadioButton x:Name="CornerRound" Tag="round" Content="{DynamicResource T_corner_round}" /><RadioButton x:Name="CornerRounder" Tag="rounder" Content="{DynamicResource T_corner_rounder}" /></UniformGrid>
+          <TextBlock x:Name="CornerHint" Text="{DynamicResource T_streamCornerHint}" Style="{StaticResource Small}" Margin="0,6,0,0" />
+          <TextBlock Text="{DynamicResource T_streamSlots}" Style="{StaticResource Label}" Margin="0,16,0,0" />
+          <WrapPanel>
+            <CheckBox x:Name="ShowNext" MinWidth="0" Margin="0,0,18,0" Content="{DynamicResource T_slot_next}" Click="Slot_Click" />
+            <CheckBox x:Name="ShowMissable" MinWidth="0" Margin="0,0,18,0" Content="{DynamicResource T_slot_missable}" Click="Slot_Click" />
+            <CheckBox x:Name="ShowHunting" MinWidth="0" Margin="0,0,18,0" Content="{DynamicResource T_slot_hunting}" Click="Slot_Click" />
+            <CheckBox x:Name="ShowLast" MinWidth="0" Content="{DynamicResource T_slot_last}" Click="Slot_Click" />
+          </WrapPanel>
+          <TextBlock x:Name="HuntHint" Text="{DynamicResource T_streamHunt}" Style="{StaticResource Small}" Margin="0,2,0,0" />
+          <TextBlock Text="{DynamicResource T_streamTurn}" Style="{StaticResource Label}" />
+          <UniformGrid Rows="1"><RadioButton x:Name="Turn3" Tag="3" Content="3 s" /><RadioButton x:Name="Turn5" Tag="5" Content="5 s" /><RadioButton x:Name="Turn10" Tag="10" Content="10 s" /></UniformGrid>
           <Border Height="1" Background="{DynamicResource Line}" Margin="0,18,0,14" />
           <TextBlock Text="{DynamicResource T_streamObs}" Style="{StaticResource Section}" Margin="0" />
           <TextBox x:Name="Address" IsReadOnly="True" Margin="0,10,0,8" AutomationProperties.Name="{DynamicResource T_streamAddress}" />

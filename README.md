@@ -32,17 +32,25 @@ Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador
 
 ## Modo streamer
 
-Uma moldura para a live, com o seu progresso, as conquistas do momento e um aviso grande a cada desbloqueio, que nunca cobre o jogo. Há uma versão para jogos **16:9** e outra para **4:3**, com ou sem espaço para webcam e chat, em **1080p** ou **1440p**.
+Uma moldura para a live, com o seu progresso, as conquistas do momento e um aviso grande a cada desbloqueio, que nunca cobre o jogo. Há uma versão para jogos **16:9** e outra para **4:3**, com ou sem espaço para webcam e chat. Ela se ajusta sozinha ao tamanho da tela no OBS, como **1080p** ou **1440p**.
 
-O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista, a **perdível** mais ao topo, a que você está **caçando agora** e a **última obtida**. Com o modo ligado, cada cartão da janela principal ganha uma mira para escolher a "caçando agora". A webcam pode ser 16:9 ou 4:3, em cima ou embaixo da coluna.
+O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista, a **perdível** mais ao topo, a que você está **caçando agora** e a **última obtida**. Com o modo ligado, cada cartão da janela principal ganha uma mira para escolher a "caçando agora". A webcam pode ser 16:9 ou 4:3.
 
 Todas as áreas têm **tamanho livre**: na prévia, arraste as bordas para esticar ou diminuir e o meio para mover. O texto dos cards acompanha o tamanho, e o jogo e a webcam mantêm a proporção. Cada combinação de opções guarda as próprias posições, e **Restaurar posições** volta ao original.
 
+Cada card tem o próprio **estilo**. Clique nele na prévia para escolher:
+
+- **Formato:** seis para as conquistas (Painel, Faixa, Selo, Pôster, Placa e Arcade) e quatro para o progresso (Barra, Blocos, Anel e Placar).
+- **Fundo:** opaco, translúcido ou transparente. O contorno no texto liga junto, para dar leitura sobre o jogo.
+- **Cores:** oito combinações prontas, e dá para trocar uma a uma a cor do nome, da descrição, do destaque e do fundo.
+
+**Usar em todos** copia o visual para os outros cards. O aviso de desbloqueio segue o estilo do card de conquistas. Dois cards são opcionais: a **grade de ícones**, com todas as conquistas do jogo e as suas acesas, e os **desbloqueios da live**, com as últimas que você conseguiu desde que ligou o modo streamer. Os **cantos** de todas as áreas podem ser quadrados, arredondados ou mais redondos.
+
 1. Clique em **Modo streamer**: as opções abrem num painel à direita da janela. Escolha o formato e ligue.
-2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura indicadas, e deixe-a no topo da lista.
+2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura da sua tela no OBS, e deixe-a no topo da lista.
 3. Embaixo dela, coloque a captura do jogo, a webcam e o chat da sua plataforma nas posições que o painel mostra.
 
-As cores e o idioma são os do app, e a opacidade do fundo é ajustável. A moldura não mostra seu nome de usuário, só é acessível neste computador e não faz consultas a mais ao site.
+O idioma e as cores da combinação **Do app** são os do app. A moldura não mostra seu nome de usuário, só é acessível neste computador e não faz consultas a mais ao site.
 
 ## Cores
 
@@ -99,7 +107,7 @@ dist/           programa pronto (gerado)
 
 Para testar o build sem criar release: **Actions > Build Windows > Run workflow**.
 
-As fontes Inter e Space Grotesk são distribuídas sob a SIL Open Font License (textos em `src/Assets/Fonts`).
+As fontes Inter, Space Grotesk e Jersey 20 são distribuídas sob a SIL Open Font License (textos em `src/Assets/Fonts`).
 
 ## Licença
 

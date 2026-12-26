@@ -9,8 +9,6 @@ public sealed class StreamOptions
     public bool Webcam { get; set; } = true;
     /// <summary>Webcam 16:9; falso = 4:3.</summary>
     public bool WebcamWide { get; set; } = true;
-    /// <summary>No pé da coluna, em vez do alto.</summary>
-    public bool WebcamAtBottom { get; set; }
 
     // O que o card de conquistas mostra, uma por vez, alternando.
     public bool ShowNext { get; set; } = true;
@@ -20,23 +18,34 @@ public sealed class StreamOptions
     public int Slots() => new[] { ShowNext, ShowMissable, ShowHunting, ShowLast }.Count(on => on);
 
     public bool Chat { get; set; } = true;
-    public bool ColumnOnRight { get; set; } = true;
-    /// <summary>Altura da tela do OBS: 1080 ou 1440.</summary>
-    public int Resolution { get; set; } = 1080;
     public int Port { get; set; } = DefaultPort;
     /// <summary>Segundos de cada conquista no card.</summary>
     public int Turn { get; set; } = DefaultTurn;
-    /// <summary>Opacidade do fundo da moldura e dos cards, de 0 a 100. O texto fica sempre firme.</summary>
+    /// <summary>Opacidade da moldura em volta das áreas, de 0 a 100. A de cada card fica em <see cref="Styles"/>.</summary>
     public int Opacity { get; set; } = 100;
+    /// <summary>A grade com os ícones de todas as conquistas do jogo.</summary>
+    public bool Wall { get; set; }
+    /// <summary>As desbloqueadas nesta live. Vazio só em configurações antigas, em que aparecia sozinho no 16:9 sem chat.</summary>
+    public bool? Recent { get; set; }
+    /// <summary>Os cantos de todas as áreas, do jogo aos cards.</summary>
+    public string Corners { get; set; } = DefaultCorners;
+    public int Radius => CornerRadius.GetValueOrDefault(Corners, 16);
+    /// <summary>A aparência de cada card, pelo tipo da área.</summary>
+    public Dictionary<string, CardStyle> Styles { get; set; } = [];
+    public CardStyle StyleOf(string kind) => Styles.TryGetValue(kind, out var style) ? style : Styles[kind] = CardStyles.Default(kind);
 
-    /// <summary>Áreas que o usuário mudou na prévia (x, y, largura e altura numa tela de 1080), para cada combinação de opções.</summary>
+    /// <summary>Áreas que o usuário mudou na prévia (x, y, largura e altura), para cada combinação de opções.</summary>
     public Dictionary<string, Dictionary<string, double[]>> Custom { get; set; } = [];
-    internal string LayoutKey => string.Join(" ", Wide ? "16:9" : "4:3",
-        !Webcam ? "sem webcam" : (WebcamWide ? "webcam 16:9 " : "webcam 4:3 ") + (WebcamAtBottom ? "embaixo" : "em cima"),
-        Chat ? "chat" : "sem chat", ColumnOnRight ? "direita" : "esquerda");
+    // "em cima" e "direita" já foram opções; continuam no nome para as posições salvas não se perderem.
+    internal string LayoutKey => string.Join(" ", Wide ? "16:9" : "4:3", !Webcam ? "sem webcam" : (WebcamWide ? "webcam 16:9" : "webcam 4:3") + " em cima",
+        Chat ? "chat" : "sem chat", "direita") + (Wall ? " grade" : "") + RecentKey;
+    // no 16:9 sem chat, as posições salvas antes da opção já contavam com este card
+    string RecentKey => Wide && !Chat ? (Recent == true ? "" : " sem recentes") : Recent == true ? " recentes" : "";
 
     public const int DefaultPort = 1337, DefaultTurn = 5;
     public static readonly int[] Turns = [3, 5, 10];
+    public const string DefaultCorners = "round";
+    public static readonly Dictionary<string, int> CornerRadius = new() { ["square"] = 0, [DefaultCorners] = 16, ["rounder"] = 40 };
     internal const int OldPort = 4747;
 }
 
@@ -56,7 +65,9 @@ public enum Edges { None = 0, Left = 1, Top = 2, Right = 4, Bottom = 8 }
 /// <summary>Posição de cada área. Usada pela página do OBS e pela prévia.</summary>
 public static class StreamLayout
 {
-    public static (int Width, int Height) Screen(StreamOptions o) => o.Resolution == 1440 ? (2560, 1440) : (1920, 1080);
+    /// <summary>A moldura é desenhada nesta tela, e a página a amplia para o tamanho da fonte no OBS (1440p, por exemplo).</summary>
+    public const int Width = 1920, Height = 1080;
+    const int Gap = 24;
 
     /// <summary>As posições em uso: as originais, com as mudanças feitas pelo usuário. As informações ficam por cima dos espaços.</summary>
     public static List<StreamBox> Build(StreamOptions o) =>
@@ -64,66 +75,78 @@ public static class StreamLayout
 
     static List<StreamBox> Standard(StreamOptions o)
     {
-        var (width, height) = Screen(o);
-        int Size(double at1080) => (int)Math.Round(at1080 * height / 1080);
-        var gap = Size(24);
-        // Medidas exatas de 16:9 e 4:3 em cada resolução, para o jogo não precisar ser esticado.
-        var (gameW, gameH) = (o.Wide, height) switch
-        {
-            (true, 1080) => (1424, 801),
-            (true, _) => (1904, 1071),
-            (false, 1080) => (1376, 1032),
-            (false, _) => (1832, 1374),
-        };
-        var x = gap + gameW + gap;
-        var w = width - gap - x;
-        var bottom = height - gap;
-        var y = gap;
-        var boxes = new List<StreamBox> { new("game", gap, gap, gameW, gameH) };
+        // Medidas exatas de 16:9 e 4:3, para o jogo não precisar ser esticado.
+        var (gameW, gameH) = o.Wide ? (1424, 801) : (1376, 1032);
+        var x = Gap + gameW + Gap;
+        var w = Width - Gap - x;
+        const int bottom = Height - Gap;
+        var y = Gap;
+        var boxes = new List<StreamBox> { new("game", Gap, Gap, gameW, gameH) };
 
         void Column(string kind, int size)
         {
             boxes.Add(new(kind, x, y, w, size));
-            y += size + gap;
+            y += size + Gap;
+        }
+
+        // Os cards opcionais, deixando pelo menos `rest` de altura para o que vem depois: um embaixo do outro ou, sem espaço, lado a lado.
+        void Extras(int rest)
+        {
+            var kinds = new[] { o.Wall ? "wall" : "", o.Recent == true ? "recent" : "" }.Where(k => k != "").ToList();
+            if (kinds.Count == 0) return;
+            var size = Math.Min(230, (bottom - y - rest) / kinds.Count - Gap);
+            if (kinds.Count == 1 || size >= 110)
+            {
+                foreach (var kind in kinds) Column(kind, size);
+                return;
+            }
+            var (half, height) = ((w - Gap) / 2, Math.Min(230, bottom - y - rest - Gap));
+            boxes.Add(new(kinds[0], x, y, half, height));
+            boxes.Add(new(kinds[1], x + half + Gap, y, half, height));
+            y += height + Gap;
         }
 
         var ratio = o.WebcamWide ? 16 / 9.0 : 4 / 3.0;
         var webcam = (int)Math.Round(w / ratio);
-        if (o.Webcam)
-        {
-            boxes.Add(new("webcam", x, o.WebcamAtBottom ? bottom - webcam : gap, w, webcam));
-            // o resto da coluna fica com o que sobrou
-            if (o.WebcamAtBottom) bottom -= webcam + gap; else y += webcam + gap;
-        }
-        var floor = height - gap;
+        if (o.Webcam) Column("webcam", webcam);
         if (o.Wide)
         {
-            var stripY = gap + gameH + gap;
+            var stripY = Gap + gameH + Gap;
             if (o.Chat)
             {
+                Extras(290);
                 Column("chat", bottom - y);
-                boxes.Add(new("progress", gap, stripY, Size(380), floor - stripY));
-                boxes.Add(new("targets", gap + Size(380) + gap, stripY, gameW - Size(380) - gap, floor - stripY));
+                boxes.Add(new("progress", Gap, stripY, 380, bottom - stripY));
+                boxes.Add(new("targets", Gap + 380 + Gap, stripY, gameW - 380 - Gap, bottom - stripY));
+            }
+            else if (o.Recent == true)
+            {
+                Column("progress", 160);
+                if (o.Wall) Column("wall", 230);
+                Column("targets", bottom - y);
+                boxes.Add(new("recent", Gap, stripY, gameW, bottom - stripY));
             }
             else
             {
-                Column("progress", Size(160));
+                if (o.Wall) Column("wall", 230);
                 Column("targets", bottom - y);
-                boxes.Add(new("recent", gap, stripY, gameW, floor - stripY));
+                boxes.Add(new("progress", Gap, stripY, gameW, bottom - stripY));
             }
         }
         else if (o.Chat)
         {
-            Column("progress", Size(140));
-            Column("targets", Size(172)); // uma conquista por vez
+            Column("progress", 140);
+            Column("targets", 172); // uma conquista por vez
+            Extras(Math.Max(160, (int)((bottom - y) * 0.55))); // sem apertar demais o chat
             Column("chat", bottom - y);
         }
         else
         {
-            Column("progress", Size(150));
+            Column("progress", 150);
+            Extras(172);
             Column("targets", bottom - y);
         }
-        return o.ColumnOnRight ? boxes : boxes.Select(b => b with { X = width - b.X - b.W }).ToList();
+        return boxes;
     }
 
     /// <summary>
@@ -136,15 +159,14 @@ public static class StreamLayout
         if (!IsCustom(o)) return standard;
         var all = Build(o);
         var alert = Over(o, all);
-        var unit = Unit(o);
-        if (alert.W < 380 * unit || alert.H < 150 * unit || all.Any(b => b.IsHole && Overlap(alert, b)))
+        if (alert.W < 380 || alert.H < 150 || all.Any(b => b.IsHole && Overlap(alert, b)))
             alert = all.Where(b => !b.IsHole).MaxBy(b => (long)b.W * b.H)! with { Kind = "alert" };
         return Scaled(alert, standard);
     }
 
     static StreamBox Over(StreamOptions o, List<StreamBox> all)
     {
-        var over = all.Where(b => o.Wide && !o.Chat ? b.Kind == "recent" : b.Kind is "progress" or "targets").ToList();
+        var over = all.Where(b => o.Wide && !o.Chat ? b.Kind == (o.Recent == true ? "recent" : "progress") : b.Kind is "progress" or "targets").ToList();
         var (left, top) = (over.Min(b => b.X), over.Min(b => b.Y));
         return new("alert", left, top, over.Max(b => b.X + b.W) - left, over.Max(b => b.Y + b.H) - top);
     }
@@ -155,26 +177,25 @@ public static class StreamLayout
 
     // ---------- tamanho livre ----------
 
-    const double Gap = 24, Pull = 20; // distância em que uma borda "gruda" na linha de outra área
-    static double Unit(StreamOptions o) => o.Resolution == 1440 ? 1440 / 1080.0 : 1;
+    const double Pull = 20; // distância em que uma borda "gruda" na linha de outra área
 
     public static bool IsCustom(StreamOptions o) => o.Custom.GetValueOrDefault(o.LayoutKey) is { Count: > 0 };
 
     /// <summary>Volta às posições originais desta combinação de opções.</summary>
     public static void Reset(StreamOptions o) => o.Custom.Remove(o.LayoutKey);
 
-    /// <summary>Guarda a posição escolhida. Vale para 1080p e 1440p.</summary>
+    /// <summary>Guarda a posição escolhida.</summary>
     public static void Keep(StreamOptions o, StreamBox box)
     {
         if (o.Custom.GetValueOrDefault(o.LayoutKey) is not { } mine) o.Custom[o.LayoutKey] = mine = [];
-        mine[box.Kind] = new double[] { box.X, box.Y, box.W, box.H }.Select(v => Math.Round(v / Unit(o), 3)).ToArray();
+        mine[box.Kind] = [box.X, box.Y, box.W, box.H];
     }
 
     static StreamBox Changed(StreamOptions o, StreamBox standard)
     {
         if (o.Custom.GetValueOrDefault(o.LayoutKey)?.GetValueOrDefault(standard.Kind) is not { Length: 4 } saved) return standard;
         // o arquivo pode ter sido editado à mão
-        var v = saved.Select(n => (double.IsFinite(n) ? Math.Clamp(n, 0, 1920) : 0) * Unit(o)).ToArray();
+        var v = saved.Select(n => double.IsFinite(n) ? Math.Clamp(n, 0, Width) : 0).ToArray();
         return Scaled(Shape(o, standard.Kind, v[0], v[1], v[2], v[3]), standard);
     }
 
@@ -186,30 +207,28 @@ public static class StreamLayout
         _ => null,
     };
 
-    static (double W, double H) Minimum(StreamOptions o, string kind)
+    static (int W, int H) Minimum(string kind) => kind switch
     {
-        var (w, h) = kind switch { "game" => (480, 0), "webcam" => (160, 0), "chat" => (160, 160), "progress" => (220, 90), _ => (300, 110) };
-        return (Math.Floor(w * Unit(o)), Math.Floor(h * Unit(o))); // inteiro: arredondar para cima passaria da tela
-    }
+        "game" => (480, 0), "webcam" => (160, 0), "chat" => (160, 160), "progress" => (220, 90), "wall" => (160, 90), "recent" => (220, 90), _ => (300, 110),
+    };
 
     /// <summary>Pixels inteiros, dentro da tela, com o tamanho mínimo e a proporção certa.</summary>
     static StreamBox Shape(StreamOptions o, string kind, double x, double y, double w, double h, Edges held = Edges.None)
     {
-        var (width, height) = Screen(o);
-        var (minW, minH) = Minimum(o, kind);
+        var (minW, minH) = Minimum(kind);
         int finalW, finalH;
         if (Ratio(o, kind) is { } ratio)
         {
-            w = Math.Clamp(w, minW, Math.Min(width, height * ratio));
+            w = Math.Clamp(w, minW, Math.Min(Width, Height * ratio));
             var (a, b) = o.Wide ? (16, 9) : (4, 3);
             var steps = (int)Math.Floor(w / a + 0.01); // só medidas exatas para o jogo
             (finalW, finalH) = kind == "game" ? (steps * a, steps * b) : ((int)Math.Round(w), (int)Math.Round(Math.Round(w) / ratio));
         }
-        else (finalW, finalH) = ((int)Math.Round(Math.Clamp(w, minW, width)), (int)Math.Round(Math.Clamp(h, minH, height)));
+        else (finalW, finalH) = ((int)Math.Round(Math.Clamp(w, minW, Width)), (int)Math.Round(Math.Clamp(h, minH, Height)));
         // a borda oposta à que foi arrastada não sai do lugar
         if (held.HasFlag(Edges.Left)) x += w - finalW;
         if (held.HasFlag(Edges.Top)) y += h - finalH;
-        return new(kind, (int)Math.Round(Math.Clamp(x, 0, width - finalW)), (int)Math.Round(Math.Clamp(y, 0, height - finalH)), finalW, finalH);
+        return new(kind, (int)Math.Round(Math.Clamp(x, 0, Width - finalW)), (int)Math.Round(Math.Clamp(y, 0, Height - finalH)), finalW, finalH);
     }
 
     /// <summary>
@@ -218,18 +237,16 @@ public static class StreamLayout
     /// </summary>
     public static StreamBox Drag(StreamOptions o, StreamBox start, Edges edges, double dx, double dy, bool snap = true)
     {
-        var (width, height) = Screen(o);
-        var (gap, reach) = (Gap * Unit(o), Pull * Unit(o));
         var others = Build(o).Where(b => b.Kind != start.Kind).ToList();
         double? Near(double value, IEnumerable<double> lines)
         {
-            var moves = lines.Select(l => l - value).Where(d => snap && Math.Abs(d) <= reach).ToList();
+            var moves = lines.Select(l => l - value).Where(d => snap && Math.Abs(d) <= Pull).ToList();
             return moves.Count == 0 ? null : moves.MinBy(Math.Abs);
         }
         double? NearStart(double value, Func<StreamBox, (double From, double To)> side) =>
-            Near(value, others.Select(side).SelectMany(s => new[] { s.From, s.To + gap }).Concat([0, gap]));
+            Near(value, others.Select(side).SelectMany(s => new[] { s.From, s.To + Gap }).Concat([0, Gap]));
         double? NearEnd(double value, double end, Func<StreamBox, (double From, double To)> side) =>
-            Near(value, others.Select(side).SelectMany(s => new[] { s.To, s.From - gap }).Concat([end, end - gap]));
+            Near(value, others.Select(side).SelectMany(s => new[] { s.To, s.From - Gap }).Concat([end, end - Gap]));
         (double, double) Across(StreamBox b) => (b.X, b.X + b.W);
         (double, double) Down(StreamBox b) => (b.Y, b.Y + b.H);
 
@@ -237,16 +254,16 @@ public static class StreamLayout
         if (edges == Edges.None)
         {
             double Closest(double? a, double? b) => a == null || b != null && Math.Abs(b.Value) < Math.Abs(a.Value) ? b ?? 0 : a.Value;
-            left += dx + Closest(NearStart(left + dx, Across), NearEnd(right + dx, width, Across));
-            top += dy + Closest(NearStart(top + dy, Down), NearEnd(bottom + dy, height, Down));
+            left += dx + Closest(NearStart(left + dx, Across), NearEnd(right + dx, Width, Across));
+            top += dy + Closest(NearStart(top + dy, Down), NearEnd(bottom + dy, Height, Down));
             return Shape(o, start.Kind, left, top, start.W, start.H);
         }
 
-        var (minW, minH) = Minimum(o, start.Kind);
+        var (minW, minH) = Minimum(start.Kind);
         if (edges.HasFlag(Edges.Left)) left = Math.Clamp(left + dx + (NearStart(left + dx, Across) ?? 0), 0, right - minW);
-        if (edges.HasFlag(Edges.Right)) right = Math.Clamp(right + dx + (NearEnd(right + dx, width, Across) ?? 0), left + minW, width);
+        if (edges.HasFlag(Edges.Right)) right = Math.Clamp(right + dx + (NearEnd(right + dx, Width, Across) ?? 0), left + minW, Width);
         if (edges.HasFlag(Edges.Top)) top = Math.Clamp(top + dy + (NearStart(top + dy, Down) ?? 0), 0, bottom - minH);
-        if (edges.HasFlag(Edges.Bottom)) bottom = Math.Clamp(bottom + dy + (NearEnd(bottom + dy, height, Down) ?? 0), top + minH, height);
+        if (edges.HasFlag(Edges.Bottom)) bottom = Math.Clamp(bottom + dy + (NearEnd(bottom + dy, Height, Down) ?? 0), top + minH, Height);
         var (w, h) = (right - left, bottom - top);
         if (Ratio(o, start.Kind) is { } ratio)
         {
@@ -254,8 +271,8 @@ public static class StreamLayout
             var sideways = (edges & (Edges.Left | Edges.Right)) != 0;
             var upright = (edges & (Edges.Top | Edges.Bottom)) != 0;
             if (upright && (!sideways || Math.Abs(h / start.H - 1) > Math.Abs(w / start.W - 1))) w = h * ratio;
-            var roomW = edges.HasFlag(Edges.Left) ? start.X + start.W : width - start.X;
-            var roomH = edges.HasFlag(Edges.Top) ? start.Y + start.H : height - start.Y;
+            var roomW = edges.HasFlag(Edges.Left) ? start.X + start.W : Width - start.X;
+            var roomH = edges.HasFlag(Edges.Top) ? start.Y + start.H : Height - start.Y;
             w = Math.Max(minW, Math.Min(w, Math.Min(roomW, roomH * ratio)));
             h = w / ratio;
             left = edges.HasFlag(Edges.Left) ? start.X + start.W - w : start.X;

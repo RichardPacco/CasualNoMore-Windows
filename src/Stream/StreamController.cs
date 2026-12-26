@@ -105,14 +105,13 @@ public sealed class StreamController : Observable, IDisposable
         var game = _watcher.Game;
         var all = game?.Achievements.Values.ToList() ?? [];
         var colors = Theme.Colors;
-        var screen = StreamLayout.Screen(Options);
         return Serialize(new
         {
             Lang = Lang.Culture.Name,
-            Width = screen.Width, screen.Height, Options.Turn, Options.Opacity,
-            Boxes = StreamLayout.Build(Options),
+            Options.Turn, Options.Radius, Options.Opacity,
+            Boxes = StreamLayout.Build(Options), Styles = CardStyles.Formats.Keys.ToDictionary(k => k, k => Style(Options.StyleOf(k), colors)),
             Alert = StreamLayout.Alert(Options),
-            Colors = new[] { "Ground", "Panel", "Card", "Line", "Ink", "Soft", "Dim", "Accent", "Gold", "GoldSoft", "Danger", "RarityUncommon" }
+            Colors = new[] { "Ground", "Panel", "Card", "Line", "Ink", "Soft", "Dim", "Accent", "Gold", "GoldSoft", "Danger", "RarityUncommon", "Hover" }
                 .ToDictionary(n => n.ToLowerInvariant(), n => colors[n]),
             Texts = new
             {
@@ -122,9 +121,10 @@ public sealed class StreamController : Observable, IDisposable
             Game = game == null ? null : new
             {
                 game.Title, Done = game.NumUnlocked, Total = all.Count,
-                Text = Lang.T("streamProgress", game.NumUnlocked, all.Count), Percent = _model.PercentText,
+                Unit = Lang.T("streamUnit"), Text = Lang.T("streamProgress", game.NumUnlocked, all.Count), Percent = _model.PercentText,
             },
             Targets = Targets().Select(t => new { t.Kind, About = Describe(t.Achievement, game!.Players, Lang.T("slot_" + t.Kind), unlocked: t.Kind == "last") }),
+            Wall = !Options.Wall ? [] : all.OrderBy(a => a.Order).ThenBy(a => a.Id).Select(a => new { On = a.Unlocked, Badge = Image(a, a.Unlocked) }),
             Recent = _recent.Where(r => all.Any(a => a.Id == r.Achievement.Id)).Take(MaxRecent)
                 .Select(r => new { r.Achievement.Title, Badge = Image(r.Achievement, true), At = Milliseconds(r.At) }),
         });
@@ -147,12 +147,22 @@ public sealed class StreamController : Observable, IDisposable
         return slots.Where(t => t.Achievement != null).Select(t => (t.Kind, t.Achievement!)).ToList();
     }
 
+    static object Style(CardStyle style, IReadOnlyDictionary<string, string> theme)
+    {
+        var c = CardStyles.Colors(style, theme);
+        return new
+        {
+            style.Format, style.Opacity, style.Outline, style.Border, c.Themed,
+            Colors = new { Panel = c.Back, Ink = c.Name, Soft = c.Text, c.Accent, c.Line, c.Edge },
+        };
+    }
+
     static object Describe(Achievement a, int players, string heading, bool unlocked)
     {
         var percent = AchievementItem.Percent(Math.Max(a.NumAwarded, a.NumAwardedHardcore), players);
         return new
         {
-            Heading = heading, a.Title, a.Description, Points = Lang.T("points", a.Points),
+            Heading = heading, a.Title, a.Description, Points = Lang.T("points", a.Points), Score = a.Points,
             Rarity = players > 0 ? Lang.T("streamRarity", AchievementItem.Format(percent)) : "",
             Percent = players > 0 ? AchievementItem.Format(percent) : "",
             Color = Theme.Colors["Rarity" + AchievementItem.TierOf(percent)],
@@ -164,7 +174,7 @@ public sealed class StreamController : Observable, IDisposable
     static long Milliseconds(DateTime utc) => new DateTimeOffset(utc).ToUnixTimeMilliseconds();
     static string Serialize(object value) => JsonSerializer.Serialize(value, Json);
 
-    static readonly string[] Fonts = ["Inter_400Regular.ttf", "Inter_500Medium.ttf", "Inter_600SemiBold.ttf", "SpaceGrotesk_700Bold.ttf"];
+    static readonly string[] Fonts = ["Inter_400Regular.ttf", "Inter_500Medium.ttf", "Inter_600SemiBold.ttf", "SpaceGrotesk_700Bold.ttf", "Jersey20_400Regular.ttf"];
 
     static byte[]? Font(string name)
     {
