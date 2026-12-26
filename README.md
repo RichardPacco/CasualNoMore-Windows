@@ -4,7 +4,7 @@ Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachieveme
 
 É a versão para Windows do [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com o mesmo visual e as mesmas regras. Projeto pessoal, sem vínculo com o RetroAchievements.
 
-Versão atual: **0.3.1** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
+Versão atual: **0.3.2** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
 
 ![Janela principal, com dados de exemplo](docs/janela.png)
 
@@ -77,8 +77,8 @@ dist/           programa pronto (gerado)
 1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, faça commit e push.
 2. Crie e envie a tag, que precisa bater com a versão:
 
-       git tag v0.3.1
-       git push origin v0.3.1
+       git tag v0.3.2
+       git push origin v0.3.2
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 

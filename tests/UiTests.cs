@@ -392,17 +392,36 @@ public class UiTests
     {
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         (window.Left, window.Top, window.ShowActivated, window.ShowInTaskbar) = (-6000, -6000, false, false);
-        // Sem isto o Windows não deixa a janela passar do tamanho do monitor (o do GitHub é pequeno).
-        window.SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)!.AddHook(
-            (nint h, int message, nint w, nint l, ref bool handled) =>
-            {
-                if (message != 0x0024) return 0; // WM_GETMINMAXINFO: tamanho mínimo e máximo ao arrastar
-                foreach (var (offset, value) in new[] { (24, 100), (28, 100), (32, 5000), (36, 5000) }) Marshal.WriteInt32(l, offset, value);
-                handled = true;
-                return 0;
-            });
+        // O WPF limita a janela ao tamanho do monitor, e o do GitHub é menor que as telas testadas: libera até 5000.
+        // O aviso continua (handled fica falso) para o WPF também guardar o limite novo.
+        window.SourceInitialized += (_, _) =>
+        {
+            HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)!.AddHook(
+                (nint h, int message, nint w, nint l, ref bool handled) =>
+                {
+                    if (message != 0x0024) return 0;
+                    Marshal.WriteInt32(l, 32, 5000);
+                    Marshal.WriteInt32(l, 36, 5000);
+                    return 0;
+                });
+            SetMaxSize(window, 5000, 5000);
+        };
         window.Show();
         return window;
+    }
+
+    /// <summary>Informa ao WPF o maior tamanho permitido para a janela (WM_GETMINMAXINFO).</summary>
+    static void SetMaxSize(Window window, int width, int height)
+    {
+        var info = Marshal.AllocHGlobal(40);
+        try
+        {
+            for (var i = 0; i < 40; i += 4) Marshal.WriteInt32(info, i, 0);
+            Marshal.WriteInt32(info, 32, width);
+            Marshal.WriteInt32(info, 36, height);
+            SendMessage(new WindowInteropHelper(window).Handle, 0x0024, 0, info);
+        }
+        finally { Marshal.FreeHGlobal(info); }
     }
 
     static T Result<T>(Task<T> task) { Wait(() => task.IsCompleted); return task.Result; }
@@ -496,6 +515,7 @@ public class UiTests
 
     [StructLayout(LayoutKind.Sequential)] struct Area { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] static extern nint SendMessage(nint h, int m, nint w, string l);
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern nint SendMessage(nint h, int m, nint w, nint l);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h, int attribute, out int value, int size);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h, out Area r);
     [DllImport("user32.dll")] static extern bool PrintWindow(nint h, nint dc, uint flags);
