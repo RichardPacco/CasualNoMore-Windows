@@ -2,7 +2,7 @@
 #
 # - Ao enviar uma tag "v*" (ex.: v0.2.0): testa, gera o .exe e publica uma
 #   GitHub Release com ele anexado. A tag precisa bater com a <Version> do
-#   src/CasualNoMore/CasualNoMore.csproj.
+#   src/CasualNoMore.csproj.
 # - "Run workflow" (manual, aba Actions): testa, gera o .exe e só o deixa como
 #   artefato do workflow, sem criar release (para testar o build).
 #
@@ -41,7 +41,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $version = ([xml](Get-Content src/CasualNoMore/CasualNoMore.csproj)).SelectSingleNode('//Version').InnerText
+          $version = ([xml](Get-Content src/CasualNoMore.csproj)).SelectSingleNode('//Version').InnerText
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Host "Versão no CasualNoMore.csproj: $version"
           # numa tag, a versão do projeto tem que bater com a tag
@@ -58,7 +58,7 @@ jobs:
         run: |
           # IncludeAllContentForSelfExtract: sem isto o WPF não abre com o .NET embutido
           # num arquivo só (BadImageFormatException em DirectWriteForwarder.dll)
-          dotnet publish src/CasualNoMore -c Release -r win-x64 --self-contained true -o publish --nologo `
+          dotnet publish src -c Release -r win-x64 --self-contained true -o publish --nologo `
             -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true -p:DebugType=none
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -18,7 +18,7 @@ public sealed class ApiClient : IDisposable
 {
     public const string SiteUrl = "https://retroachievements.org";
     /// <summary>Como o app se identifica ao site.</summary>
-    public const string UserAgent = "CasualNoMore-Windows/0.2";
+    public static readonly string UserAgent = $"CasualNoMore-Windows/{typeof(ApiClient).Assembly.GetName().Version!.ToString(3)}";
     readonly HttpClient _http;
     readonly string _key;
 

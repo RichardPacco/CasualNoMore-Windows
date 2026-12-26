@@ -1,8 +1,8 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/CasualNoMore/CasualNoMore.csproj" />
+    <Project Path="src/CasualNoMore.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/CasualNoMore.Tests/CasualNoMore.Tests.csproj" />
+    <Project Path="tests/CasualNoMore.Tests.csproj" />
   </Folder>
 </Solution>

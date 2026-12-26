@@ -1,32 +1,50 @@
 # CasualNoMore para Windows
 
-Janela para Windows que acompanha as conquistas de um jogo do RetroAchievements enquanto você joga. Funciona com qualquer emulador conectado à sua conta, porque consulta apenas o site. É a versão para Windows do [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com o mesmo visual e as mesmas regras.
+Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachievements.org) enquanto você joga, numa janela ao lado do emulador ou no segundo monitor. Funciona com qualquer emulador conectado à sua conta, porque consulta apenas o site.
+
+É a versão para Windows do [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com o mesmo visual e as mesmas regras. Projeto pessoal, sem vínculo com o RetroAchievements.
+
+Versão atual: **0.3.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
+
+![Janela principal, com dados de exemplo](docs/janela.png)
 
 ## Como usar
 
-1. Baixe o `.exe` mais recente em [Releases](https://github.com/RichardPacco/CasualNoMore-Windows/releases) e abra. Não precisa instalar nada. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.
-2. Entre com seu usuário e a **Web API Key**: [configurações do site](https://retroachievements.org/settings) > Applications > API Access. Não é a sua senha.
-3. Deixe **Seguir o jogo atual** marcado ou clique em **Escolher jogo**.
+Precisa de Windows 10 ou 11 de 64 bits. Não é preciso instalar nada.
 
+1. Baixe o `.exe` em [Releases](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest) e abra. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.
+2. Entre com seu usuário e a **Web API Key**: [configurações do site](https://retroachievements.org/settings) > Applications > API Access. Não é a sua senha.
+3. Marque **Seguir o jogo atual**, para a janela trocar sozinha, ou clique em **Escolher jogo**.
+
+## O que ele faz
+
+- **Aviso de desbloqueio:** faixa, som e destaque na barra de tarefas quando você desbloqueia uma conquista.
 - **Fixadas:** as que você está tentando, sempre no topo. **Limpar** desfixa todas as do jogo atual, e **Desfazer** as traz de volta.
 - **Perdíveis:** as marcadas como *missable* no site e ainda não obtidas. Uma perdível fixada aparece nos dois lugares.
-- **Comentários:** clique numa conquista para ler, à direita, o que os jogadores escreveram no RetroAchievements. Esc fecha.
-- **Só hardcore conta.** As obtidas só em softcore aparecem como "não conta".
-- **Porcentagens:** em cima, todos os jogadores (na cor da raridade); embaixo, em dourado, só hardcore.
+- **Comentários:** clique numa conquista para ler o que os jogadores escreveram no RetroAchievements. Esc fecha.
+- **Largura ajustável:** arraste as divisórias entre as listas e os comentários. Clique duplo volta ao padrão, e a escolha fica salva.
+- **Sempre visível:** opção para manter a janela por cima do jogo.
+- **Português e inglês:** em **Configurações** ou na tela de entrada. Títulos e descrições das conquistas aparecem como estão no site.
+
+**Só hardcore conta**, como no app mobile: as obtidas só em softcore aparecem como "não conta". Nas porcentagens, a de cima é de todos os jogadores, na cor da raridade, e a de baixo, em dourado, só de hardcore.
+
+Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador não envia esses dados ao site.
 
 ## Cores
 
 Em **Configurações**, com as mesmas opções do app mobile: 8 fundos e qualquer cor de destaque. O fundo **Windows**, que é o padrão, acompanha o sistema, inclusive com o app aberto: Preto no modo escuro e Claro no modo claro.
 
-## Idioma
-
-Português ou inglês, em **Configurações** ou na tela de entrada. Na primeira vez, usa o idioma do Windows. Títulos e descrições das conquistas aparecem como estão no site.
-
 ## Tempo de atualização
 
-Em **Configurações**. Padrão: desbloqueios a cada 15 segundos, jogo atual a cada minuto e lista completa a cada 5 minutos. O site limita a frequência de consultas; se o limite for atingido, o app espera e tenta de novo.
+Em **Configurações**. O rodapé mostra quanto falta para a próxima.
 
-Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador não envia esses dados ao site.
+| O que atualiza | Opções | Padrão |
+|---|---|---|
+| Conquistas desbloqueadas | 1 a 30 segundos | 5 segundos |
+| Jogo atual e atividade | 15 segundos a 5 minutos | 1 minuto |
+| Lista completa do jogo | 1 a 30 minutos | 5 minutos |
+
+**Atualizar** consulta os três na hora. O site limita a frequência de consultas; se o limite for atingido, o app espera e tenta de novo sozinho.
 
 ## Dados salvos
 
@@ -40,7 +58,7 @@ Precisa do SDK do .NET 9 (9.0.300 ou mais novo, fixado no `global.json`). Abra `
     .\publicar.ps1        # testa e gera dist/CasualNoMore.exe (usa o .NET instalado)
 
 ```
-src/CasualNoMore/
+src/
   Api/          acesso ao site: consultas e imagens
   Models/       jogo, conquista, perfil
   Services/     o que consultar e quando (Watcher) e o que fica salvo (Settings)
@@ -49,23 +67,24 @@ src/CasualNoMore/
   Controls/     cartão de conquista e seletor de idioma
   Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
-tests/CasualNoMore.Tests/   testes com um site falso, sem internet e sem os seus dados
-dist/                       programa pronto (gerado)
+tests/          testes com um site falso, sem internet e sem os seus dados
+docs/           imagem deste README
+dist/           programa pronto (gerado)
 ```
 
 ### Publicar uma versão
 
-1. Suba a `<Version>` em `src/CasualNoMore/CasualNoMore.csproj`, faça commit e push.
+1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, faça commit e push.
 2. Crie e envie a tag, que precisa bater com a versão:
 
-       git tag v0.2.0
-       git push origin v0.2.0
+       git tag v0.3.0
+       git push origin v0.3.0
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 
 Para testar o build sem criar release: **Actions > Build Windows > Run workflow**.
 
-As fontes Inter e Space Grotesk são distribuídas sob a SIL Open Font License (textos em `src/CasualNoMore/Assets/Fonts`).
+As fontes Inter e Space Grotesk são distribuídas sob a SIL Open Font License (textos em `src/Assets/Fonts`).
 
 ## Licença
 

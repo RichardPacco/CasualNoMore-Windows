@@ -13,6 +13,6 @@
     <Using Include="Xunit" />
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />
-    <ProjectReference Include="..\..\src\CasualNoMore\CasualNoMore.csproj" />
+    <ProjectReference Include="..\src\CasualNoMore.csproj" />
   </ItemGroup>
 </Project>

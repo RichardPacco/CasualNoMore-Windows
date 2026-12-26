@@ -38,7 +38,7 @@ public class SchemeTests
         foreach (var (key, (pt, en)) in Lang.Texts)
             Assert.True(pt.Trim() != "" && en.Trim() != "" && Holes(pt) == Holes(en), key);
 
-        var app = Path.Combine(Root(), "..", "..", "src", "CasualNoMore");
+        var app = Path.Combine(Root(), "..", "src");
         var screens = Directory.GetFiles(app, "*.xaml", SearchOption.AllDirectories);
         Assert.True(screens.Length >= 7);
         var used = screens.SelectMany(f => Regex.Matches(File.ReadAllText(f), @"DynamicResource T_(\w+)")).Select(m => m.Groups[1].Value);
