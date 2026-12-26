@@ -13,22 +13,24 @@ html, body { background: transparent; overflow: hidden; }
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font: 400 20px/1.35 Inter, 'Segoe UI', sans-serif; color: var(--ink); }
 #frame { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: visible; }
 .box { position: absolute; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
-.panel { isolation: isolate; padding: 16px 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.panel { isolation: isolate; }
+.in { position: absolute; inset: 0; overflow: hidden; } /* o conteúdo, com o zoom que o tamanho da área pede */
+.panel .in { padding: 16px 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .panel::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--panel); opacity: var(--opacity); } /* só o fundo: o texto fica firme */
-.panel > * { flex-shrink: 0; } /* sem espaço, corta no fim em vez de espremer o texto */
+.panel .in > * { flex-shrink: 0; } /* sem espaço, corta no fim em vez de espremer o texto */
+.in.measure { justify-content: flex-start !important; align-items: flex-start !important; } .panel .in.measure { align-items: stretch !important; }
+.in.measure:has(.dots) { padding-bottom: 36px; } /* o texto não pode chegar nos pontinhos */
 .clear .panel { text-shadow: 0 0 6px var(--ground), 0 1px 2px var(--ground); } /* fundo quase transparente: o texto se apoia na sombra */
 .title { font: 700 28px/1.2 Grotesk, 'Segoe UI', sans-serif; }
 .clip { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
-.two { -webkit-line-clamp: 2; }
+.lines { -webkit-line-clamp: var(--name); } .text.lines { -webkit-line-clamp: var(--text); } /* quantas couberem: ver fill() */
 .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; flex: none; }
 .bar i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .8s; }
 .bar.full i { background: var(--gold); }
 .between { display: flex; justify-content: space-between; color: var(--soft); }
 .between b { font-weight: 600; color: var(--ink); }
 .head { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 600; color: var(--gold); }
-.list { display: flex; flex-direction: column; gap: 18px; }
-.list.row { flex-direction: row; gap: 22px; }
-.list.row > * { flex: 1; }
+.list { display: grid; gap: 18px 22px; }
 .item { display: flex; gap: 14px; min-width: 0; align-items: flex-start; }
 .item.center { align-items: center; }
 .body { flex: 1; min-width: 0; }
@@ -46,23 +48,25 @@ html, body { background: transparent; overflow: hidden; }
 .wide .name { font-size: 34px; } .wide .text { font-size: 23px; }
 .tall { flex-direction: column; text-align: center; gap: 22px; } .tall .badge { width: 150px; height: 150px; border-radius: 26px; }
 .tall .body { width: 100%; flex: none; } .tall .slot { justify-content: center; font-size: 21px; } .tall .slot span { margin-left: 6px; }
-.tall .name { font-size: 28px; -webkit-line-clamp: 2; margin: 4px 0; } .tall .text { font-size: 21px; -webkit-line-clamp: 4; }
+.tall .name { font-size: 28px; margin: 4px 0; } .tall .text { font-size: 21px; }
+.compact .tall { gap: 12px; } .compact .tall .badge { width: 92px; height: 92px; border-radius: 18px; }
 .dots { position: absolute; right: 22px; bottom: 14px; display: flex; gap: 8px; } .dots div { width: 8px; height: 8px; border-radius: 4px; background: var(--line); } .dots .on { background: var(--ink); }
 .turn { animation: turn .5s ease-out both; }
 @keyframes turn { from { opacity: 0; transform: translateY(14px); } }
 .big .badge { width: 72px; height: 72px; } .big .name { font-size: 24px; }
-#alert { position: absolute; display: none; align-items: center; gap: 34px; padding: 0 40px; border: 4px solid var(--gold); border-radius: 16px; background: var(--goldsoft); overflow: hidden; }
-#alert.on { display: flex; animation: light .6s ease-out both; }
-#alert > div:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+#alert { position: absolute; display: none; border: 4px solid var(--gold); border-radius: 16px; background: var(--goldsoft); overflow: hidden; }
+#alert.on { display: block; animation: light .6s ease-out both; }
+#alert .in { display: flex; align-items: center; gap: 34px; padding: 0 40px; }
+#alert .in > div:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 #alert .badge { width: 146px; height: 146px; border-color: var(--gold); border-radius: 24px; }
 #alert h2 { font: 700 48px/1.12 Grotesk, 'Segoe UI', sans-serif; }
 #alert .text { font-size: 25px; color: var(--ink); margin: 0; }
 #alert .meta { font-size: 23px; column-gap: 20px; }
-#alert.tall .meta { justify-content: center; }
+#alert .tall .meta { justify-content: center; }
 #alert .head { font-size: 24px; }
-#alert.narrow { gap: 22px; padding: 0 24px; } #alert.narrow .badge { width: 112px; height: 112px; }
-#alert.narrow h2 { font-size: 32px; } #alert.narrow .text, #alert.narrow .meta { font-size: 20px; } #alert.narrow .head { font-size: 20px; }
-#alert.tall { flex-direction: column; justify-content: center; text-align: center; } #alert.tall > div:last-child { flex: none; width: 100%; align-items: center; } #alert.tall .badge { width: 170px; height: 170px; }
+#alert .narrow { gap: 22px; padding: 0 24px; } #alert .narrow .badge { width: 112px; height: 112px; }
+#alert .narrow h2 { font-size: 32px; } #alert .narrow .text, #alert .narrow .meta { font-size: 20px; } #alert .narrow .head { font-size: 20px; }
+#alert .tall { flex-direction: column; justify-content: center; text-align: center; } #alert .tall > div:last-child { flex: none; width: 100%; align-items: center; } #alert .tall .badge { width: 170px; height: 170px; }
 @keyframes light { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -75,7 +79,7 @@ const FLAG = 'M6 21V4h13l-3 4 3 4H6', WARN = 'M12 4 2.5 20h19L12 4M12 10v4M12 17
 const SLOTS = { next: [FLAG, 'var(--accent)'], missable: [WARN, 'var(--danger)'], hunting: [TARGET, 'var(--gold)'], last: [CUP, 'var(--rarityuncommon)'] };
 const SHOW = 9000;
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
-let state = /*STATE*/null, alerting = false, showing = 'next';
+let state = /*STATE*/null, alerting = false, alerted = null, showing = 'next';
 const waiting = [];
 
 // Os textos vêm do site: sempre como texto, nunca como HTML.
@@ -99,20 +103,47 @@ function drawFrame() {
   // o fundo passa da tela: numa janela que não é 16:9, a sobra fica preenchida
   f.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const round = (b, r) => `M${b.x + r} ${b.y}h${b.w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${b.h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - b.w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - b.h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-  f.replaceChildren(svg('path', { 'fill-rule': 'evenodd', fill: 'var(--ground)', 'fill-opacity': state.opacity / 100, d: `M${-W} ${-H}h${3 * W}v${3 * H}h${-3 * W}z` + state.boxes.map(b => b.kind === 'game' ? `M${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}z` : round(b, 16 * u)).join('') }));
+  // máscara: áreas sobrepostas continuam abertas
+  const all = `M${-W} ${-H}h${3 * W}v${3 * H}h${-3 * W}z`, mask = svg('mask', { id: 'holes', maskUnits: 'userSpaceOnUse', x: -W, y: -H, width: 3 * W, height: 3 * H });
+  mask.append(svg('path', { d: all, fill: '#fff' }), ...state.boxes.map(b => svg('path', { fill: '#000', d: b.kind === 'game' ? `M${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}z` : round(b, 16 * u) })));
+  f.replaceChildren(mask, svg('path', { fill: 'var(--ground)', 'fill-opacity': state.opacity / 100, d: all, mask: 'url(#holes)' }));
+}
+
+// Linhas do nome e da descrição, da mais folgada à mais apertada: o texto só é cortado quando falta espaço.
+const LINES = [[4, 8], [4, 7], [4, 6], [4, 5], [4, 4], [3, 4], [3, 3], [2, 3], [2, 2], [1, 2]];
+// Áreas têm tamanho livre: o conteúdo cresce junto com elas. Antes de cortar um texto, diminui o ícone e um pouco a letra.
+function fill(box, b, build, least = 1) {
+  const u = unit(), first = Math.min(3, Math.max(1, b.scale));
+  const attempt = (zoom, compact) => {
+    const inner = el('in measure' + (compact ? ' compact' : ''));
+    inner.style.zoom = zoom;
+    build(inner, b.w / u / first, b.h / u / first);
+    box.querySelector(':scope > .in')?.remove();
+    box.append(inner);
+    const fits = LINES.filter(l => l[0] >= least).some(([name, text]) => {
+      inner.style.setProperty('--name', name);
+      inner.style.setProperty('--text', text);
+      return inner.scrollHeight <= inner.clientHeight + 1 && inner.scrollWidth <= inner.clientWidth + 1;
+    });
+    const whole = fits && [...inner.querySelectorAll('.lines')].every(t => t.scrollHeight <= t.clientHeight + 1);
+    inner.classList.remove('measure');
+    return { fits, whole };
+  };
+  for (const zoom of [1, .92, .85]) for (const compact of [false, true]) if (attempt(first * zoom, compact).whole) return;
+  for (let zoom = first; !attempt(zoom, true).fits && zoom > .4; ) zoom = Math.max(.4, zoom * .94);
 }
 
 const draw = {
-  progress(p, b) {
+  progress(p) {
     const g = state.game;
-    if (!g) { p.append(el('title clip two', state.texts.noGame)); return; }
+    if (!g) { p.append(el('title clip lines', state.texts.noGame)); return; }
     const fill = document.createElement('i'), bar = el('bar' + (g.total && g.done === g.total ? ' full' : ''), fill), percent = document.createElement('b');
     fill.style.width = (g.total ? g.done / g.total * 100 : 0) + '%';
     percent.textContent = g.percent;
-    p.append(el('title clip' + (b.h / unit() > 190 ? ' two' : ''), g.title), bar, el('between', g.text, percent));
+    p.append(el('title clip lines', g.title), bar, el('between', g.text, percent));
   },
   // Uma conquista por vez, alternando entre as escolhidas.
-  targets(p, b) {
+  targets(p, w, h) {
     const all = state.targets;
     if (!all.length) { p.append(el('text', state.game ? state.texts.empty : '')); return; }
     let at = all.findIndex(t => t.kind === showing);
@@ -121,18 +152,17 @@ const draw = {
     showing = kind;
     const slot = el('slot', icon(shape), el('clip', a.heading), colored(a.percent, a.color));
     slot.style.color = color;
-    const w = b.w / unit(), h = b.h / unit();
-    p.append(el('item solo' + (w > 700 ? ' wide' : h > 300 ? ' tall' : ''), badge(a.badge, a.color), el('body', slot, el('name clip', a.title), el('text clip two', a.description))));
-    if (all.length > 1) p.append(el('dots', ...all.map((_, i) => el(i === at ? 'on' : ''))));
+    p.append(el('item solo' + (w > 700 && h > 170 ? ' wide' : w <= 700 && h > 300 ? ' tall' : ''), badge(a.badge, a.color), el('body', slot, el('name clip lines', a.title), el('text clip lines', a.description))));
+    if (all.length > 1 && h > 150) p.append(el('dots', ...all.map((_, i) => el(i === at ? 'on' : ''))));
   },
-  recent(p) {
+  recent(p, w, h) {
     const head = el('head', icon(CUP), state.texts.recent);
     head.style.color = 'var(--rarityuncommon)';
     p.append(head);
     if (!state.recent.length) { p.append(el('text', state.texts.none)); return; }
-    const list = el('list row big');
-    for (const a of state.recent) list.append(el('item center', badge(a.badge, 'var(--rarityuncommon)'), el('body', el('name clip two', a.title), el('text', ago(a.at)))));
-    while (list.children.length < 4) list.append(el(''));
+    const columns = Math.min(4, Math.max(1, Math.floor(w / 330))), rows = Math.max(1, Math.floor((h - 54) / 90)), list = el('list big');
+    list.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    for (const a of state.recent.slice(0, columns * rows)) list.append(el('item center', badge(a.badge, 'var(--rarityuncommon)'), el('body', el('name clip lines', a.title), el('text', ago(a.at)))));
     p.append(list);
   },
 };
@@ -147,25 +177,37 @@ function render() {
   $('boxes').replaceChildren(...state.boxes.filter(b => b.kind !== 'game').map(b => {
     const p = place(el('box' + (draw[b.kind] ? ' panel' : '')), b);
     p.dataset.kind = b.kind;
-    draw[b.kind]?.(p, b);
     return p;
   }));
+  for (const p of $('boxes').children) { // já na página, para poder medir
+    const kind = p.dataset.kind;
+    if (draw[kind]) fill(p, state.boxes.find(b => b.kind === kind), draw[kind], kind === 'recent' ? 2 : 1);
+  }
   place($('alert'), state.alert);
+  if (alerted) drawAlert(alerted);
+}
+
+function drawAlert(a) {
+  fill($('alert'), state.alert, (p, w, h) => {
+    if (w < 700) p.classList.add('narrow');
+    if (w < 700 && h > 420) p.classList.add('tall');
+    const title = document.createElement('h2');
+    title.className = 'clip lines';
+    title.textContent = a.title;
+    p.append(badge(a.badge), el('', el('head', a.heading), title, el('text clip lines', a.description), el('meta', colored(a.points, 'var(--gold)'), a.rarity ? colored(a.rarity, a.color) : null)));
+  }, 2);
 }
 
 function next() {
   const a = waiting.shift();
+  alerted = a;
   alerting = !!a;
   const box = $('alert');
   box.className = '';
   if (!a) return;
-  const b = state.alert;
-  const title = document.createElement('h2');
-  title.className = 'clip two';
-  title.textContent = a.title;
-  box.replaceChildren(badge(a.badge), el('', el('head', a.heading), title, el('text clip two', a.description), el('meta', colored(a.points, 'var(--gold)'), a.rarity ? colored(a.rarity, a.color) : null)));
   void box.offsetWidth; // recomeça a animação
-  box.className = 'on' + (b.w / unit() < 700 ? b.h / unit() > 420 ? ' narrow tall' : ' narrow' : '');
+  box.className = 'on';
+  drawAlert(a);
   setTimeout(next, SHOW);
 }
 
@@ -174,6 +216,7 @@ function fit() {
   $('stage').style.transform = `translate(${(innerWidth - 1920 * scale) / 2}px, ${(innerHeight - 1080 * scale) / 2}px) scale(${scale})`;
 }
 addEventListener('resize', fit);
+document.fonts.addEventListener('loadingdone', render); // as medidas dependem da fonte
 fit();
 render();
 let turning;

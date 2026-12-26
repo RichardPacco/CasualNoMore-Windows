@@ -58,6 +58,7 @@ public sealed class Settings
         Data.StreamWidth = Math.Clamp(Data.StreamWidth, 200, 2000);
         Data.Pins ??= [];
         Data.Stream ??= new();
+        Data.Stream.Custom ??= [];
         if (Data.Stream.Slots() == 0) Data.Stream.ShowNext = true;
         Data.Hunting ??= [];
         if (Data.Stream.Resolution != 1440) Data.Stream.Resolution = 1080;

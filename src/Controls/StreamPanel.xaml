@@ -50,23 +50,54 @@
           <!-- Prévia: as mesmas posições da página do OBS -->
           <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Ground}">
             <Viewbox>
-              <ItemsControl x:Name="Preview" Width="1920" Height="1080" Focusable="False">
+              <ItemsControl x:Name="Preview" Width="1920" Height="1080" Focusable="False" Background="Transparent"
+                            MouseLeftButtonDown="Preview_Down" MouseMove="Preview_Move" MouseLeftButtonUp="Preview_Up" MouseLeave="Preview_Leave"
+                            LostMouseCapture="Preview_Lost" RequestBringIntoView="Preview_BringIntoView" KeyDown="Preview_KeyDown" GotKeyboardFocus="Preview_Focus" LostKeyboardFocus="Preview_Focus">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemContainerStyle>
                   <Style TargetType="ContentPresenter">
                     <Setter Property="Canvas.Left" Value="{Binding Box.X}" /><Setter Property="Canvas.Top" Value="{Binding Box.Y}" />
+                    <Setter Property="Focusable" Value="True" />
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Size}" />
                   </Style>
                 </ItemsControl.ItemContainerStyle>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border Width="{Binding Box.W}" Height="{Binding Box.H}" CornerRadius="14" Background="{Binding Fill}" BorderBrush="{DynamicResource Line}" BorderThickness="4">
-                      <TextBlock Text="{Binding Label}" FontSize="52" FontWeight="SemiBold" Foreground="{Binding Ink}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid Width="{Binding Box.W}" Height="{Binding Box.H}">
+                      <Border x:Name="Edge" CornerRadius="14" Background="{Binding Fill}" BorderBrush="{DynamicResource Line}" BorderThickness="4">
+                        <Viewbox StretchDirection="DownOnly" Margin="16,8">
+                          <TextBlock Text="{Binding Label}" FontSize="52" FontWeight="SemiBold" Foreground="{Binding Ink}" />
+                        </Viewbox>
+                      </Border>
+                      <Grid x:Name="Corners" Visibility="Hidden">
+                        <Grid.Resources>
+                          <Style TargetType="Rectangle">
+                            <Setter Property="Width" Value="34" /><Setter Property="Height" Value="34" />
+                            <Setter Property="RadiusX" Value="8" /><Setter Property="RadiusY" Value="8" />
+                            <Setter Property="Fill" Value="{DynamicResource Accent}" />
+                          </Style>
+                        </Grid.Resources>
+                        <Rectangle HorizontalAlignment="Left" VerticalAlignment="Top" /><Rectangle HorizontalAlignment="Right" VerticalAlignment="Top" />
+                        <Rectangle HorizontalAlignment="Left" VerticalAlignment="Bottom" /><Rectangle HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                      </Grid>
+                    </Grid>
+                    <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding Active}" Value="True">
+                        <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        <Setter TargetName="Edge" Property="BorderThickness" Value="8" />
+                        <Setter TargetName="Corners" Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </DataTemplate.Triggers>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Viewbox>
           </Border>
+          <DockPanel MinHeight="52" Margin="0,8,0,0">
+            <Button x:Name="Restore" DockPanel.Dock="Right" Content="{DynamicResource T_streamRestore}" Click="Restore_Click" VerticalAlignment="Top" Margin="10,0,0,0" />
+            <TextBlock x:Name="DragHint" ToolTip="{DynamicResource T_streamKeys}" Style="{StaticResource Small}" />
+          </DockPanel>
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>

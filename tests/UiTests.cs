@@ -66,6 +66,14 @@ public class UiTests
         Wait(() => model.Rows.Count > 0);
         Assert.Equal((3, 4, 1), (model.Missable.Count, model.LockedCount, model.UnlockedCount));
 
+        if (shots != null && Environment.GetEnvironmentVariable("CNM_OBS") is { Length: > 0 } part)
+        {
+            window.Stream.SetEnabled(true);
+            RenderOverlay(window.Stream, watcher, model, settings, site, shots, part.Split('/').Select(int.Parse).ToArray());
+            window.Close();
+            return;
+        }
+
         foreach (var item in new[] { model.Missable[0], model.Rows[0], model.Rows[2] }) model.TogglePin(item);
         Assert.Equal(3, settings.PinsOf(1).Count);
         site.Games[1][1]["DateEarnedHardcore"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
@@ -420,6 +428,7 @@ public class UiTests
         Assert.Equal(StreamLayout.Build(o), Find<ItemsControl>("Preview").Items.Cast<StreamPanel.Area>().Select(a => a.Box));
         foreach (var name in new[] { "CamOff", "Wide", "CamWide", "CamTop", "ChatOn", "SideRight", "Full", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
         Pause(150);
+        CheckDrag(window, panel, stream, folder, shots);
         if (shots != null)
         {
             Save(window, shots, "stream");
@@ -427,7 +436,6 @@ public class UiTests
             Pause(200);
             Save(window, shots, "mira");
             model.ToggleHunt(model.Rows[0]);
-            RenderOverlay(stream, watcher, model, settings, site, shots);
         }
         // Fechar o painel não desliga a moldura no OBS
         UiTests.Find<Button>(panel, b => b.Name == "" && b.TemplatedParent == null).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -439,9 +447,111 @@ public class UiTests
         window.ShowStream(false);
     }
 
-    /// <summary>Só com CNM_SHOTS: a página da moldura no Edge, o mesmo motor do navegador do OBS.</summary>
-    static void RenderOverlay(StreamController stream, Watcher watcher, MainViewModel model, Settings settings, FakeSite site, string shots)
+    /// <summary>Esticar, diminuir e mover na prévia, com o mouse e com o teclado.</summary>
+    static void CheckDrag(MainWindow window, StreamPanel panel, StreamController stream, string folder, string? shots)
     {
+        var o = stream.Options;
+        var restore = (Button)panel.FindName("Restore");
+        var hint = (TextBlock)panel.FindName("DragHint");
+        StreamBox Box(string kind) => StreamLayout.Build(o).Single(b => b.Kind == kind);
+        StreamPanel.Area Area(string kind) => ((ItemsControl)panel.FindName("Preview")).Items.Cast<StreamPanel.Area>().Single(a => a.Kind == kind);
+        void Drag(Point from, double dx, double dy)
+        {
+            Assert.True(panel.Hold(from));
+            panel.DragTo(new(from.X + dx / 2, from.Y + dy / 2));
+            panel.DragTo(new(from.X + dx, from.Y + dy));
+            panel.Release();
+        }
+        Assert.False(restore.IsVisible);
+        var tip = hint.Text;
+        var (card, game) = (Box("targets"), Box("game"));
+        var middle = new Point(card.X + card.W / 2.0, card.Y + card.H / 2.0);
+
+        // o meio move, as bordas e os cantos esticam
+        Assert.Equal(("targets", Edges.None), (panel.At(middle).Area!.Kind, panel.At(middle).Edges));
+        Assert.Equal(Edges.Right, panel.At(new(card.X + card.W - 5, middle.Y)).Edges);
+        Assert.Equal(Edges.Left | Edges.Top, panel.At(new(card.X + 5, card.Y + 5)).Edges);
+        Assert.Null(panel.At(new(5, 5)).Area);
+
+        // os eventos do mouse, a partir da área, como num arraste de verdade
+        var preview = (ItemsControl)panel.FindName("Preview");
+        var pointer = panel.PointerAt;
+        void Send(RoutedEvent routed, double x, double y)
+        {
+            panel.PointerAt = _ => new(x, y);
+            var target = (UIElement)preview.ItemContainerGenerator.ContainerFromItem(Area("targets"));
+            target.RaiseEvent(routed == Mouse.MouseMoveEvent ? new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = routed }
+                : new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
+        }
+        Send(Mouse.MouseMoveEvent, card.X + 5, middle.Y);
+        Assert.Equal((true, Cursors.SizeWE), (Area("targets").Active, preview.Cursor));
+        Send(Mouse.MouseMoveEvent, middle.X, middle.Y);
+        Assert.Equal(Cursors.SizeAll, preview.Cursor);
+        Send(Mouse.MouseDownEvent, middle.X, middle.Y);
+        Send(Mouse.MouseMoveEvent, middle.X, middle.Y - 300);
+        Assert.Equal((card.Y - 300, card.Y), (Area("targets").Box.Y, Box("targets").Y));
+        Send(Mouse.MouseUpEvent, middle.X, middle.Y - 300);
+        Assert.Equal((card.X, card.Y - 300, false), (Box("targets").X, Box("targets").Y, preview.IsMouseCaptured));
+        Send(Mouse.MouseMoveEvent, middle.X, middle.Y); // já soltou
+        Assert.Equal(card.Y - 300, Area("targets").Box.Y);
+        panel.PointerAt = pointer;
+        restore.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        // um clique sem arrastar não muda nada
+        Drag(middle, 0, 0);
+        Assert.False(StreamLayout.IsCustom(o));
+
+        // durante o arraste mostra o tamanho e só vale no OBS ao soltar
+        panel.Hold(new(card.X + card.W - 5, middle.Y));
+        panel.DragTo(new(card.X + card.W - 305, middle.Y));
+        Pause(30);
+        Assert.Equal(card.W - 300, Area("targets").Box.W);
+        Assert.Contains($"{card.W - 300} × {card.H}", hint.Text);
+        Assert.Equal(card.W, Box("targets").W);
+        if (shots != null) Save(window, shots, "arrastando");
+        panel.Release();
+        Assert.Equal(card.W - 300, Box("targets").W);
+        Assert.Equal(StreamLayout.Build(o), StreamLayout.Build(new Settings(folder).Data.Stream));
+        Pause(30);
+        Assert.True(restore.IsVisible);
+
+        // o jogo diminui sem distorcer
+        Drag(new(game.X + game.W - 5, game.Y + game.H - 5), -400, -100);
+        Assert.Equal((game.W - 400, (game.W - 400) * 9 / 16), (Box("game").W, Box("game").H));
+
+        // teclado: o foco continua na mesma área
+        panel.Nudge(Area("targets"), -1, 0, stretch: false);
+        panel.Nudge(Area("targets"), 0, -1, stretch: false);
+        panel.Nudge(Area("targets"), 1, 0, stretch: true);
+        Assert.Equal((card.X - 4, card.Y - 4, card.W - 296), (Box("targets").X, Box("targets").Y, Box("targets").W));
+        panel.Nudge(Area("game"), 1, 0, stretch: true);
+        Assert.Equal(game.W - 384, Box("game").W);
+        Pause(50);
+        if (shots != null)
+        {
+            Save(window, shots, "tamanho_livre");
+            Lang.Use("pt");
+            window.Width = window.MinWidth;
+            FocusManager.SetFocusedElement(window, null);
+            Keyboard.ClearFocus();
+            Pause(100);
+            Save(window, shots, "tamanho_livre_pt");
+            Lang.Use("en");
+            window.Width = 1360;
+        }
+
+        restore.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Pause(30);
+        Assert.False(restore.IsVisible || StreamLayout.IsCustom(o));
+        Assert.Equal(card, Area("targets").Box);
+        Assert.False(StreamLayout.IsCustom(new Settings(folder).Data.Stream));
+        Assert.NotEqual("", tip);
+    }
+
+    /// <summary>Só com CNM_SHOTS e CNM_OBS ("0/4" = a primeira de 4 partes, para rodar ao mesmo tempo): a página da moldura no Edge, o mesmo motor do navegador do OBS.</summary>
+    static void RenderOverlay(StreamController stream, Watcher watcher, MainViewModel model, Settings settings, FakeSite site, string shots, int[] part)
+    {
+        var turn = 0;
         var edge = new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
             .Select(f => Path.Combine(Environment.GetFolderPath(f), @"Microsoft\Edge\Application\msedge.exe")).FirstOrDefault(File.Exists);
         if (edge == null) return;
@@ -472,6 +582,7 @@ public class UiTests
         });
         void Shot(string name, bool alert = false, (int, int)? window = null, int wait = 1300)
         {
+            if (turn++ % part[1] != part[0]) return;
             hold = new();
             var (width, height) = window ?? StreamLayout.Screen(stream.Options);
             var connected = stream.Server.Connections;
@@ -514,6 +625,28 @@ public class UiTests
         (o.ShowNext, o.ShowMissable, o.ShowHunting) = (false, false, false);
         Set(true, true); Shot("169_chat_so_ultima");
         (o.WebcamWide, o.WebcamAtBottom, o.ShowLast, o.ShowNext, o.ShowMissable, o.ShowHunting) = (true, false, false, true, true, true);
+        // tamanho livre: cards maiores, menores, por cima do jogo e na vertical
+        void Put(string kind, int x, int y, int w, int h) => StreamLayout.Keep(o, new(kind, x, y, w, h));
+        Put("game", 24, 24, 1424, 801); Put("progress", 24, 849, 260, 100); Put("targets", 24, 961, 340, 110);
+        Set(true, true); Shot("livre_pequenos"); Shot("livre_pequenos_aviso", alert: true);
+        Put("game", 0, 0, 1920, 1080); Put("progress", 60, 60, 700, 380); Put("targets", 60, 500, 1500, 520); Put("webcam", 1560, 40, 320, 180); Put("chat", 1600, 240, 280, 500);
+        Set(true, true); Shot("livre_por_cima"); Shot("livre_por_cima_aviso", alert: true);
+        Put("game", 500, 24, 1392, 783); Put("targets", 24, 24, 440, 700); Put("progress", 24, 748, 440, 300); Put("webcam", 500, 831, 384, 216); Put("chat", 908, 831, 984, 225);
+        Set(true, true); Shot("livre_vertical"); Shot("livre_vertical_aviso", alert: true);
+        StreamLayout.Reset(o);
+        // textos longos: usam o espaço que houver, sem encostar nos pontinhos
+        site.Games[1][3]["Title"] = "First Steps on the Long Road to the Capital";
+        site.Games[1][3]["Description"] = "Clear your first area. Every other achievement requires Normal difficulty or higher, without using any continues or the easy mode from the options menu";
+        _ = watcher.RefreshAsync();
+        Pause(300);
+        Put("targets", 1472, 286, 424, 260); Put("chat", 1472, 570, 424, 486);
+        Set(true, true); Shot("texto_lateral"); Shot("texto_lateral_aviso", alert: true);
+        Put("targets", 1472, 286, 424, 420);
+        Set(true, true); Shot("texto_vertical");
+        StreamLayout.Reset(o);
+        Set(true, true); Shot("texto_169");
+        Set(false, true); Shot("texto_43");
+        Set(true, false); Shot("texto_sem_chat");
         o.Resolution = 1440;
         Set(true, true); Shot("1440_169_chat");
         Set(false, true); Shot("1440_43_chat"); Shot("1440_43_chat_aviso", alert: true);

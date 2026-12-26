@@ -36,6 +36,8 @@ Uma moldura para a live, com o seu progresso, as conquistas do momento e um avis
 
 O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista, a **perdível** mais ao topo, a que você está **caçando agora** e a **última obtida**. Com o modo ligado, cada cartão da janela principal ganha uma mira para escolher a "caçando agora". A webcam pode ser 16:9 ou 4:3, em cima ou embaixo da coluna.
 
+Todas as áreas têm **tamanho livre**: na prévia, arraste as bordas para esticar ou diminuir e o meio para mover. O texto dos cards acompanha o tamanho, e o jogo e a webcam mantêm a proporção. Cada combinação de opções guarda as próprias posições, e **Restaurar posições** volta ao original.
+
 1. Clique em **Modo streamer**: as opções abrem num painel à direita da janela. Escolha o formato e ligue.
 2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura indicadas, e deixe-a no topo da lista.
 3. Embaixo dela, coloque a captura do jogo, a webcam e o chat da sua plataforma nas posições que o painel mostra.

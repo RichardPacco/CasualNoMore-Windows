@@ -56,6 +56,97 @@ public class StreamLayoutTests
         }
         Assert.Equal(2 * 2 * 5 * 2 * 2 * 15, count);
     }
+
+    static StreamBox Of(StreamOptions o, string kind) => StreamLayout.Build(o).Single(b => b.Kind == kind);
+    static readonly Edges[] Handles = [Edges.None, Edges.Left, Edges.Top, Edges.Right, Edges.Bottom,
+        Edges.Left | Edges.Top, Edges.Right | Edges.Top, Edges.Left | Edges.Bottom, Edges.Right | Edges.Bottom];
+
+    [Fact]
+    public void Qualquer_arraste_fica_na_tela_com_a_proporcao_certa_e_sem_mexer_no_resto()
+    {
+        var random = new Random(7);
+        foreach (var o in All().Where(o => o.Slots() == 1 && o.ShowNext))
+            for (var i = 0; i < 40; i++)
+            {
+                var before = StreamLayout.Build(o);
+                var start = before[random.Next(before.Count)];
+                var edges = Handles[random.Next(Handles.Length)];
+                var box = StreamLayout.Drag(o, start, edges, random.Next(-2600, 2600), random.Next(-1500, 1500), random.Next(2) == 0);
+                var where = $"{o.LayoutKey} {o.Resolution} {start} {edges} -> {box}";
+                var (width, height) = StreamLayout.Screen(o);
+                Assert.True(box.X >= 0 && box.Y >= 0 && box.X + box.W <= width && box.Y + box.H <= height, "fora da tela: " + where);
+                Assert.True(box.W >= 159 && box.H >= 89, "pequeno demais: " + where);
+                if (box.Kind == "game") Assert.True(box.W * (o.Wide ? 9 : 3) == box.H * (o.Wide ? 16 : 4), "jogo distorcido: " + where);
+                if (box.Kind == "webcam") Assert.True(Math.Abs(box.H - box.W / (o.WebcamWide ? 16 / 9.0 : 4 / 3.0)) <= 0.51, "webcam distorcida: " + where);
+                // a borda oposta fica parada
+                if (edges.HasFlag(Edges.Left)) Assert.True(Math.Abs(box.X + box.W - start.X - start.W) <= 1, where);
+                if (edges.HasFlag(Edges.Right)) Assert.True(box.X == start.X, where);
+                if (edges.HasFlag(Edges.Top)) Assert.True(Math.Abs(box.Y + box.H - start.Y - start.H) <= 1, where);
+                if (edges.HasFlag(Edges.Bottom)) Assert.True(box.Y == start.Y, where);
+                if (edges == Edges.None) Assert.True((box.W, box.H) == (start.W, start.H), where);
+
+                StreamLayout.Keep(o, box);
+                var after = StreamLayout.Build(o);
+                foreach (var b in after)
+                    Assert.True(b with { Scale = 1 } == (b.Kind == box.Kind ? box : before.Single(x => x.Kind == b.Kind) with { Scale = 1 }), $"{b} depois de {where}");
+
+                // o aviso só cobre um espaço que algum card já cobria
+                var alert = StreamLayout.Alert(o);
+                var cards = after.Where(b => !b.IsHole).ToList();
+                Assert.True(after.Where(b => b.IsHole).All(b => !Hit(alert, b)) || cards.Any(c => (c.X, c.Y, c.W, c.H) == (alert.X, alert.Y, alert.W, alert.H)), "aviso: " + where);
+            }
+    }
+
+    [Fact]
+    public void Bordas_grudam_nas_margens_e_nas_outras_areas()
+    {
+        var o = new StreamOptions();
+        var (progress, targets, chat) = (Of(o, "progress"), Of(o, "targets"), Of(o, "chat"));
+        // chegou perto do chat: para na mesma distância das outras
+        StreamLayout.Keep(o, StreamLayout.Drag(o, targets, Edges.Right, -200, 0));
+        Assert.Equal(targets.W - 200, Of(o, "targets").W);
+        Assert.Equal(targets with { Scale = 1 }, StreamLayout.Drag(o, Of(o, "targets"), Edges.Right, 190, 0));
+        Assert.Equal(targets.W - 10, StreamLayout.Drag(o, Of(o, "targets"), Edges.Right, 190, 0, snap: false).W);
+        // margem da tela e alinhamento com o alto de outra área
+        Assert.Equal(1080 - 24, StreamLayout.Drag(o, progress, Edges.Bottom, 0, 12) is var p ? p.Y + p.H : 0);
+        Assert.Equal(chat.Y, StreamLayout.Drag(o, progress, Edges.None, 0, chat.Y - progress.Y + 9).Y);
+    }
+
+    [Fact]
+    public void Mudancas_valem_para_a_combinacao_e_para_as_duas_resolucoes()
+    {
+        var o = new StreamOptions();
+        var standard = StreamLayout.Build(o);
+        Assert.False(StreamLayout.IsCustom(o));
+        StreamLayout.Keep(o, new("progress", 300, 600, 600, 414));
+        Assert.True(StreamLayout.IsCustom(o));
+        Assert.Equal(1.579, Of(o, "progress").Scale, 3); // 600/380: a menor das duas medidas
+        o.Resolution = 1440;
+        Assert.Equal(new StreamBox("progress", 400, 800, 800, 552), Of(o, "progress") with { Scale = 1 });
+        o.Resolution = 1080;
+        o.Chat = false; // outra combinação: posições originais
+        Assert.False(StreamLayout.IsCustom(o));
+        o.Chat = true;
+        Assert.Equal(300, Of(o, "progress").X);
+        StreamLayout.Reset(o);
+        Assert.Equal(standard, StreamLayout.Build(o));
+        Assert.Empty(o.Custom);
+    }
+
+    [Theory]
+    [InlineData("""{"Stream":{"Custom":null}}""")]
+    [InlineData("""{"Stream":{"Custom":{"KEY":null}}}""")]
+    [InlineData("""{"Stream":{"Custom":{"KEY":{"game":[1,2],"targets":null,"chat":[],"outra":[1,2,3,4]}}}}""")]
+    [InlineData("""{"Stream":{"Custom":{"KEY":{"game":[-9e300,9e300,0,0],"targets":[5000,5000,9e9,-1]}}}}""")]
+    public void Arquivo_editado_a_mao_nao_quebra_a_moldura(string saved)
+    {
+        using var folder = new TempFolder();
+        File.WriteAllText(Path.Combine(folder.Path, "desktop.json"), saved.Replace("KEY", new StreamOptions().LayoutKey));
+        var o = new Settings(folder.Path).Data.Stream;
+        Assert.Equal(5, StreamLayout.Build(o).Count);
+        Assert.All(StreamLayout.Build(o).Append(StreamLayout.Alert(o)), b => Assert.True(b.X >= 0 && b.Y >= 0 && b.W >= 160 && b.H >= 90 && b.X + b.W <= 1920 && b.Y + b.H <= 1080, b.ToString()));
+        StreamLayout.Keep(o, Of(o, "chat"));
+    }
 }
 
 public sealed class StreamServerTests : IDisposable
