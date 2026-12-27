@@ -197,7 +197,11 @@ sealed class CardPainter(StreamController stream, ImageCache images)
             (true, _, true) => (42, 28, 27), (_, true, true) => (35, 26, 26), _ => (31, 23, 23),
         };
         var font = pixel ? Pixel : format == "plate" ? Display : Body;
-        var name = Text(a.Title, nameSize, p.Ink, pixel ? FontWeights.Normal : FontWeights.SemiBold, font, p.Lines.Name, pixel ? 1.05 : 1.25);
+        var missable = a.Type == AchievementType.Missable && !a.Unlocked;
+        // nos formatos sem rótulo, o triângulo vai junto do nome
+        var name = missable && (format is "strip" or "pill" or "plate")
+            ? new OutlinedText("⚠ " + a.Title, nameSize, p.Ink, new(font, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 1.25, p.Lines.Name) { Lead = p.Tint("Danger") }
+            : Text(a.Title, nameSize, p.Ink, pixel ? FontWeights.Normal : FontWeights.SemiBold, font, p.Lines.Name, pixel ? 1.05 : 1.25);
         var text = Text(a.Description, textSize, p.Soft, null, pixel ? Pixel : Body, p.Lines.Text, pixel ? 1.15 : 1.32);
         var rate = Text(stream.Game.Players > 0 ? AchievementItem.Format(percent) : "", format == "strip" ? wide ? 32 : 22 : slotSize, tint, FontWeights.SemiBold, pixel ? Pixel : Body, single: true);
         var iconSize = format switch
@@ -211,10 +215,25 @@ sealed class CardPainter(StreamController stream, ImageCache images)
             "next" => ("FlagIcon", p.Accent), "missable" => ("WarnIcon", p.Tint("Danger")), "hunting" => ("TargetIcon", p.Tint("Gold")), _ => ("TrophyIcon", p.Tint("RarityUncommon")),
         };
         var glyph = Glyph(shape, color);
-        var label = Text(Lang.T("slot_" + kind), slotSize, color, FontWeights.SemiBold, pixel ? Pixel : Body, single: true);
-        FrameworkElement Slot() => wide || tall
-            ? new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, Spaced(label, 7), Spaced(rate, 14) } }
-            : Row(7, (glyph, false), (label, true), (rate, false));
+        var label = Text(stream.Label(kind), slotSize, color, FontWeights.SemiBold, pixel ? Pixel : Body, single: true);
+        FrameworkElement Slot()
+        {
+            var left = new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, Spaced(label, 7) } };
+            var space = p.W - 48 - (tall ? 0 : iconSize + (wide ? 28 : 18));
+            double Wide(FrameworkElement e) { e.Measure(new(double.PositiveInfinity, double.PositiveInfinity)); return e.DesiredSize.Width; }
+            if (missable && kind != "missable")
+            {
+                var tag = new StackPanel { Orientation = Orientation.Horizontal, Children = { Glyph("WarnIcon", p.Tint("Danger")) } };
+                var word = Text(Lang.T("missable"), slotSize, p.Tint("Danger"), FontWeights.SemiBold, pixel ? Pixel : Body, single: true);
+                // sem espaço, a etiqueta fica só com o triângulo
+                if (Wide(left) + Wide(word) + 37 + Wide(rate) + 14 <= space) tag.Children.Add(Spaced(word, 5));
+                left.Children.Add(Spaced(tag, 12));
+            }
+            label.MaxWidth = Math.Max(20, space - (Wide(left) - Wide(label)) - Wide(rate) - 7);
+            if (!wide && !tall) return Row(7, (left, true), (rate, false));
+            left.Children.Add(Spaced(rate, 14));
+            return left;
+        }
 
         FrameworkElement body = format switch
         {

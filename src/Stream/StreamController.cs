@@ -228,7 +228,7 @@ public sealed class StreamController : Observable, IDisposable
             Texts = new
             {
                 Recent = Lang.T("streamRecent"),
-                None = Lang.T("streamNone"), NoGame = Lang.T("noGame"), Empty = Lang.T(all.Count > 0 && all.All(a => a.Unlocked) ? "streamAllDone" : "streamEmpty"), Now = Lang.T("streamNow"), Count = Lang.T("streamCount"),
+                None = Lang.T("streamNone"), NoGame = Lang.T("noGame"), Empty = Lang.T(all.Count > 0 && all.All(a => a.Unlocked) ? "streamAllDone" : "streamEmpty"), Now = Lang.T("streamNow"), Count = Lang.T("streamCount"), Missable = Lang.T("missable"),
             },
             Game = game == null ? null : new
             {
@@ -248,28 +248,46 @@ public sealed class StreamController : Observable, IDisposable
                     new { Label = Lang.T("masteryFactPoints"), Value = mastery.Points.ToString("N0", Lang.Culture), Note = mastery.PlayedText, Badge = "", Color = "" },
                 },
             },
-            Targets = Targets().Select(t => new { t.Kind, About = Describe(t.Achievement, game!.Players, Lang.T("slot_" + t.Kind), unlocked: t.Kind == "last") }),
+            Targets = Targets().Select(t => new { t.Kind, About = Describe(t.Achievement, game!.Players, Label(t.Kind), unlocked: t.Kind == "last") }),
             Wall = !Options.Wall ? [] : all.OrderBy(a => a.Order).ThenBy(a => a.Id).Select(a => new { On = a.Unlocked, Badge = Image(a, a.Unlocked) }),
             Recent = Recent.Take(MaxRecent)
                 .Select(r => new { r.Achievement.Title, Badge = Image(r.Achievement, true), At = Milliseconds(r.At) }),
         });
     }
 
+    /// <summary>As que ainda podem ir para o card, na ordem da lista do site: bloqueadas e não puladas.</summary>
+    List<Achievement> Waiting()
+    {
+        if (_watcher.Game is not { } game) return [];
+        var skipped = _settings.SkippedOf(game.Id);
+        return game.Achievements.Values.Where(a => !a.Unlocked && !skipped.Contains(a.Id)).OrderBy(a => a.Order).ThenBy(a => a.Id).ToList();
+    }
+
     /// <summary>
-    /// Os espaços escolhidos: a bloqueada mais ao topo da lista, a perdível mais ao topo, a que o jogador marcou e a última obtida.
-    /// Nenhuma aparece duas vezes: a marcada tem preferência, e os outros espaços passam para a seguinte.
+    /// Os espaços escolhidos: a primeira da lista, seja de que tipo for, a primeira perdível, a que o jogador marcou e a última obtida.
+    /// Nenhuma aparece duas vezes: a marcada tem preferência, depois a próxima, e os outros espaços passam para a seguinte.
     /// </summary>
     internal List<(string Kind, Achievement Achievement)> Targets()
     {
         if (_watcher.Game is not { } game) return [];
-        var locked = game.Achievements.Values.Where(a => !a.Unlocked).OrderBy(a => a.Order).ThenBy(a => a.Id).ToList();
-        var o = Options;
-        var hunting = o.ShowHunting ? locked.Find(a => a.Id == _settings.Data.Hunting.GetValueOrDefault(game.Id)) : null;
-        var next = !o.ShowNext ? null : locked.Find(a => a != hunting && a.Type != AchievementType.Missable);
-        var missable = !o.ShowMissable ? null : locked.Find(a => a != hunting && a.Type == AchievementType.Missable);
+        var (o, waiting) = (Options, Waiting());
+        var hunting = o.ShowHunting ? waiting.Find(a => a.Id == _settings.Data.Hunting.GetValueOrDefault(game.Id)) : null;
+        // as perdíveis entram aqui: quem segue a "próxima" não pode passar direto por elas
+        var next = !o.ShowNext ? null : waiting.Find(a => a != hunting);
+        var missable = !o.ShowMissable ? null : waiting.Find(a => a != hunting && a != next && a.Type == AchievementType.Missable);
         var last = !o.ShowLast ? null : game.Achievements.Values.Where(a => a.Unlocked).MaxBy(a => a.EarnedHardcore);
         var slots = new (string Kind, Achievement? Achievement)[] { ("next", next), ("missable", missable), ("hunting", hunting), ("last", last) };
         return slots.Where(t => t.Achievement != null).Select(t => (t.Kind, t.Achievement!)).ToList();
+    }
+
+    /// <summary>O rótulo do espaço. O das perdíveis conta as que ainda esperam, além das que já estão no card.</summary>
+    internal string Label(string kind)
+    {
+        var text = Lang.T("slot_" + kind);
+        if (kind != "missable") return text;
+        var shown = Targets().Select(t => t.Achievement).ToList();
+        var more = Waiting().Count(a => a.Type == AchievementType.Missable && !shown.Contains(a));
+        return more == 0 ? text : Lang.T("slotMore", text, more);
     }
 
     static object Edge(SpaceStyle space, IReadOnlyDictionary<string, string> theme) =>
@@ -295,7 +313,7 @@ public sealed class StreamController : Observable, IDisposable
             Test = test, Reset = reset, Heading = heading, a.Title, a.Description, Points = Lang.T("points", a.Points), Score = a.Points,
             Rarity = players > 0 ? Lang.T("streamRarity", AchievementItem.Format(percent)) : "",
             Percent = players > 0 ? AchievementItem.Format(percent) : "",
-            Color = Theme.Colors["Rarity" + AchievementItem.TierOf(percent)],
+            Color = Theme.Colors["Rarity" + AchievementItem.TierOf(percent)], Missable = !unlocked && a.Type == AchievementType.Missable,
             Badge = Image(a, unlocked),
         };
     }

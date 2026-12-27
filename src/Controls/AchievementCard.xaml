@@ -70,36 +70,7 @@
         </TextBlock>
         <WrapPanel Orientation="Horizontal" Margin="0,5,0,0">
           <TextBlock Text="{Binding Points}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Gold}" VerticalAlignment="Center" />
-          <ContentControl Content="{Binding Type}" Focusable="False" Margin="8,0,0,0">
-            <ContentControl.ContentTemplate>
-              <DataTemplate>
-                <Border x:Name="Tag" CornerRadius="6" Padding="6,2">
-                  <StackPanel Orientation="Horizontal">
-                    <Path x:Name="Glyph" Style="{StaticResource Icon}" Width="11" Height="11" StrokeThickness="1.5" />
-                    <TextBlock x:Name="Label" FontSize="11" FontWeight="SemiBold" Margin="4,0,0,0" />
-                  </StackPanel>
-                </Border>
-                <DataTemplate.Triggers>
-                  <DataTrigger Binding="{Binding}" Value="None"><Setter TargetName="Tag" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                  <DataTrigger Binding="{Binding}" Value="Progression">
-                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource AccentTag}" /><Setter TargetName="Glyph" Property="Data" Value="{StaticResource FlagIcon}" />
-                    <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Accent}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Accent}" />
-                    <Setter TargetName="Label" Property="Text" Value="{DynamicResource T_progression}" />
-                  </DataTrigger>
-                  <DataTrigger Binding="{Binding}" Value="WinCondition">
-                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource GoldTag}" /><Setter TargetName="Glyph" Property="Data" Value="{StaticResource TrophyIcon}" />
-                    <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Gold}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Gold}" />
-                    <Setter TargetName="Label" Property="Text" Value="{DynamicResource T_win}" />
-                  </DataTrigger>
-                  <DataTrigger Binding="{Binding}" Value="Missable">
-                    <Setter TargetName="Tag" Property="Background" Value="{DynamicResource DangerTag}" /><Setter TargetName="Glyph" Property="Data" Value="{StaticResource WarnIcon}" />
-                    <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Danger}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Danger}" />
-                    <Setter TargetName="Label" Property="Text" Value="{DynamicResource T_missable}" />
-                  </DataTrigger>
-                </DataTemplate.Triggers>
-              </DataTemplate>
-            </ContentControl.ContentTemplate>
-          </ContentControl>
+          <ContentControl Content="{Binding Type}" ContentTemplate="{StaticResource TypeTag}" Focusable="False" Margin="8,0,0,0" />
         </WrapPanel>
         <!-- Cartão estreito: as porcentagens descem para cá -->
         <StackPanel x:Name="RarityBelow" Orientation="Horizontal" Margin="0,5,0,0" Visibility="Collapsed">

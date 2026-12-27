@@ -30,6 +30,8 @@ public sealed class SettingsData
     public StreamOptions? StreamBefore { get; set; }
     /// <summary>A conquista marcada como "caçando agora" em cada jogo.</summary>
     public Dictionary<int, int> Hunting { get; set; } = [];
+    /// <summary>As que a pessoa tirou do card em cada jogo, da primeira à última que ela pulou.</summary>
+    public Dictionary<int, List<int>> Skipped { get; set; } = [];
     public double[]? Bounds { get; set; }
     public bool Maximized { get; set; }
 }
@@ -61,6 +63,7 @@ public sealed class Settings
         Fix(Data.Stream);
         if (Data.StreamBefore != null) Fix(Data.StreamBefore);
         Data.Hunting ??= [];
+        Data.Skipped ??= [];
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
     }
@@ -103,7 +106,27 @@ public sealed class Settings
     /// <summary>Marca a conquista como "caçando agora" (uma por jogo) ou desmarca, se já era ela.</summary>
     public void ToggleHunt(int game, int achievement)
     {
-        if (!Data.Hunting.Remove(game, out var old) || old != achievement) Data.Hunting[game] = achievement;
+        if (!Data.Hunting.Remove(game, out var old) || old != achievement)
+        {
+            Data.Hunting[game] = achievement;
+            SkippedOf(game).Remove(achievement); // caçar uma pulada a traz de volta
+        }
+        Save();
+    }
+
+    public List<int> SkippedOf(int game) => Data.Skipped.GetValueOrDefault(game) ?? [];
+
+    /// <summary>Tira a conquista do card, ou a traz de volta.</summary>
+    public void ToggleSkip(int game, int achievement)
+    {
+        var skipped = SkippedOf(game);
+        if (!skipped.Remove(achievement)) skipped.Add(achievement);
+        SetSkipped(game, skipped);
+    }
+
+    public void SetSkipped(int game, List<int> skipped)
+    {
+        if (skipped.Count == 0) Data.Skipped.Remove(game); else Data.Skipped[game] = skipped;
         Save();
     }
 

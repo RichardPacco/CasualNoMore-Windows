@@ -43,6 +43,7 @@ html, body { background: transparent; overflow: hidden; }
 .badge { width: 60px; height: 60px; flex: none; border: 3px solid var(--line); border-radius: 12px; background: var(--card) center / cover; }
 .slot { display: flex; align-items: center; gap: 7px; font-size: 18px; line-height: 1.3; font-weight: 600; margin-bottom: 2px; }
 .slot svg { width: 18px; height: 18px; flex: none; } .slot span { margin-left: auto; padding-left: 10px; }
+.miss { display: flex; align-items: center; gap: 5px; flex: none; margin-left: 5px; color: var(--danger); } .short .miss div { display: none; } /* sem espaço, a etiqueta fica só com o triângulo */
 .solo { gap: 18px; align-items: center; }
 .solo .badge { width: 84px; height: 84px; border-radius: 16px; } .solo .slot { font-size: 19px; } .solo .slot svg { width: 20px; height: 20px; }
 .solo .name { font-size: 25px; } .solo .text { font-size: 19px; margin: 2px 0 0; }
@@ -207,6 +208,7 @@ function fill(box, b, build, least = 1) {
     build(inner, b.w / first, b.h / first);
     box.querySelector(':scope > .in')?.remove();
     box.append(inner);
+    for (const slot of inner.querySelectorAll('.slot')) { const label = slot.querySelector('.clip'); if (label.scrollHeight > label.clientHeight + 1) slot.classList.add('short'); }
     const fits = LINES.filter(l => l[0] >= least).some(([name, text]) => {
       inner.style.setProperty('--name', name);
       inner.style.setProperty('--text', text);
@@ -276,9 +278,11 @@ const draw = {
     const { kind, about: a } = all[at], [shape, color] = SLOTS[kind];
     showing = kind;
     const tint = s.themed ? a.color : 'var(--accent)', wide = w > 700 && h > 170, f = s.format;
-    const slot = el('slot', icon(shape), el('clip', a.heading), colored(a.percent, tint));
+    // a próxima e a caçada também podem ser perdíveis; no espaço das perdíveis, o rótulo já diz
+    const slot = el('slot', icon(shape), el('clip', a.heading), a.missable && kind !== 'missable' ? el('miss', icon(WARN), el('', state.texts.missable)) : null, colored(a.percent, tint));
     slot.style.color = color;
     const size = wide ? ' wide' : w <= 700 && h > 300 ? ' tall' : '', art = badge(a.badge, tint), name = el('name clip lines', a.title), text = el('text clip lines', a.description);
+    if (a.missable && ['strip', 'pill', 'plate'].includes(f)) name.prepend(colored('⚠\uFE0E ', 'var(--danger)')); // formatos sem rótulo
     if (f === 'strip') p.append(el('item solo strip' + size, art, el('body', name, text), a.percent ? el('rate', colored(a.percent, tint)) : null));
     else if (f === 'pill') p.append(el('item solo pill' + size, art, el('body', name)));
     else if (f === 'plate') {

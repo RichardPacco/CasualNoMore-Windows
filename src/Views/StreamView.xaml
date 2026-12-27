@@ -230,9 +230,71 @@
       <!-- Ao vivo -->
       <Grid x:Name="Live" Visibility="Collapsed">
         <Grid.ColumnDefinitions><ColumnDefinition Width="44*" MaxWidth="820" /><ColumnDefinition Width="56*" /></Grid.ColumnDefinitions>
-        <Grid Margin="0,0,16,0">
+        <Grid x:Name="LiveLeft" Margin="0,0,16,0" SizeChanged="LiveLeft_SizeChanged">
           <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
-          <local:LayoutPreview x:Name="LivePreview" Editable="False" />
+          <!-- as conquistas que estão se alternando no card -->
+          <Border x:Name="NowArea" Style="{StaticResource Area}" Padding="16,12,4,8">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,14,6">
+                <Button x:Name="UndoSkip" DockPanel.Dock="Right" Style="{StaticResource Tool}" Height="26" Click="UndoSkip_Click" Margin="8,-3,-8,-3">
+                  <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource Icon}" Data="{StaticResource UndoIcon}" Stroke="{DynamicResource Accent}" Width="12" Height="12" StrokeThickness="1.6" Margin="0,0,7,0" /><TextBlock Text="{DynamicResource T_undo}" />
+                  </StackPanel>
+                </Button>
+                <TextBlock x:Name="NowTurn" DockPanel.Dock="Right" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" />
+                <TextBlock Text="{DynamicResource T_liveNow}" Style="{StaticResource Head}" />
+              </DockPanel>
+              <TextBlock x:Name="NowNote" DockPanel.Dock="Top" Style="{StaticResource Small}" Margin="0,0,14,6" />
+              <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,12,0">
+                <ItemsControl x:Name="Now" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border x:Name="Row" CornerRadius="10" Padding="10,8" Margin="0,1">
+                        <DockPanel>
+                          <Border Width="44" Height="44" CornerRadius="9" BorderThickness="2" BorderBrush="{Binding Foreground, ElementName=Label}" Background="{DynamicResource Card}">
+                            <Border CornerRadius="7" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Item.Badge.Source}" /></Border.Background></Border>
+                          </Border>
+                          <Button x:Name="Skip" DockPanel.Dock="Right" Height="30" Padding="12,0" FontSize="13" Content="{DynamicResource T_skip}" ToolTip="{DynamicResource T_skipTip}" Click="Skip_Click" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed"
+                                  AutomationProperties.Name="{Binding Item.SkipLabel}" />
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Item.Rarity}" FontWeight="SemiBold" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="{DynamicResource T_rarityTip}" />
+                          <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <WrapPanel>
+                              <Path x:Name="Glyph" Style="{StaticResource Icon}" Stroke="{Binding Foreground, ElementName=Label}" StrokeThickness="1.6" Width="12" Height="12" Margin="0,0,6,0" />
+                              <TextBlock x:Name="Label" Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Margin="0,0,8,0" />
+                              <ContentControl x:Name="Missable" Content="{Binding Item.Type}" ContentTemplate="{StaticResource TypeTag}" Focusable="False" VerticalAlignment="Center" Visibility="Collapsed" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding Item.Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Item.Description}" FontSize="13" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                      <!-- os mesmos símbolos e cores do card -->
+                      <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Kind}" Value="next">
+                          <Setter TargetName="Glyph" Property="Data" Value="{StaticResource FlagIcon}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Accent}" /><Setter TargetName="Skip" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="missable"><Setter TargetName="Skip" Property="Visibility" Value="Visible" /><Setter TargetName="Glyph" Property="Data" Value="{StaticResource WarnIcon}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="last"><Setter TargetName="Glyph" Property="Data" Value="{StaticResource TrophyIcon}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource RarityUncommon}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Kind}" Value="hunting">
+                          <Setter TargetName="Glyph" Property="Data" Value="{StaticResource TargetIcon}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Gold}" />
+                          <Setter TargetName="Row" Property="Background" Value="{DynamicResource Card}" />
+                        </DataTrigger>
+                        <!-- a próxima e a caçada também podem ser perdíveis; no espaço das perdíveis, o rótulo já diz -->
+                        <MultiDataTrigger>
+                          <MultiDataTrigger.Conditions><Condition Binding="{Binding Kind}" Value="next" /><Condition Binding="{Binding Item.Missable}" Value="True" /></MultiDataTrigger.Conditions>
+                          <Setter TargetName="Missable" Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                          <MultiDataTrigger.Conditions><Condition Binding="{Binding Kind}" Value="hunting" /><Condition Binding="{Binding Item.Missable}" Value="True" /></MultiDataTrigger.Conditions>
+                          <Setter TargetName="Missable" Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                      </DataTemplate.Triggers>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12">
             <TextBlock Text="{DynamicResource T_streamTry}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
             <Button x:Name="LiveTest" Content="{DynamicResource T_tryOne}" Style="{StaticResource Try}" />
@@ -276,7 +338,13 @@
                 <local:HelpTip Text="{DynamicResource T_huntHelp}" />
               </StackPanel>
             </DockPanel>
-            <TextBlock x:Name="HuntOff" DockPanel.Dock="Top" Text="{DynamicResource T_huntOffCard}" Style="{StaticResource Small}" Foreground="{DynamicResource Gold}" Margin="0,0,14,8" />
+            <!-- só quando há puladas -->
+            <DockPanel x:Name="SkipBar" DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,14,6">
+              <RadioButton x:Name="HuntAll" Style="{StaticResource Tab}" GroupName="Hunt" IsChecked="True" Click="HuntTab_Click" />
+              <RadioButton x:Name="HuntSkipped" Style="{StaticResource Tab}" GroupName="Hunt" Click="HuntTab_Click" />
+              <Button x:Name="BringAll" DockPanel.Dock="Right" Content="{DynamicResource T_bringAll}" Click="BringAll_Click" VerticalAlignment="Center" />
+              <Button x:Name="UndoBringAll" DockPanel.Dock="Right" Content="{DynamicResource T_undo}" ToolTip="{DynamicResource T_bringAllUndo}" Click="UndoBringAll_Click" VerticalAlignment="Center" />
+            </DockPanel>
             <TextBlock x:Name="NoHunt" DockPanel.Dock="Top" Style="{StaticResource Small}" Margin="0,6,0,0" />
             <ItemsControl x:Name="HuntList" Style="{StaticResource CardList}">
               <ItemsControl.ItemTemplate>
@@ -287,6 +355,8 @@
                       <Border x:Name="Edge" Width="48" Height="48" CornerRadius="10" BorderThickness="2" BorderBrush="{DynamicResource RarityPearlescent}" Background="{DynamicResource Card}">
                         <Border CornerRadius="8" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Badge.Source}" /></Border.Background></Border>
                       </Border>
+                      <!-- na aba das puladas, no lugar do Caçar: a que volta sai da lista e a seguinte sobe para baixo do ponteiro -->
+                      <Button x:Name="Back" DockPanel.Dock="Right" Click="Skip_Click" Content="{DynamicResource T_bringBack}" MinWidth="106" Padding="10,0" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="{Binding SkipLabel}" />
                       <Button x:Name="Pick" DockPanel.Dock="Right" Click="Hunt_Click" MinWidth="106" Padding="10,0" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding HuntLabel}">
                         <StackPanel Orientation="Horizontal">
                           <Path x:Name="Glyph" Style="{StaticResource Icon}" Data="{StaticResource TargetIcon}" Stroke="{DynamicResource Soft}" StrokeThickness="1.6" Width="15" Height="15" Margin="0,0,8,0" />
@@ -295,8 +365,20 @@
                       </Button>
                       <TextBlock x:Name="Rate" DockPanel.Dock="Right" Text="{Binding Rarity}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="{DynamicResource T_rarityTip}" Foreground="{DynamicResource RarityPearlescent}" />
                       <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding Description}" FontSize="13" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                        <!-- sem espaço ao lado do nome, a etiqueta desce para a linha de baixo -->
+                        <WrapPanel>
+                          <TextBlock x:Name="Name" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0" />
+                          <ContentControl x:Name="Missable" Content="{Binding Type}" ContentTemplate="{StaticResource TypeTag}" Focusable="False" VerticalAlignment="Center" Margin="0,1,6,1" Visibility="Collapsed" />
+                          <!-- a pulada: um clique a traz de volta -->
+                          <Button x:Name="Skipped" Click="Skip_Click" Height="21" Padding="7,0" FontSize="11" FontWeight="SemiBold" Background="{DynamicResource Line}" VerticalAlignment="Center" Margin="0,1" Visibility="Collapsed"
+                                  ToolTip="{Binding SkipLabel}" AutomationProperties.Name="{Binding SkipLabel}">
+                            <StackPanel Orientation="Horizontal">
+                              <TextBlock Text="{DynamicResource T_skipped}" />
+                              <Path Style="{StaticResource Icon}" Data="{StaticResource UndoIcon}" Stroke="{DynamicResource Ink}" Width="10" Height="10" StrokeThickness="1.5" Margin="6,0,0,0" />
+                            </StackPanel>
+                          </Button>
+                        </WrapPanel>
+                        <TextBlock x:Name="About" Text="{Binding Description}" FontSize="13" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
                       </StackPanel>
                     </DockPanel>
                   </Border>
@@ -306,6 +388,15 @@
                     <DataTrigger Binding="{Binding Tier}" Value="Rare"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource RarityRare}" /><Setter TargetName="Rate" Property="Foreground" Value="{DynamicResource RarityRare}" /></DataTrigger>
                     <DataTrigger Binding="{Binding Tier}" Value="Epic"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource RarityEpic}" /><Setter TargetName="Rate" Property="Foreground" Value="{DynamicResource RarityEpic}" /></DataTrigger>
                     <DataTrigger Binding="{Binding Tier}" Value="Legendary"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource RarityLegendary}" /><Setter TargetName="Rate" Property="Foreground" Value="{DynamicResource RarityLegendary}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding Missable}" Value="True"><Setter TargetName="Missable" Property="Visibility" Value="Visible" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsSkipped}" Value="True">
+                      <Setter TargetName="Skipped" Property="Visibility" Value="Visible" /><Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Dim}" />
+                      <Setter TargetName="About" Property="Foreground" Value="{DynamicResource Dim}" /><Setter TargetName="Edge" Property="Opacity" Value="0.5" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="skipped">
+                      <Setter TargetName="Back" Property="Visibility" Value="Visible" /><Setter TargetName="Pick" Property="Visibility" Value="Collapsed" /><Setter TargetName="Skipped" Property="Visibility" Value="Collapsed" />
+                      <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Ink}" /><Setter TargetName="About" Property="Foreground" Value="{DynamicResource Soft}" /><Setter TargetName="Edge" Property="Opacity" Value="1" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding IsHunting}" Value="True">
                       <Setter TargetName="Row" Property="Background" Value="{DynamicResource Card}" /><Setter TargetName="Pick" Property="Background" Value="{DynamicResource GoldTag}" />
                       <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Gold}" />

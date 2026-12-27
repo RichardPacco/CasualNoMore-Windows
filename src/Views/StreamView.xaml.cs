@@ -24,6 +24,9 @@ public partial class StreamView : UserControl
     /// <summary>Uma conquista ganha nesta live.</summary>
     public sealed record Unlock(int Id, string Title, LazyImage Badge, string When);
 
+    /// <summary>Uma das conquistas que o card está alternando.</summary>
+    public sealed record Slot(string Kind, string Label, AchievementItem Item);
+
     StreamController _stream = null!; // Attach, logo depois de criar a janela
     MainViewModel _model = null!;
     ImageCache _images = null!;
@@ -47,7 +50,7 @@ public partial class StreamView : UserControl
     {
         (_stream, _model, _images) = (stream, model, images);
         var painter = new CardPainter(stream, images);
-        foreach (var preview in new[] { Preview, LivePreview, ObsPreview }) preview.Attach(stream, painter);
+        foreach (var preview in new[] { Preview, ObsPreview }) preview.Attach(stream, painter);
         FillItems();
         FillModels();
         FillCrowns();
@@ -239,7 +242,7 @@ public partial class StreamView : UserControl
 
     void ShowLive()
     {
-        LivePreview.Refresh();
+        ShowNow();
         var recent = _stream.Recent;
         var old = (Unlocks.ItemsSource as List<Unlock>) ?? [];
         var now = recent.Select(r => new Unlock(r.Achievement.Id, r.Achievement.Title, old.Find(u => u.Id == r.Achievement.Id)?.Badge ?? Picture(r.Achievement), CardPainter.Ago(r.At))).ToList();
@@ -248,8 +251,16 @@ public partial class StreamView : UserControl
         NoUnlocks.Visibility = Show(now.Count == 0);
         var text = HuntFilter.Text.Trim();
         HuntFilterHint.Visibility = Show(HuntFilter.Text == "");
-        MainViewModel.Sync(_hunts, _model.Locked.Where(a => a.Matches(text)).ToList());
-        HuntOff.Visibility = Show(!_stream.Options.Targets);
+        var skipped = _model.SkippedCount;
+        if (skipped == 0) HuntAll.IsChecked = true; // voltou a última: não sobra o que mostrar na outra aba
+        var only = HuntSkipped.IsChecked == true;
+        SkipBar.Visibility = Show(skipped > 0 || _model.CanUndoBringAll);
+        HuntAll.Content = Lang.T("huntAll", _model.Locked.Count);
+        HuntSkipped.Content = Lang.T("huntSkipped", skipped);
+        HuntSkipped.Visibility = BringAll.Visibility = Show(skipped > 0);
+        UndoBringAll.Visibility = Show(_model.CanUndoBringAll);
+        HuntList.Tag = only ? "skipped" : "";
+        MainViewModel.Sync(_hunts, _model.Locked.Where(a => a.Matches(text) && (!only || a.IsSkipped)).ToList());
         NoHunt.Visibility = Show(_hunts.Count == 0);
         NoHunt.Text = Lang.T(_stream.Game == null ? "pickGame" : _stream.Game.Achievements.Count == 0 ? "noAchievements" : _model.Locked.Count == 0 ? "noneLocked" : "noMatch");
 
@@ -259,6 +270,20 @@ public partial class StreamView : UserControl
             image.SetPath($"/Badge/{a.Badge}.png");
             return image;
         }
+    }
+
+    /// <summary>O que o card está mostrando, ou por que não mostra nenhuma conquista.</summary>
+    void ShowNow()
+    {
+        var (o, mastered) = (_stream.Options, _model.Mastered);
+        var now = !o.Targets || mastered ? [] : _stream.Targets().Select(t => _model.Find(t.Achievement.Id) is { } item ? new Slot(t.Kind, _stream.Label(t.Kind), item) : null).OfType<Slot>().ToList();
+        if (Now.ItemsSource is not List<Slot> old || !now.SequenceEqual(old)) Now.ItemsSource = now;
+        UndoSkip.Visibility = Show(_model.LastSkipped != null);
+        UndoSkip.ToolTip = _model.LastSkipped is { } last ? Lang.T("unskipLast", last.Title) : null;
+        NowTurn.Text = now.Count > 1 ? Lang.T("liveTurn", o.Turn) : "";
+        NowNote.Text = !o.Targets ? Lang.T("huntOffCard") : now.Count > 0 ? "" : Lang.T(_stream.Game == null ? "pickGame" : mastered ? "liveMastered" : _model.Locked.Count > 0 && _model.Locked.All(i => i.IsSkipped) ? "liveAllSkipped" : "streamEmpty");
+        NowNote.Visibility = Show(NowNote.Text != "");
+        NowNote.SetResourceReference(TextBlock.ForegroundProperty, o.Targets ? "Soft" : "Gold");
     }
 
     void ShowObs()
@@ -312,6 +337,9 @@ public partial class StreamView : UserControl
     }
 
     // ---------- tamanho ----------
+
+    // Sobra sempre espaço para os desbloqueios: o que passar disso rola.
+    void LiveLeft_SizeChanged(object sender, SizeChangedEventArgs e) => NowArea.MaxHeight = Math.Max(170, LiveLeft.ActualHeight * 0.62);
 
     // A prévia usa a largura toda, sem passar dela: o que sobra de altura fica embaixo dos modelos.
     void Center_SizeChanged(object sender, SizeChangedEventArgs e) => PreviewRow.MaxHeight = Math.Max(1, Center.ActualWidth * StreamLayout.Height / StreamLayout.Width);
@@ -418,6 +446,20 @@ public partial class StreamView : UserControl
         _stream.Options.ShowHunting = true;
         _stream.OptionsChanged();
     }
+
+    /// <summary>Do "No card agora", pula a conquista; da lista, traz de volta uma pulada.</summary>
+    void Skip_Click(object sender, RoutedEventArgs e)
+    {
+        var context = ((FrameworkElement)sender).DataContext;
+        _model.ToggleSkip(context as AchievementItem ?? ((Slot)context).Item);
+    }
+
+    /// <summary>Volta a última pulada; de novo, a anterior.</summary>
+    void UndoSkip_Click(object sender, RoutedEventArgs e) { if (_model.LastSkipped is { } last) _model.ToggleSkip(last); }
+
+    void HuntTab_Click(object sender, RoutedEventArgs e) => Refresh();
+    void BringAll_Click(object sender, RoutedEventArgs e) => _model.BringAllBack();
+    void UndoBringAll_Click(object sender, RoutedEventArgs e) => _model.UndoBringAll();
 
     void HuntFilter_Changed(object sender, TextChangedEventArgs e) => Refresh();
 

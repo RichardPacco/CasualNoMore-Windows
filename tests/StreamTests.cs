@@ -495,12 +495,12 @@ public sealed class StreamControllerTests : IDisposable
         Assert.Equal("", Slots());
         _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 10:00:00"), FakeSite.Item(2, "missable"), FakeSite.Item(3), FakeSite.Item(4), FakeSite.Item(5, "missable"), FakeSite.Item(6)];
         await _watcher.TickAsync();
-        Assert.Equal("next:3 missable:2", Slots());
+        Assert.Equal("next:2 missable:5", Slots()); // a ordem da lista, com as perdíveis
         _model.ToggleHunt(_model.Rows.Single(i => i.Id == 6));
-        Assert.Equal("next:3 missable:2 hunting:6", Slots());
-        _model.ToggleHunt(_model.Rows.Single(i => i.Id == 3)); // troca: só uma por vez; a próxima passa para a seguinte
-        Assert.Equal("next:4 missable:2 hunting:3", Slots());
-        _model.ToggleHunt(_model.Missable[0]);
+        Assert.Equal("next:2 missable:5 hunting:6", Slots());
+        _model.ToggleHunt(_model.Rows.Single(i => i.Id == 3)); // troca: só uma por vez
+        Assert.Equal("next:2 missable:5 hunting:3", Slots());
+        _model.ToggleHunt(_model.Missable[0]); // a próxima passa para a seguinte
         Assert.Equal("next:3 missable:5 hunting:2", Slots());
         Assert.Equal(2, new Settings(_folder.Path).Data.Hunting[1]);
         _model.TogglePin(_model.Rows[0]); // fixar não muda o card
@@ -521,6 +521,83 @@ public sealed class StreamControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Proxima_nao_passa_direto_pelas_perdiveis_e_da_para_pular()
+    {
+        // sete perdíveis antes da primeira de progressão, como em Forbidden Memories
+        _site.Games[1] = [.. Enumerable.Range(1, 7).Select(i => FakeSite.Item(i, "missable")), FakeSite.Item(8, "progression"), FakeSite.Item(9, "missable"), FakeSite.Item(10, "win_condition")];
+        await _watcher.TickAsync();
+        JsonElement About(int i) => State().GetProperty("targets")[i].GetProperty("about");
+        string Heading(int i) => About(i).GetProperty("heading").GetString()!;
+        Assert.Equal("next:1 missable:2", Slots());
+        Assert.Equal(("Próxima", true, "Perdível · mais 6"), (Heading(0), About(0).GetProperty("missable").GetBoolean(), Heading(1)));
+        Lang.Use("en");
+        Assert.Equal("Missable · 6 more", Heading(1));
+        Lang.Use("pt");
+
+        // pular tira do card e passa para a seguinte; fica salvo e marcado
+        AchievementItem Item(int id) => _model.Find(id)!;
+        _model.ToggleSkip(Item(1));
+        Assert.Equal("next:2 missable:3", Slots());
+        Assert.Equal("Perdível · mais 5", Heading(1));
+        Assert.True(Item(1).IsSkipped && new Settings(_folder.Path).SkippedOf(1).SequenceEqual([1]));
+        for (var id = 2; id <= 7; id++) _model.ToggleSkip(Item(id));
+        Assert.Equal("next:8 missable:9", Slots()); // passou das sete
+        Assert.Equal((false, "Perdível"), (About(0).GetProperty("missable").GetBoolean(), Heading(1)));
+        _model.ToggleSkip(Item(9));
+        Assert.Equal("next:8", Slots());
+
+        // trazer de volta, pela lista ou caçando
+        _model.ToggleSkip(Item(3));
+        Assert.Equal("next:3", Slots());
+        _model.ToggleHunt(Item(5));
+        Assert.Equal((false, "next:3 hunting:5"), (Item(5).IsSkipped, Slots()));
+        _model.ToggleHunt(Item(5));
+        Assert.Equal("next:3 missable:5", Slots());
+
+        // cada jogo tem as suas, e ganhar uma pulada não atrapalha
+        await _watcher.WatchAsync(2);
+        Assert.Equal("next:20", Slots());
+        await _watcher.WatchAsync(1);
+        Assert.Equal("next:3 missable:5", Slots());
+        _site.Games[1][0]["DateEarnedHardcore"] = "2024-05-01 10:00:00";
+        await _watcher.RefreshAsync();
+        Assert.False(Item(1).IsSkipped);
+        foreach (var item in _model.Locked.Where(i => !i.IsSkipped).ToList()) _model.ToggleSkip(item);
+        Assert.Equal("", Slots());
+    }
+
+    [Fact]
+    public async Task Puladas_voltam_uma_a_uma_da_ultima_para_a_primeira_ou_todas_de_uma_vez()
+    {
+        _site.Games[1] = [.. Enumerable.Range(1, 6).Select(i => FakeSite.Item(i, "missable"))];
+        await _watcher.TickAsync();
+        List<int> Saved() => new Settings(_folder.Path).SkippedOf(1);
+        foreach (var id in new[] { 1, 2, 3, 4 }) _model.ToggleSkip(_model.Find(id)!);
+        Assert.Equal((4, 4, "next:5 missable:6"), (_model.SkippedCount, _model.LastSkipped!.Id, Slots()));
+
+        // desfazer volta a última, depois a anterior, e a ordem sobrevive a fechar o app
+        Assert.Equal([1, 2, 3, 4], Saved());
+        _model.ToggleSkip(_model.LastSkipped!);
+        Assert.Equal((3, "next:4 missable:5"), (_model.LastSkipped!.Id, Slots()));
+        _site.Games[1][2]["DateEarnedHardcore"] = "2024-05-01 10:00:00"; // ganhou a última pulada: não há o que desfazer nela
+        await _watcher.RefreshAsync();
+        Assert.Equal((2, 2), (_model.LastSkipped!.Id, _model.SkippedCount));
+
+        // todas de uma vez, e desfazer
+        _model.BringAllBack();
+        Assert.Equal((0, null, true, "next:1 missable:2"), (_model.SkippedCount, _model.LastSkipped, _model.CanUndoBringAll, Slots()));
+        Assert.Empty(Saved());
+        _model.UndoBringAll();
+        Assert.Equal((2, false, "next:4 missable:5"), (_model.SkippedCount, _model.CanUndoBringAll, Slots()));
+        _model.BringAllBack();
+        _model.ToggleSkip(_model.Find(1)!); // pular outra encerra o Desfazer
+        Assert.Equal((1, false), (_model.SkippedCount, _model.CanUndoBringAll));
+        _model.BringAllBack();
+        await _watcher.WatchAsync(2); // e trocar de jogo também
+        Assert.Equal((0, false), (_model.SkippedCount, _model.CanUndoBringAll));
+    }
+
+    [Fact]
     public async Task Mostra_so_o_que_foi_escolhido()
     {
         _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 10:00:00"), FakeSite.Item(2, hardcore: "2024-03-01 10:00:00"), FakeSite.Item(3), FakeSite.Item(4, "missable"), FakeSite.Item(5)];
@@ -533,7 +610,7 @@ public sealed class StreamControllerTests : IDisposable
             _stream.OptionsChanged();
         }
         Show(true, true, true, true);
-        Assert.Equal("next:5 missable:4 hunting:3 last:2", Slots());
+        Assert.Equal("next:4 hunting:3 last:2", Slots()); // a única perdível já é a próxima: não repete
         Show(false, false, false, true);
         Assert.Equal("last:2", Slots());
         Assert.Equal("/img/Badge/00136.png", State().GetProperty("targets")[0].GetProperty("about").GetProperty("badge").GetString()); // ícone colorido

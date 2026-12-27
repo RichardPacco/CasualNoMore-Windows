@@ -74,6 +74,8 @@ public partial class MainWindow : Window
         from.Child = null;
         to.Child = Notices;
         (Home.Visibility, StreamArea.Visibility) = open ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
+        // já sai desenhada: um texto que mudasse antes disso ficaria com a largura do antigo
+        UpdateLayout();
         // o foco acompanha, para o teclado e o Esc continuarem funcionando
         if (open) StreamArea.Back.Focus(); else StreamButton.Focus();
     }

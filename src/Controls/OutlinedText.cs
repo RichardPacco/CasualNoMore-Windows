@@ -11,6 +11,8 @@ sealed class OutlinedText(string text, double size, Brush brush, Typeface face, 
     public TextAlignment Align { get; set; }
     /// <summary>Uma linha só, sem quebrar.</summary>
     public bool Single { get; init; }
+    /// <summary>A cor do primeiro sinal, se for diferente.</summary>
+    public Brush? Lead { get; init; }
     /// <summary>A cor do contorno; null = sem contorno.</summary>
     public Brush? Edge { get; set; }
 
@@ -18,6 +20,7 @@ sealed class OutlinedText(string text, double size, Brush brush, Typeface face, 
     {
         var words = new FormattedText(text, Lang.Culture, FlowDirection.LeftToRight, face, size, brush, 1) { LineHeight = size * height, Trimming = TextTrimming.CharacterEllipsis, TextAlignment = Align };
         if (Single) words.MaxLineCount = 1; else if (lines > 0) words.MaxLineCount = lines;
+        if (Lead != null) words.SetForegroundBrush(Lead, 0, 1);
         if (!double.IsInfinity(width)) words.MaxTextWidth = Math.Max(1, width);
         return words;
     }

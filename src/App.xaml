@@ -64,6 +64,7 @@
     <Geometry x:Key="BellIcon">M6,16 L6,11 A6,6 0 0 1 18,11 L18,16 20,18 4,18 6,16 M10,21 L14,21</Geometry>
     <Geometry x:Key="CrownIcon">M4,18 L20,18 21,7 16,11 12,5 8,11 3,7 4,18</Geometry>
     <Geometry x:Key="PlayIcon">M8,5 L18,12 8,19 8,5</Geometry>
+    <Geometry x:Key="UndoIcon">M8,4 L4,8 8,12 M4,8 L14,8 A5,5 0 0 1 14,18 L9,18</Geometry>
     <Geometry x:Key="BackIcon">M15,5 L8,12 15,19</Geometry>
     <ControlTemplate x:Key="Virtual" TargetType="ItemsControl">
       <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,12,0">
@@ -207,5 +208,32 @@
         <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
       </Style.Triggers>
     </Style>
+    <!-- etiqueta do tipo da conquista: progressão, vitória ou perdível -->
+    <DataTemplate x:Key="TypeTag">
+      <Border x:Name="Tag" CornerRadius="6" Padding="6,2">
+        <StackPanel Orientation="Horizontal">
+          <Path x:Name="Glyph" Style="{StaticResource Icon}" Width="11" Height="11" StrokeThickness="1.5" />
+          <TextBlock x:Name="Label" FontSize="11" FontWeight="SemiBold" Margin="4,0,0,0" />
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding}" Value="None"><Setter TargetName="Tag" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding}" Value="Progression">
+          <Setter TargetName="Tag" Property="Background" Value="{DynamicResource AccentTag}" /><Setter TargetName="Glyph" Property="Data" Value="{StaticResource FlagIcon}" />
+          <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Accent}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Accent}" />
+          <Setter TargetName="Label" Property="Text" Value="{DynamicResource T_progression}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding}" Value="WinCondition">
+          <Setter TargetName="Tag" Property="Background" Value="{DynamicResource GoldTag}" /><Setter TargetName="Glyph" Property="Data" Value="{StaticResource TrophyIcon}" />
+          <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Gold}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Gold}" />
+          <Setter TargetName="Label" Property="Text" Value="{DynamicResource T_win}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding}" Value="Missable">
+          <Setter TargetName="Tag" Property="Background" Value="{DynamicResource DangerTag}" /><Setter TargetName="Glyph" Property="Data" Value="{StaticResource WarnIcon}" />
+          <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Danger}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Danger}" />
+          <Setter TargetName="Label" Property="Text" Value="{DynamicResource T_missable}" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
   </Application.Resources>
 </Application>

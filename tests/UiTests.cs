@@ -434,6 +434,15 @@ public class UiTests
         var view = (StreamView)window.FindName("StreamArea");
         T Part<T>(string name) => (T)view.FindName(name);
         var language = Lang.Current;
+        // trocar o idioma com a tela fechada, depois de já ter aberto: os botões não podem guardar a largura do texto antigo
+        Lang.Use(lang == "pt" ? "en" : "pt");
+        window.ShowStream(true);
+        Pause(60);
+        window.ShowStream(false);
+        Pause(30);
+        Lang.Use(lang);
+        Pause(30);
+        foreach (var item in model.Locked.Take(12).ToList()) model.ToggleSkip(item); // a aba Ao vivo mais cheia
         // com o seletor de cor da borda aberto, o painel mais cheio
         foreach (IBorder border in new IBorder[] { window.Stream.Options.SpaceOf("webcam"), window.Stream.Options.StyleOf("progress") }) border.BorderColor = "#FF00AA";
         window.ShowStream(true);
@@ -453,6 +462,17 @@ public class UiTests
                         var where = $"{lang} {width}x{height} {tab} {kind}";
                         try { CheckStudioFits(window, view, where); }
                         catch (Xunit.Sdk.XunitException e) { problems.Add(e.Message); }
+                        if (tab == "TabLive")
+                        {
+                            // e a aba das puladas
+                            void Tab(string name) { Part<RadioButton>(name).IsChecked = true; Part<RadioButton>(name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(30); }
+                            Assert.True(Part<UIElement>("SkipBar").IsVisible && Part<UIElement>("UndoSkip").IsVisible);
+                            Tab("HuntSkipped");
+                            try { CheckStudioFits(window, view, where + " puladas"); }
+                            catch (Xunit.Sdk.XunitException e) { problems.Add(e.Message); }
+                            if (shots != null) Save(window, shots, $"estudio_{lang}_{width}x{height}_puladas");
+                            Tab("HuntAll");
+                        }
                         if (shots != null && kind is "" or "targets") Save(window, shots, $"estudio_{lang}_{width}x{height}_{tab}");
                         if (shots != null && lang == "pt" && width == 1360) Save(window, shots, $"item_{tab}_{kind}");
                     }
@@ -478,6 +498,7 @@ public class UiTests
         foreach (IBorder border in new IBorder[] { window.Stream.Options.SpaceOf("webcam"), window.Stream.Options.StyleOf("progress") }) border.BorderColor = null;
         Item(view, "targets").IsChecked = true;
         window.ShowStream(false);
+        model.BringAllBack();
         _ = watcher.WatchAsync(1);
         Wait(() => model.Rows.Count is > 0 and < 10);
     }
@@ -527,7 +548,9 @@ public class UiTests
         // títulos e avisos fora das listas também aparecem inteiros
         foreach (var text in FindAll<TextBlock>(view).Where(t => t.IsVisible && t.Text != "" && t.TextTrimming == TextTrimming.None && Parent<LayoutPreview>(t) == null))
             Assert.True(LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
-        var preview = FindAll<LayoutPreview>(view).Single(p => p.IsVisible);
+        var preview = FindAll<LayoutPreview>(view).SingleOrDefault(p => p.IsVisible);
+        Assert.Equal(where.Contains("TabLive"), preview == null); // ao vivo, o OBS já mostra a moldura
+        if (preview == null) return;
         Assert.True(Area(preview).Width >= 380 && Math.Abs(Area(preview).Width / Area(preview).Height - 16 / 9.0) < 0.6, $"{where}: prévia com {Area(preview)}");
         Pause(20);
     }
@@ -555,6 +578,15 @@ public class UiTests
         }
         Finish();
         Assert.True(model.Mastered);
+        // na aba Ao vivo, o card já não alterna conquistas: diz que mostra o resumo
+        window.ShowStream(true);
+        var live = (StreamView)window.FindName("StreamArea");
+        ((RadioButton)live.FindName("TabLive")).IsChecked = true;
+        Pause(40);
+        Assert.Equal((Lang.T("liveMastered"), 0), (((TextBlock)live.FindName("NowNote")).Text, ((ItemsControl)live.FindName("Now")).Items.Count));
+        ((RadioButton)live.FindName("TabBuild")).IsChecked = true;
+        window.ShowStream(false);
+        Pause(40);
         Assert.Equal("", model.Banner); // uma faixa só
         var summary = ((TextBlock)banner.FindName("Summary")).Text;
         Assert.Equal("12 conquistas em 15 dias. A mais rara foi Fim da jornada, com 1,0% de desbloqueio.", summary);
@@ -745,7 +777,7 @@ public class UiTests
         Assert.Empty(Find<Grid>("SizeTable").Children);
         Find<RadioButton>("TabLive").IsChecked = true;
         Pause(20);
-        Assert.True(Find<UIElement>("HuntOff").IsVisible);
+        Assert.Equal((Lang.T("huntOffCard"), 0), (Find<TextBlock>("NowNote").Text, Find<ItemsControl>("Now").Items.Count)); // sem o card, diz por quê
         if (shots != null) { Lang.Use("pt"); Pause(40); Save(window, shots, "tudo_desligado_ao_vivo"); Find<RadioButton>("TabBuild").IsChecked = true; Pause(40); Save(window, shots, "tudo_desligado"); Lang.Use("en"); }
         Find<RadioButton>("TabBuild").IsChecked = true;
         Pause(20);
@@ -820,13 +852,98 @@ public class UiTests
         Pause(50);
         var list = Find<ItemsControl>("HuntList");
         Assert.Equal(model.Locked.Select(i => i.Id), list.Items.Cast<AchievementItem>().Select(i => i.Id));
-        Assert.Contains(list.Items.Cast<AchievementItem>(), i => i.Missable);
+        // as perdíveis levam a mesma etiqueta dos cartões, e só elas
+        var tagged = FindAll<ContentControl>(list).Where(c => c.Name == "Missable" && c.IsVisible).Select(c => (AchievementItem)c.DataContext).ToList();
+        Assert.Equal(list.Items.Cast<AchievementItem>().Where(i => i.Type == AchievementType.Missable), tagged);
+        Assert.NotEmpty(tagged);
+        Assert.All(FindAll<ContentControl>(list).Where(c => c.Name == "Missable" && c.IsVisible), c => Assert.Equal(Lang.T("missable"), UiTests.Find<TextBlock>(c, _ => true).Text));
         Find<TextBox>("HuntFilter").Text = "TORRE";
         Pause(50);
         var tower = Assert.Single(list.Items.Cast<AchievementItem>());
         Click(UiTests.Find<Button>(list, b => b.Name == "Pick"));
         Assert.True(tower.IsHunting && Saved().ShowHunting);
         Assert.Contains(stream.Targets(), t => t.Kind == "hunting" && t.Achievement.Id == tower.Id);
+        // "No card agora": as mesmas do card, com a caçada; troca na hora
+        List<StreamView.Slot> Now() => Find<ItemsControl>("Now").Items.Cast<StreamView.Slot>().ToList();
+        Assert.Equal(stream.Targets().Select(t => (t.Kind, t.Achievement.Id)), Now().Select(s => (s.Kind, s.Item.Id)));
+        Assert.Contains(Now(), s => s.Kind == "hunting" && s.Item.Id == tower.Id);
+        Assert.Equal(Now().Count > 1 ? $"changes every {stream.Options.Turn} s" : "", Find<TextBlock>("NowTurn").Text);
+        (stream.Options.ShowMissable, stream.Options.ShowLast) = (true, true);
+        stream.OptionsChanged();
+        Pause(30);
+        Assert.Equal(["next", "missable", "hunting", "last"], Now().Select(s => s.Kind));
+        Assert.Equal(4, FindAll<TextBlock>(Find<ItemsControl>("Now")).Count(t => t.IsVisible && Now().Any(s => s.Item.Title == t.Text)));
+        if (shots != null) { Lang.Use("pt"); Find<TextBox>("HuntFilter").Text = ""; Pause(120); Save(window, shots, "ao_vivo"); Lang.Use("en"); }
+        var hunted = model.Locked.First(i => i.Missable); // uma perdível caçada leva a etiqueta também aqui
+        model.ToggleHunt(hunted);
+        Pause(30);
+        Assert.Equal(hunted.Id, Now().Single(s => s.Kind == "hunting").Item.Id);
+        int Tags() => FindAll<ContentControl>(Find<ItemsControl>("Now")).Count(c => c.Name == "Missable" && c.IsVisible);
+        Assert.Equal((true, 2), (Now()[0].Item.Missable, Tags())); // a próxima também é perdível
+        model.ToggleHunt(tower);
+        Pause(30);
+
+        // Pular: sai do card, dá lugar à seguinte e fica marcada na lista, de onde volta
+        Find<TextBox>("HuntFilter").Text = "";
+        Pause(200);
+        List<Button> Skips() => FindAll<Button>(Find<ItemsControl>("Now")).Where(b => b.Name == "Skip" && b.IsVisible).ToList();
+        Button? Skipped() => FindAll<Button>(list).SingleOrDefault(b => b.Name == "Skipped" && b.IsVisible);
+        Assert.Equal((2, null), (Skips().Count, Skipped())); // a próxima e a perdível; a caçada e a última, não
+        var first = Now()[0].Item;
+        Assert.Equal((AchievementType.Missable, 1), (first.Type, Tags()));
+        Click(Skips()[0]);
+        Pause(40);
+        Assert.NotEqual(first.Id, Now()[0].Item.Id);
+        Assert.Equal(first, Skipped()!.DataContext);
+        if (shots != null) { Lang.Use("pt"); Pause(80); Save(window, shots, "ao_vivo_pulada"); Lang.Use("en"); }
+        Click(Skipped()!);
+        Pause(40);
+        Assert.Equal((first.Id, null), (Now()[0].Item.Id, Skipped()));
+
+        // várias puladas: Desfazer volta a última; a aba Puladas traz algumas sem procurar na lista; e há o Trazer todas
+        Assert.False(Find<UIElement>("SkipBar").IsVisible || Find<UIElement>("UndoSkip").IsVisible);
+        Click(Skips()[0]); Pause(30);
+        Click(Skips()[0]); Pause(30);
+        var others = model.Locked.Where(i => !i.IsHunting && !i.IsSkipped).Take(2).ToList();
+        foreach (var item in others) model.ToggleSkip(item);
+        Pause(40);
+        Assert.Equal(($"All {model.Locked.Count}", "Skipped 4"), ((string)Find<RadioButton>("HuntAll").Content, (string)Find<RadioButton>("HuntSkipped").Content));
+        Assert.Contains(others[1].Title, (string)Find<Button>("UndoSkip").ToolTip);
+        Press("UndoSkip");
+        Assert.Equal((false, 3), (others[1].IsSkipped, model.SkippedCount));
+        Press("HuntSkipped");
+        Pause(60);
+        List<Button> Backs() => FindAll<Button>(list).Where(b => b.Name == "Back" && b.IsVisible).ToList();
+        Assert.Equal((3, 3, 0), (list.Items.Count, Backs().Count, FindAll<Button>(list).Count(b => b.Name == "Pick" && b.IsVisible)));
+        if (shots != null) { Lang.Use("pt"); Pause(80); Save(window, shots, "ao_vivo_puladas"); Lang.Use("en"); Pause(60); }
+        var spot = Backs()[0].TranslatePoint(new(), view);
+        var second = list.Items[1];
+        Click(Backs()[0]);
+        Pause(60);
+        Assert.Equal((2, second, spot), (list.Items.Count, list.Items[0], Backs()[0].TranslatePoint(new(), view))); // a seguinte sobe para o mesmo lugar
+        Press("BringAll");
+        Pause(40);
+        Assert.Equal((0, true, true), (model.SkippedCount, Find<RadioButton>("HuntAll").IsChecked, Find<Button>("UndoBringAll").IsVisible));
+        Assert.Equal(model.Locked.Count, list.Items.Count);
+        Press("UndoBringAll");
+        Pause(40);
+        Assert.Equal(2, model.SkippedCount);
+        Press("HuntSkipped");
+        Pause(40);
+        Click(Backs()[0]); Pause(40);
+        Click(Backs()[0]); Pause(40);
+        Assert.Equal((true, false), (Find<RadioButton>("HuntAll").IsChecked, Find<UIElement>("SkipBar").IsVisible)); // voltou a última: a barra some
+        foreach (var item in model.Locked.ToList()) if (!item.IsHunting) model.ToggleSkip(item);
+        model.ToggleHunt(tower);
+        model.ToggleSkip(tower);
+        stream.Options.ShowLast = false;
+        stream.OptionsChanged();
+        Pause(30);
+        Assert.Equal((Lang.T("liveAllSkipped"), 0), (Find<TextBlock>("NowNote").Text, Now().Count));
+        foreach (var item in model.Locked.ToList()) model.ToggleSkip(item);
+        model.ToggleHunt(tower);
+        (stream.Options.ShowMissable, stream.Options.ShowLast) = (false, false);
+        stream.OptionsChanged();
         Find<TextBox>("HuntFilter").Text = "nada disso";
         Pause(20);
         Assert.Equal("No achievements match the filter.", Find<TextBlock>("NoHunt").Text);
@@ -1258,7 +1375,7 @@ public class UiTests
         Assert.False(restore.IsVisible || StreamLayout.IsCustom(o));
         Assert.Equal(card, Area("targets").Box);
         // a prévia só de leitura não pega o arraste nem o foco
-        Assert.False(((LayoutPreview)view.FindName("LivePreview")).Editable);
+        Assert.False(((LayoutPreview)view.FindName("ObsPreview")).Editable);
         Assert.False(StreamLayout.IsCustom(new Settings(folder).Data.Stream));
         Assert.NotEqual("", tip);
     }
@@ -1471,6 +1588,21 @@ public class UiTests
         o.StyleOf("targets").Format = "pill";
         Set(true, true); Shot("cantos_rounder_selo");
         o.StyleOf("targets").Format = "panel";
+        // perdíveis: a caçada com a etiqueta, inteira e sem espaço (só o triângulo), e a contagem
+        var (hunted, slots) = (model.Locked.First(i => i.IsHunting), (o.ShowNext, o.ShowMissable));
+        model.ToggleHunt(model.Locked.First(i => i.Id == 3));
+        (o.ShowNext, o.ShowMissable) = (false, false);
+        foreach (var format in new[] { "panel", "arcade", "strip" })
+        {
+            o.StyleOf("targets").Format = format;
+            Set(true, true); Shot("perdivel_cacada_" + format); Set(false, true); Shot("perdivel_cacada_43_" + format); Set(false, false); Shot("perdivel_cacada_empe_" + format);
+        }
+        o.StyleOf("targets").Format = "panel";
+        model.ToggleHunt(model.Locked.First(i => i.Id == 3));
+        (o.ShowNext, o.ShowMissable) = (false, true);
+        Set(true, true); Shot("perdivel_conta"); Set(false, true); Shot("perdivel_conta_43");
+        (o.ShowNext, o.ShowMissable) = slots;
+        model.ToggleHunt(model.Locked.First(i => i.Id == hunted.Id));
         // camadas: a webcam por cima dos cards, e o jogo por cima de tudo
         void Layer(params string[] order) { StreamLayout.Move(o, "game", true); o.Layout!.Order = [.. order]; }
         Set(true, true); Put("webcam", 1000, 780, 424, 238); Layer("game", "chat", "progress", "targets", "webcam"); Set(true, true); Shot("camada_webcam"); Shot("camada_webcam_aviso", alert: true);
