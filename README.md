@@ -4,7 +4,7 @@ Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachieveme
 
 É a versão para Windows do [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com o mesmo visual e as mesmas regras. Projeto pessoal, sem vínculo com o RetroAchievements.
 
-Versão atual: **0.5.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
+Versão atual: **0.6.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
 
 ![Janela principal, com dados de exemplo](docs/janela.png)
 
@@ -46,7 +46,7 @@ A moldura não mostra seu nome de usuário, só é acessível neste computador e
 ### As três abas
 
 - **Montar:** a prévia, com as suas conquistas como vão aparecer no OBS, e as opções da área em que você clicar.
-- **Ao vivo:** escolha a conquista que está caçando, veja o que já ganhou na live e teste os avisos.
+- **Ao vivo:** escolha a conquista que está caçando, veja quais o card está mostrando e o que já ganhou na live, e teste os avisos.
 - **OBS:** o passo a passo, as medidas de cada fonte e quantas estão conectadas.
 
 **Conquistas** ou Esc volta para as listas, sem desligar a moldura.
@@ -71,7 +71,9 @@ Cada card tem o próprio estilo, e **Usar em todos** o copia para os outros.
 
 ### Conquistas e avisos
 
-O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista, a **perdível** mais ao topo, a que você está **caçando agora** e a **última obtida**. A caçada se escolhe na aba **Ao vivo** ou na mira que aparece nos cartões das listas.
+O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista do jogo, seja de que tipo for; a **perdível** seguinte, com quantas ainda faltam; a que você está **caçando agora**; e a **última obtida**. As perdíveis levam sempre a marca ⚠. A caçada se escolhe na aba **Ao vivo** ou na mira que aparece nos cartões das listas.
+
+Se você já passou do ponto de uma perdível, ou não quer mostrar alguma, use **Pular** na aba **Ao vivo**: ela sai do card e dá lugar à seguinte. **Desfazer** volta a última pulada, a aba **Puladas** traz as que você quiser, e **Trazer todas**, todas de uma vez.
 
 O **aviso de desbloqueio** segue o estilo desse card e fica 5 segundos na tela. Se vierem várias juntas, são 3 segundos cada, com um contador.
 
@@ -127,8 +129,8 @@ dist/           programa pronto (gerado)
 1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, escreva em `docs/novidades.md` o que mudou (vira a descrição da release), faça commit e push.
 2. Crie e envie a tag, que precisa bater com a versão:
 
-       git tag v0.5.0
-       git push origin v0.5.0
+       git tag v0.6.0
+       git push origin v0.6.0
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 

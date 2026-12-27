@@ -1,6 +1,6 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 27/12/2026, versão **0.5.0**.
+O que foi feito, por que foi feito assim e o que falta. Situação em 27/12/2026, versão **0.6.0**.
 
 Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
 
@@ -11,7 +11,7 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Programa principal | Pronto |
 | Modo streamer | Pronto, conferido no Edge, que usa a mesma base do navegador do OBS |
 | Teste no OBS de verdade | **Falta** |
-| Releases 0.4.0 e 0.5.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
+| Releases 0.4.0 a 0.6.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
 
@@ -64,6 +64,15 @@ Set masterizado: comemoração ao obter todas as conquistas em hardcore.
 - **Coroa:** Clássica, Pixel, Facetada ou Moeda. Substituiu a medalha, porque é o símbolo de masterização do RetroAchievements.
 - **Teste:** botão **Masterização**, em Testar.
 
+### 0.6.0: moldura modular e aba Ao vivo
+- **Áreas independentes:** tudo liga e desliga, cada área tem a própria posição e a lista funciona como camadas.
+- **Prévia:** alças novas, e um clique não move mais nada.
+- **Aba Ao vivo:** "No card agora" no lugar da prévia, perdíveis marcadas e **Pular**, com formas de voltar uma, algumas ou todas.
+- **"Próxima"** segue a ordem da lista, com as perdíveis.
+- **Dicas** atrás do "?", em todas as telas.
+
+As decisões estão em [Modo streamer em tela inteira](#modo-streamer-em-tela-inteira).
+
 ## Decisões e motivos
 
 ### Programa
@@ -114,7 +123,7 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> janela principal
 
 ## Testes
 
-- `dotnet test` roda **160 testes**, com um site falso: sem internet e sem os dados do usuário.
+- `dotnet test` roda **162 testes**, com um site falso: sem internet e sem os dados do usuário.
 - Um deles abre as telas reais fora da área visível e confere textos cortados e áreas sobrepostas em 720p, 1080p e na janela mínima.
 - Com `CNM_SHOTS=<pasta>`, esse teste também salva capturas das telas.
 - Com `CNM_PARTE=janela`, `estudio_pt`, `estudio_en` ou `moldura`, ele roda só um grupo, para dividir em processos ao mesmo tempo.
@@ -122,7 +131,7 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> janela principal
 
 ## Modo streamer em tela inteira
 
-Saiu na 0.5.0. Dos três caminhos dos mocks (Estúdio, Passo a passo e Painéis flutuantes), ficou o **Estúdio**.
+Saiu na 0.5.0 e ficou modular na 0.6.0. Dos três caminhos dos mocks (Estúdio, Passo a passo e Painéis flutuantes), ficou o **Estúdio**.
 
 ### Por que mudar
 O painel lateral tinha mais de dez grupos de opções numa coluna só: a prévia sumia ao rolar, e montar o layout e usar durante a live dividiam a mesma tela.
@@ -131,7 +140,7 @@ O painel lateral tinha mais de dez grupos de opções numa coluna só: a prévia
 | Aba | Para quê | O que tem |
 |---|---|---|
 | **Montar** | Antes da live | Lista do que está na moldura, prévia grande no centro e só as opções do item escolhido |
-| **Ao vivo** | Durante a live | Prévia, escolha da conquista "caçando agora" com filtro, desbloqueios e testes |
+| **Ao vivo** | Durante a live | O que está no card agora, escolha da conquista "caçando agora" com filtro, desbloqueios e testes |
 | **OBS** | Na primeira vez | Passo a passo, endereço, medidas em 1080p e 1440p e fontes conectadas |
 
 ### Decisões
@@ -140,6 +149,9 @@ O painel lateral tinha mais de dez grupos de opções numa coluna só: a prévia
 - **A prévia não alterna as conquistas:** mostra a caçada, se houver, ou a primeira.
 - **Modelos** mudam áreas, formatos e fundos. Cores são da pessoa e ficam, menos no Retrô, que usa as do Placar.
 - **Nenhum modelo apaga o layout:** o que havia antes fica salvo, até depois de fechar o app, e **Voltar ao anterior** troca um pelo outro. Passar por vários modelos sem mexer em nada mantém o layout original guardado.
+- **A "Próxima" segue a ordem da lista do site, com as perdíveis.** Antes ela as pulava, contando com o espaço "Perdível": num jogo com sete perdíveis antes da primeira de progressão, quem seguisse o card perdia as sete. Priorizar a progressão teria o mesmo defeito.
+- **Pular:** o app não tem como saber se a pessoa já passou do ponto de uma perdível, então é ela quem diz. Fica salvo por jogo, e caçar uma pulada a traz de volta. Voltar várias não pode cansar: **Desfazer** segue a ordem em que foram puladas, a aba **Puladas** põe a seguinte no mesmo lugar do clique, e **Trazer todas** tem Desfazer.
+- **Sem prévia na aba Ao vivo:** ela não mostrava os avisos nem alternava, e o OBS já mostra a moldura de verdade. No lugar dela fica a lista do que o card está alternando.
 - **Escolher uma caçada na aba Ao vivo** já faz ela aparecer no card. A mira nos cartões da tela de conquistas continua.
 - **Borda por área:** liga e desliga, espessura e cor, no mesmo controle (`BorderEditor`) para cards, jogo, webcam e chat. O jogo começa sem borda. Os **cantos** continuam iguais em todas as áreas, por decisão anterior.
 - **O aviso** usa a borda do card de conquistas. Sem cor escolhida, fica dourada.
@@ -157,8 +169,8 @@ O painel lateral tinha mais de dez grupos de opções numa coluna só: a prévia
 ## O que falta
 
 ### Conferir
-- [ ] Releases 0.4.0 e 0.5.0 publicadas, com o `.exe` anexado.
-- [ ] Modo streamer no OBS, com a tela nova: fontes conectadas, posições, cantos do jogo e da webcam, card transparente e aviso.
+- [ ] Releases 0.4.0 a 0.6.0 publicadas, com o `.exe` anexado.
+- [ ] Modo streamer no OBS: fontes conectadas, posições, cantos do jogo e da webcam, webcam por cima de um card, card transparente e aviso.
 
 ### Ideias, ainda sem decisão
 - Passar para o .NET 10. Foi cogitado e adiado, porque o SDK instalado é o 9.

@@ -1,31 +1,32 @@
-A 0.5.0 traz uma tela nova para o **modo streamer** e uma comemoração para quando você **masteriza** um jogo.
+A 0.6.0 deixa a moldura da live **do seu jeito, peça por peça**, e refaz a aba **Ao vivo**.
 
-## Modo streamer de cara nova
+## Monte a moldura peça por peça
 
-Ele agora ocupa a janela toda, em três abas:
+- **Tudo liga e desliga:** jogo, webcam, chat, progresso, conquistas, grade de ícones e desbloqueios. Os avisos também.
+- **Cada área tem a própria posição:** ligar uma ou mudar a proporção dela não mexe mais nas outras.
+- **Camadas:** escolha quem fica por cima, como nas fontes do OBS. Se a webcam ficar por cima de um card, ele abre espaço para ela.
+- **Alças novas na prévia:** pequenas e no lugar certo, mostrando onde clicar para esticar.
+- **Organizar tudo:** põe de volta nas posições originais, sem sobrepor. **Voltar ao anterior** desfaz.
 
-- **Montar:** prévia grande, com as suas conquistas como vão aparecer no OBS. Clique em uma área para ver só as opções dela.
-- **Ao vivo:** escolha a conquista que está caçando, com busca, veja o que já ganhou na live e teste os avisos.
-- **OBS:** passo a passo, medidas de cada fonte e quantas estão conectadas.
+## Aba Ao vivo
 
-### Também entrou
-- **Modelos prontos:** Clássico, Tela cheia, Retrô 4:3 e Essencial. **Voltar ao anterior** desfaz a escolha.
-- **Bordas:** tire, engrosse ou mude a cor da borda de cada área, inclusive da webcam, do chat e do jogo.
+- **No card agora:** as conquistas que o card está mostrando, em tamanho legível, no lugar da prévia.
+- **Perdíveis marcadas** com ⚠, na lista e no card.
+- **Pular:** já passou do ponto de uma perdível? Tire do card e siga para a próxima. Dá para voltar a última, escolher algumas ou trazer todas.
 
-## Set masterizado
+## O que muda no card
 
-Quando sai a última conquista que faltava em hardcore:
+A **Próxima** agora segue a ordem da lista do jogo, com as perdíveis. Antes ela passava direto por elas, e você podia avançar sem saber que estava deixando uma para trás. O espaço **Perdível** mostra quantas ainda faltam.
 
-- **Na live:** uma moldura dourada em volta de todas as áreas ou, se você preferir, tela cheia, cobrindo tudo ou só o jogo.
-- **Depois:** uma coroa no progresso, em quatro desenhos, e um resumo com a conquista mais rara, os dias da primeira à última, os pontos e o tempo de jogo.
-- **No programa:** uma faixa dourada com o resumo.
+## Menos texto na tela
 
-**Testar > Masterização** mostra o efeito sem precisar terminar um jogo.
+As explicações foram para trás de um **?** ao lado dos títulos. Passe o mouse para ler, ou clique para deixar aberta enquanto mexe no OBS.
 
-## Tela de entrada
-- A explicação da Web API Key fica no botão **Como encontro minha Web API Key?**.
+## Correções
+- Clicar numa área da prévia podia movê-la sozinha.
+- A prévia não mudava na hora ao trocar entre moldura dourada e tela cheia.
 
 ## Como atualizar
-Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas, configurações e a moldura que você montou continuam salvos, e o endereço no OBS é o mesmo. Se a moldura não atualizar, use **Atualizar** na fonte do OBS.
+Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos, e o endereço no OBS é o mesmo. A moldura abre como você deixou. Se ela não atualizar no OBS, use **Atualizar** na fonte.
 
 Não precisa instalar nada: roda no Windows 10 e 11 de 64 bits. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.
