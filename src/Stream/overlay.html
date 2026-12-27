@@ -56,10 +56,10 @@ html, body { background: transparent; overflow: hidden; }
 .plate .body { text-align: center; } .plate .name { font-family: Grotesk, 'Segoe UI', sans-serif; } .solo.plate .badge { width: 104px; height: 104px; border-radius: 4px; } .wide.plate .badge { width: 144px; height: 144px; }
 .stamp { position: relative; flex: none; } .stamp b { position: absolute; left: 9px; bottom: 3px; font: 700 34px/1.1 Grotesk, 'Segoe UI', sans-serif; color: var(--accent); text-shadow: 2.5px 0px 0 #000, -2.5px 0px 0 #000, 0px 2.5px 0 #000, 0px -2.5px 0 #000, 1.8px 1.8px 0 #000, -1.8px 1.8px 0 #000, 1.8px -1.8px 0 #000, -1.8px -1.8px 0 #000; } .rule { height: 3px; margin: 7px 0; background: var(--accent); }
 .poster.tall .badge { width: 190px; height: 190px; border-radius: 30px; } .side .badge { border-radius: 24px; }
-.f-arcade { font-family: Pixel, Inter, sans-serif; } .f-arcade.panel, #alert.f-arcade { border-width: 4px; } .f-arcade .badge, .square .badge:not(.pill > .badge) { border-radius: 0 !important; } .f-arcade h2, .f-arcade .name { font-family: Pixel, Inter, sans-serif !important; } .f-arcade .name { font-size: 31px; line-height: 1.05; } .f-arcade .text { font-size: 23px; line-height: 1.15; } .f-arcade .solo .slot { font-size: 23px; line-height: 1.15; }
+.f-arcade { font-family: Pixel, Inter, sans-serif; } .f-arcade .badge, .square .badge:not(.pill > .badge) { border-radius: 0 !important; } .f-arcade h2, .f-arcade .name { font-family: Pixel, Inter, sans-serif !important; } .f-arcade .name { font-size: 31px; line-height: 1.05; } .f-arcade .text { font-size: 23px; line-height: 1.15; } .f-arcade .solo .slot { font-size: 23px; line-height: 1.15; }
 .f-arcade .wide .name { font-size: 42px; } .f-arcade .wide .text { font-size: 28px; } .f-arcade .wide .slot { font-size: 27px; } .f-arcade .tall .name { font-size: 35px; } .f-arcade .tall .text, .f-arcade .tall .slot { font-size: 26px; }
 #alert.f-arcade h2 { font-size: 58px; line-height: 1; } #alert.f-arcade .text, #alert.f-arcade .meta, #alert.f-arcade .head { font-size: 29px; } #alert.f-arcade .narrow h2 { font-size: 40px; } #alert.f-arcade .narrow .text, #alert.f-arcade .narrow .meta, #alert.f-arcade .narrow .head { font-size: 25px; }
-.f-plate.panel, #alert.f-plate { border-width: 5px; } .f-pill .in { padding: 8px 32px; }
+.f-pill .in { padding: 8px 32px; }
 .blocks { display: grid; gap: 4px; } .blocks i { height: 14px; background: var(--line); } .blocks .on { background: var(--accent); } .dense { gap: 2px; } .dense i { height: 9px; }
 .dial { position: relative; width: 108px; height: 108px; flex: none; } .dial svg { width: 100%; height: 100%; display: block; } .dial b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; }
 .count { font: 700 64px/1 Grotesk, 'Segoe UI', sans-serif; color: var(--accent); white-space: nowrap; } .count span { font-size: 34px; color: var(--soft); }
@@ -146,6 +146,9 @@ function ago(at) {
   return minutes > -60 ? f.format(minutes, 'minute') : minutes > -1440 ? f.format(Math.round(minutes / 60), 'hour') : f.format(Math.round(minutes / 1440), 'day');
 }
 
+// O que sobra para o conteúdo com uma borda mais grossa que a original.
+const within = (b, width) => ({ ...b, w: b.w - 2 * (width - 2), h: b.h - 2 * (width - 2) });
+
 // Aplica o estilo do card: as cores viram variáveis, e o resto da página já desenha com elas.
 // Os mesmos cantos em todas as áreas.
 const corner = b => Math.min(state.radius, b.w / 2, b.h / 2);
@@ -153,6 +156,7 @@ function dress(e, s, b, alert) {
   const set = (k, v) => e.style.setProperty('--' + k, v);
   for (const k in s.colors) set(k, s.colors[k]);
   set('opacity', s.opacity / 100);
+  Object.assign(e.style, { borderWidth: (alert ? s.alertWidth : s.width) + 'px', borderColor: alert ? s.alertLine : s.line });
   for (const k of ['gold', 'danger', 'rarityuncommon']) if (s.themed) e.style.removeProperty('--' + k); else set(k, s.colors.accent);
   if (alert) { set('line', s.themed ? 'var(--gold)' : s.colors.accent); if (s.themed) set('panel', 'var(--goldsoft)'); }
   e.style.borderRadius = corner(b) + 'px';
@@ -309,17 +313,18 @@ function render() {
   document.documentElement.lang = state.lang;
   $('stage').className = state.radius ? '' : 'square';
   drawFrame();
-  $('boxes').replaceChildren(...state.boxes.filter(b => b.kind !== 'game').map(b => {
+  $('boxes').replaceChildren(...state.boxes.filter(b => b.kind !== 'game' || state.borders.game.on).map(b => {
     const p = place(el('box' + (draw[b.kind] ? ' panel' : '')), b);
     p.dataset.kind = b.kind;
     p.style.borderRadius = corner(b) + 'px';
     if (state.styles[b.kind]) dress(p, state.styles[b.kind], b);
+    else { const edge = state.borders[b.kind]; Object.assign(p.style, { borderWidth: edge.on ? edge.width + 'px' : 0, borderColor: edge.color }); }
     if (state.mastery && b.kind === 'progress') p.classList.add('mastered');
     return p;
   }));
   for (const p of $('boxes').children) { // já na página, para poder medir
     const kind = p.dataset.kind;
-    if (draw[kind]) fill(p, state.boxes.find(b => b.kind === kind), (inner, w, h) => draw[kind](inner, w, h, state.styles[kind]), kind === 'recent' ? 2 : 1);
+    if (draw[kind]) fill(p, within(state.boxes.find(b => b.kind === kind), state.styles[kind].width), (inner, w, h) => draw[kind](inner, w, h, state.styles[kind]), kind === 'recent' ? 2 : 1);
   }
   if (!alerted?.mastery) place($('alert'), state.alert);
   if (alerted && !alerted.mastery) drawAlert(alerted); // a comemoração não é redesenhada no meio: recomeçaria

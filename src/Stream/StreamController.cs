@@ -7,7 +7,7 @@ namespace CasualNoMore;
 /// <summary>Leva o que a janela principal já sabe para a moldura do OBS. Não faz nenhuma consulta ao site.</summary>
 public sealed class StreamController : Observable, IDisposable
 {
-    const int MaxRecent = 4;
+    internal const int MaxRecent = 4;
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     readonly Watcher _watcher;
     readonly MainViewModel _model;
@@ -21,6 +21,9 @@ public sealed class StreamController : Observable, IDisposable
     /// <summary>A porta estava ocupada (por exemplo, outra janela do app aberta).</summary>
     public bool Failed => _failed;
     public string Address => StreamServer.Address(Options.Port);
+    internal Game? Game => _watcher.Game;
+    /// <summary>As desbloqueadas nesta live no jogo atual, da mais nova para a mais antiga.</summary>
+    internal IReadOnlyList<(Achievement Achievement, DateTime At)> Recent => _recent.Where(r => Game?.Achievements.ContainsKey(r.Achievement.Id) == true).ToList();
 
     public StreamController(Watcher watcher, MainViewModel model, Settings settings, ImageCache images)
     {
@@ -32,11 +35,13 @@ public sealed class StreamController : Observable, IDisposable
         watcher.Unlocked += OnUnlocked;
         watcher.Mastered += OnMastered;
         Theme.Changed += Publish;
+        _later.Tick += (_, _) => Flush();
         if (Options.Enabled) Start();
     }
 
     public void Dispose()
     {
+        Flush();
         _model.Refreshed -= Publish;
         _watcher.Unlocked -= OnUnlocked;
         _watcher.Mastered -= OnMastered;
@@ -51,12 +56,70 @@ public sealed class StreamController : Observable, IDisposable
         if (on) Start(); else Stop();
     }
 
+    // Arrastar uma cor ou uma barra muda a opção dezenas de vezes por segundo: salva e manda para o OBS no máximo umas 8.
+    readonly DispatcherTimer _later = new() { Interval = TimeSpan.FromMilliseconds(120) };
+
+    /// <summary>O mesmo que <see cref="OptionsChanged"/>, juntando as mudanças muito seguidas.</summary>
+    public void OptionsChanging()
+    {
+        if (!_later.IsEnabled) _later.Start();
+    }
+
+    /// <summary>Aplica o que ainda estava esperando.</summary>
+    public void Flush()
+    {
+        if (_later.IsEnabled) OptionsChanged();
+    }
+
     /// <summary>Aplica e salva as opções da moldura.</summary>
     public void OptionsChanged()
     {
+        _later.Stop();
         _settings.Save();
         _model.EnableHunt(IsRunning && Options.ShowHunting); // também publica
         Publish();
+    }
+
+    // ---------- modelos prontos ----------
+
+    string? _fromModel; // como o último modelo deixou as opções; diferente disso, a pessoa já mexeu
+
+    static string Print(StreamOptions o)
+    {
+        var copy = StreamModels.Copy(o);
+        copy.Enabled = false; // ligar e desligar não conta como mudança
+        return JsonSerializer.Serialize(copy);
+    }
+
+    /// <summary>Dá para voltar ao que havia antes de escolher um modelo.</summary>
+    public bool HasPrevious => _settings.Data.StreamBefore != null;
+
+    /// <summary>Aplica um modelo e guarda o que havia antes. Passar de um modelo para outro, sem mexer em nada, mantém o primeiro guardado.</summary>
+    public void ApplyModel(string id)
+    {
+        Flush();
+        if (_settings.Data.StreamBefore == null || Print(Options) != _fromModel) _settings.Data.StreamBefore = StreamModels.Copy(Options);
+        var next = StreamModels.Copy(_settings.Data.StreamBefore!);
+        StreamModels.Apply(id, next);
+        Replace(next);
+        _fromModel = Print(next);
+    }
+
+    /// <summary>Troca as opções de agora pelas de antes do modelo. De novo, desfaz a troca.</summary>
+    public void SwapPrevious()
+    {
+        Flush();
+        if (_settings.Data.StreamBefore is not { } before) return;
+        _settings.Data.StreamBefore = StreamModels.Copy(Options);
+        _fromModel = null;
+        Replace(before);
+    }
+
+    void Replace(StreamOptions next)
+    {
+        (next.Enabled, next.Port) = (Options.Enabled, Options.Port);
+        _settings.Data.Stream = next;
+        OptionsChanged();
     }
 
     /// <summary>
@@ -81,7 +144,7 @@ public sealed class StreamController : Observable, IDisposable
         if (IsRunning) Server.Alert(Serialize(Celebration(_watcher.Game, test: false)));
     }
 
-    static string Count(int total) => total == 1 ? Lang.T("masteryOne") : Lang.T("masteryCount", total);
+    internal static string Count(int total) => total == 1 ? Lang.T("masteryOne") : Lang.T("masteryCount", total);
 
     object Celebration(Game? game, bool test)
     {
@@ -124,6 +187,7 @@ public sealed class StreamController : Observable, IDisposable
             Server.Alert(Serialize(Describe(a, _watcher.Game?.Players ?? 0, Lang.T(a.Unlocked ? "streamUnlocked" : "streamSoftcore"), unlocked: true)));
         }
         Publish();
+        Raise(nameof(Recent));
     }
 
     void Publish()
@@ -142,6 +206,7 @@ public sealed class StreamController : Observable, IDisposable
             Lang = Lang.Culture.Name,
             Options.Turn, Options.Radius, Options.Opacity,
             Boxes = StreamLayout.Build(Options), Styles = CardStyles.Formats.Keys.ToDictionary(k => k, k => Style(Options.StyleOf(k), colors)),
+            Borders = CardStyles.Spaces.ToDictionary(k => k, k => Edge(Options.SpaceOf(k), colors)),
             Alert = StreamLayout.Alert(Options),
             Colors = new[] { "Ground", "Panel", "Card", "Line", "Ink", "Soft", "Dim", "Accent", "Gold", "GoldSoft", "Danger", "RarityUncommon", "Hover" }
                 .ToDictionary(n => n.ToLowerInvariant(), n => colors[n]),
@@ -170,7 +235,7 @@ public sealed class StreamController : Observable, IDisposable
             },
             Targets = Targets().Select(t => new { t.Kind, About = Describe(t.Achievement, game!.Players, Lang.T("slot_" + t.Kind), unlocked: t.Kind == "last") }),
             Wall = !Options.Wall ? [] : all.OrderBy(a => a.Order).ThenBy(a => a.Id).Select(a => new { On = a.Unlocked, Badge = Image(a, a.Unlocked) }),
-            Recent = _recent.Where(r => all.Any(a => a.Id == r.Achievement.Id)).Take(MaxRecent)
+            Recent = Recent.Take(MaxRecent)
                 .Select(r => new { r.Achievement.Title, Badge = Image(r.Achievement, true), At = Milliseconds(r.At) }),
         });
     }
@@ -192,12 +257,17 @@ public sealed class StreamController : Observable, IDisposable
         return slots.Where(t => t.Achievement != null).Select(t => (t.Kind, t.Achievement!)).ToList();
     }
 
+    static object Edge(SpaceStyle space, IReadOnlyDictionary<string, string> theme) =>
+        new { On = space.Border, Width = CardStyles.Thickness(space), Color = CardStyles.BorderColor(space, theme["Line"], theme["Accent"]) };
+
     static object Style(CardStyle style, IReadOnlyDictionary<string, string> theme)
     {
         var c = CardStyles.Colors(style, theme);
         return new
         {
             style.Format, style.Opacity, style.Outline, style.Border, c.Themed,
+            Width = CardStyles.Thickness(style), Line = CardStyles.BorderColor(style, c.Line, c.Accent),
+            AlertWidth = CardStyles.Thickness(style, alert: true), AlertLine = CardStyles.BorderColor(style, c.Themed ? theme["Gold"] : c.Accent, c.Accent),
             Colors = new { Panel = c.Back, Ink = c.Name, Soft = c.Text, c.Accent, c.Line, c.Edge },
         };
     }

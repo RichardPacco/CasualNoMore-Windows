@@ -92,4 +92,34 @@ public class CardStyleTests
             Assert.Equal(color, ColorPicker.FromHsv(h, s, v));
         }
     }
+
+    [Fact]
+    public void Bordas_antigas_continuam_iguais_e_valores_ruins_sao_corrigidos()
+    {
+        var o = Load("{}"); // configuração de antes da opção: webcam e chat com borda fina, jogo sem
+        Assert.Equal([false, true, true], CardStyles.Spaces.Select(k => o.SpaceOf(k).Border));
+        Assert.All(o.Spaces.Values, s => Assert.Equal((2, "#111111"), (CardStyles.Thickness(s), CardStyles.BorderColor(s, "#111111", "#222222"))));
+
+        o = Load("""{"Spaces":{"webcam":{"Border":false,"BorderWidth":900,"BorderColor":"red;}"},"chat":{"BorderWidth":-4,"BorderColor":"accent"},"outro":{}},"Styles":{"targets":{"BorderWidth":99,"BorderColor":"#00ff7F"}}}""");
+        Assert.Equal((false, CardStyles.MaxBorder, null), (o.SpaceOf("webcam").Border, o.SpaceOf("webcam").BorderWidth, o.SpaceOf("webcam").BorderColor));
+        Assert.Equal((true, 0, "#222222"), (o.SpaceOf("chat").Border, o.SpaceOf("chat").BorderWidth, CardStyles.BorderColor(o.SpaceOf("chat"), "#111111", "#222222")));
+        Assert.False(o.Spaces.ContainsKey("outro"));
+        Assert.Equal((CardStyles.MaxBorder, "#00ff7F"), (o.StyleOf("targets").BorderWidth, o.StyleOf("targets").BorderColor));
+    }
+
+    [Fact]
+    public void Espessura_original_depende_do_formato_e_do_aviso()
+    {
+        Assert.Equal([2, 5, 4], new[] { "panel", "plate", "arcade" }.Select(f => CardStyles.Thickness(new CardStyle { Format = f })));
+        Assert.Equal([4, 5, 4], new[] { "panel", "plate", "arcade" }.Select(f => CardStyles.Thickness(new CardStyle { Format = f }, alert: true)));
+        var style = new CardStyle { Format = "plate", BorderWidth = 12, BorderColor = "#FF0000" };
+        Assert.Equal((12, 12), (CardStyles.Thickness(style), CardStyles.Thickness(style, alert: true)));
+        style.Border = false; // desligada não tira espaço do conteúdo
+        Assert.Equal(5, CardStyles.Thickness(style));
+        var copy = new CardStyle();
+        copy.CopyLook(style);
+        Assert.Equal((false, 12, "#FF0000"), (copy.Border, copy.BorderWidth, copy.BorderColor));
+        style.SetScheme("neon"); // uma combinação nova traz a cor de borda dela
+        Assert.Null(style.BorderColor);
+    }
 }

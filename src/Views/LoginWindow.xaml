@@ -7,10 +7,19 @@
       <local:LanguageSelector x:Name="Languages" DockPanel.Dock="Right" />
       <TextBlock Text="{DynamicResource T_user}" VerticalAlignment="Bottom" />
     </DockPanel>
-    <TextBox x:Name="UserBox" AutomationProperties.Name="{DynamicResource T_user}" />
+    <local:PlainTextBox x:Name="UserBox" AutomationProperties.Name="{DynamicResource T_user}" />
     <TextBlock Text="Web API Key" Margin="0,14,0,6" />
     <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Web API Key" />
-    <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Soft}" Margin="0,12">
+    <!-- abre e fecha a explicação -->
+    <Button x:Name="HelpButton" Style="{StaticResource Tool}" Click="Help_Click" Margin="-10,8,0,0">
+      <StackPanel Orientation="Horizontal">
+        <Path Style="{StaticResource Icon}" Data="M9,5 L16,12 9,19" Stroke="{DynamicResource Accent}" Width="7" Height="11" Margin="0,0,9,0" RenderTransformOrigin="0.5,0.5">
+          <Path.RenderTransform><RotateTransform x:Name="Arrow" /></Path.RenderTransform>
+        </Path>
+        <TextBlock Text="{DynamicResource T_keyHow}" FontSize="13" />
+      </StackPanel>
+    </Button>
+    <TextBlock x:Name="Help" Visibility="Collapsed" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Soft}" Margin="0,4,0,8" AutomationProperties.LiveSetting="Polite">
       <Run Text="{DynamicResource T_keyHelp1}" /><Hyperlink Click="Link_Click" Foreground="{DynamicResource Accent}"><Run Text="{DynamicResource T_keyHelp2}" /></Hyperlink><Run Text="{DynamicResource T_keyHelp3}" />
     </TextBlock>
     <CheckBox x:Name="Remember" Content="{DynamicResource T_remember}" IsChecked="True" />

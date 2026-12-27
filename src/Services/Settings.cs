@@ -25,8 +25,9 @@ public sealed class SettingsData
     /// <summary>Parte da largura das listas que fica com as perdíveis.</summary>
     public double ListSplit { get; set; } = Settings.DefaultSplit;
     public double CommentsWidth { get; set; } = Settings.DefaultComments;
-    public double StreamWidth { get; set; } = Settings.DefaultStream;
     public StreamOptions Stream { get; set; } = new();
+    /// <summary>A moldura de antes do último modelo pronto, para poder voltar.</summary>
+    public StreamOptions? StreamBefore { get; set; }
     /// <summary>A conquista marcada como "caçando agora" em cada jogo.</summary>
     public Dictionary<int, int> Hunting { get; set; } = [];
     public double[]? Bounds { get; set; }
@@ -36,7 +37,7 @@ public sealed class SettingsData
 public sealed class Settings
 {
     public const int DefaultUnlock = 5, DefaultProfile = 60, DefaultFull = 300;
-    public const double DefaultSplit = 0.36, DefaultComments = 350, DefaultStream = 460;
+    public const double DefaultSplit = 0.36, DefaultComments = 350;
     static readonly TimeSpan ListMaxAge = TimeSpan.FromDays(7);
     readonly string _file;
 
@@ -55,21 +56,28 @@ public sealed class Settings
         Data.FullSeconds = Math.Clamp(Data.FullSeconds, 60, 3600);
         Data.ListSplit = Math.Clamp(Data.ListSplit, 0.1, 0.9);
         Data.CommentsWidth = Math.Clamp(Data.CommentsWidth, 200, 2000);
-        Data.StreamWidth = Math.Clamp(Data.StreamWidth, 200, 2000);
         Data.Pins ??= [];
         Data.Stream ??= new();
-        Data.Stream.Custom ??= [];
-        if (!Crowns.All.ContainsKey(Data.Stream.Crown ?? "")) Data.Stream.Crown = Crowns.Default;
-        Data.Stream.Recent ??= Data.Stream.Wide && !Data.Stream.Chat;
-        if (!StreamOptions.CornerRadius.ContainsKey(Data.Stream.Corners ?? "")) Data.Stream.Corners = StreamOptions.DefaultCorners;
-        if (Data.Stream.Slots() == 0) Data.Stream.ShowNext = true;
+        Fix(Data.Stream);
+        if (Data.StreamBefore != null) Fix(Data.StreamBefore);
         Data.Hunting ??= [];
-        if (Data.Stream.Port is < 1024 or > 65535 or StreamOptions.OldPort) Data.Stream.Port = StreamOptions.DefaultPort;
-        if (!StreamOptions.Turns.Contains(Data.Stream.Turn)) Data.Stream.Turn = StreamOptions.DefaultTurn;
-        Data.Stream.Opacity = Math.Clamp(Data.Stream.Opacity, 0, 100);
-        Data.Stream.Styles = CardStyles.Normalize(Data.Stream.Styles, Data.Stream.Opacity);
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
+    }
+
+    /// <summary>Completa o que falta nas opções da moldura e corrige valores inválidos.</summary>
+    static void Fix(StreamOptions o)
+    {
+        o.Custom ??= [];
+        if (!Crowns.All.ContainsKey(o.Crown ?? "")) o.Crown = Crowns.Default;
+        o.Recent ??= o.Wide && !o.Chat;
+        if (!StreamOptions.CornerRadius.ContainsKey(o.Corners ?? "")) o.Corners = StreamOptions.DefaultCorners;
+        if (o.Slots() == 0) o.ShowNext = true;
+        if (o.Port is < 1024 or > 65535 or StreamOptions.OldPort) o.Port = StreamOptions.DefaultPort;
+        if (!StreamOptions.Turns.Contains(o.Turn)) o.Turn = StreamOptions.DefaultTurn;
+        o.Opacity = Math.Clamp(o.Opacity, 0, 100);
+        o.Styles = CardStyles.Normalize(o.Styles, o.Opacity);
+        o.Spaces = CardStyles.NormalizeSpaces(o.Spaces);
     }
 
     public void Save() => Write(_file, Data);

@@ -69,7 +69,7 @@ public class UiTests
         if (shots != null && Environment.GetEnvironmentVariable("CNM_OBS") is { Length: > 0 } part)
         {
             window.Stream.SetEnabled(true);
-            RenderOverlay(window.Stream, watcher, model, settings, site, shots, part.Split('/').Select(int.Parse).ToArray());
+            RenderOverlay(window.Stream, watcher, model, settings, images, site, shots, part.Split('/').Select(int.Parse).ToArray());
             window.Close();
             return;
         }
@@ -115,8 +115,7 @@ public class UiTests
         Assert.Equal((true, "Atualizando..."), (model.IsRefreshing, model.RefreshText));
         Assert.Equal(calls + 3, site.Calls.Count);
         var angle = spin.Angle;
-        Pause(150);
-        if (SystemParameters.ClientAreaAnimation) Assert.NotEqual(angle, spin.Angle);
+        if (SystemParameters.ClientAreaAnimation) Assert.True(Pump(() => spin.Angle != angle, 3000), "o ícone não girou");
         if (shots != null) Save(window, shots, "refreshing");
         gate.SetResult();
         site.Gates.Clear();
@@ -174,11 +173,18 @@ public class UiTests
             model.Comments.Close();
         }
 
-        CheckMastery(window, model, watcher, site, shots);
-        CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
-        CheckSettings(window, model, settings, folder.Path, shots);
-
-        CheckStream(window, watcher, model, settings, site, folder.Path, shots);
+        // CNM_PARTE roda só um dos grupos, para dividir em processos ao mesmo tempo; sem ela, roda tudo
+        var group = Environment.GetEnvironmentVariable("CNM_PARTE");
+        bool Runs(string name) => string.IsNullOrEmpty(group) || group == name;
+        if (Runs("janela"))
+        {
+            CheckMastery(window, model, watcher, site, shots);
+            CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
+            CheckSettings(window, model, settings, folder.Path, shots);
+        }
+        foreach (var language in new[] { "pt", "en" })
+            if (Runs("estudio_" + language)) CheckStudio(window, model, watcher, site, language, shots);
+        if (Runs("moldura")) CheckStream(window, watcher, model, settings, site, folder.Path, shots);
 
         var picker = Show(new GameWindow(watcher.Api, settings, images));
         var games = (ListBox)picker.FindName("Games");
@@ -198,6 +204,33 @@ public class UiTests
         Assert.False(Result(login.TryLoginAsync()));
         Pause(50);
         if (shots != null) Save(login, shots, "login");
+        // sem o X de limpar, inclusive depois de trocar o tema com a janela aberta
+        var user = (TextBox)login.FindName("UserBox");
+        bool ClearShown() { user.Focus(); Pause(50); return FindAll<Button>(user).Any(b => b.IsVisible); }
+        Assert.False(ClearShown());
+        var theme = settings.Data.Background;
+        settings.Data.Background = Theme.IsLight ? "black" : "light";
+        Theme.Sync();
+        Assert.False(ClearShown());
+        if (shots != null) Save(login, shots, "login_outro_tema");
+        settings.Data.Background = theme;
+        Theme.Sync();
+        Pause(50);
+        // a explicação da chave fica atrás do botão, e a janela cresce para ela caber inteira
+        var (help, how) = ((TextBlock)login.FindName("Help"), (Button)login.FindName("HelpButton"));
+        void ToggleHelp() { how.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(50); }
+        Assert.False(help.IsVisible);
+        var closed = login.ActualHeight;
+        foreach (var language in new[] { "pt", "en" })
+        {
+            Lang.Use(language);
+            ToggleHelp();
+            Assert.True(help.IsVisible && login.ActualHeight > closed && LayoutInformation.GetLayoutClip(help) == null);
+            if (shots != null) Save(login, shots, "login_ajuda_" + language);
+            ToggleHelp();
+            Assert.Equal((false, closed), (help.IsVisible, login.ActualHeight));
+        }
+        Lang.Use("pt");
         key.Password = FakeSite.Key;
         Assert.True(Result(login.TryLoginAsync()));
         Assert.Equal(FakeSite.Key, new Settings(folder.Path).Key);
@@ -206,17 +239,14 @@ public class UiTests
     }
 
     /// <summary>
-    /// 720p e 1080p, tela cheia e com a barra de tarefas (40 px), sem painel, com os comentários e com o modo streamer, e com as divisórias no mínimo,
+    /// 720p e 1080p, tela cheia e com a barra de tarefas (40 px), sem painel e com os comentários, e com as divisórias no mínimo,
     /// no padrão e no máximo: nada cortado, nada sobreposto e pelo menos um cartão inteiro em cada lista.
     /// </summary>
     static void CheckLayouts(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string folder, string? shots)
     {
         T Find<T>(string name) => (T)window.FindName(name);
         var (list, side) = (Find<GridSplitter>("ListSplitter"), Find<GridSplitter>("SideSplitter"));
-        site.Games[4] = Enumerable.Range(1, 40).Select(i => FakeSite.Item(i, i % 3 == 0 ? "missable" : "progression",
-            title: i % 2 == 0 ? $"Conquista de nome bem comprido, número {i}" : $"Conquista {i}",
-            description: "Termine a fase sem perder nenhuma vida e sem usar itens de cura, na dificuldade mais alta", points: 10,
-            hardcore: i % 5 == 0 ? "2026-01-01 10:00:00" : null)).ToList();
+        LongGame(site);
         site.Comments[1] = Enumerable.Range(1, 25).Select(i => FakeSite.Comment($"Jogador{i}", "Um comentário de tamanho comum, com uma dica sobre a fase.")).ToList();
         model.HideUnlocked = false;
         _ = watcher.WatchAsync(4);
@@ -226,11 +256,10 @@ public class UiTests
         foreach (var (width, height) in new[] { (1280, 680), (1280, 720), (1920, 1040), (1920, 1080) })
         {
             (window.Width, window.Height) = (width, height);
-            foreach (var panel in new[] { null, "CommentsArea", "StreamArea" })
+            foreach (var panel in new[] { null, "CommentsArea" })
             {
                 var comments = panel == "CommentsArea";
                 if (comments) _ = model.Comments.OpenAsync(model.Rows[0]); else model.Comments.Close();
-                window.ShowStream(panel == "StreamArea");
                 Wait(() => !comments || model.Comments.Items.Count == 10);
                 Pause(60);
                 var name = $"{width}x{height} {panel}";
@@ -251,7 +280,6 @@ public class UiTests
                 }
             }
         }
-        window.ShowStream(false);
         _ = model.Comments.OpenAsync(model.Rows[0]);
         Pause(60);
 
@@ -278,22 +306,125 @@ public class UiTests
         DoubleClick(list);
         model.Comments.Close();
 
-        // o painel do modo streamer tem largura própria
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count is > 0 and < 10);
+    }
+
+    /// <summary>
+    /// O modo streamer em cada aba e com cada item escolhido, da janela mínima a 1080p, em português e inglês:
+    /// nada fora da janela, nada sobreposto, nenhum texto cortado e a prévia sempre inteira e legível.
+    /// </summary>
+    static void CheckStudio(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, string lang, string? shots)
+    {
+        LongGame(site);
+        _ = watcher.WatchAsync(4);
+        Wait(() => model.Rows.Count > 20);
+        var problems = new List<string>();
+        var view = (StreamView)window.FindName("StreamArea");
+        T Part<T>(string name) => (T)view.FindName(name);
+        var language = Lang.Current;
+        // com o seletor de cor da borda aberto, o painel mais cheio
+        foreach (IBorder border in new IBorder[] { window.Stream.Options.SpaceOf("webcam"), window.Stream.Options.StyleOf("progress") }) border.BorderColor = "#FF00AA";
         window.ShowStream(true);
-        Pause(60);
-        Drag(side, -100);
-        Assert.Equal((560.0, (double)Settings.DefaultComments), (new Settings(folder).Data.StreamWidth, new Settings(folder).Data.CommentsWidth));
-        window.Width = window.MinWidth;
-        Pause(60);
-        CheckFits(window, "StreamArea", "janela mínima com modo streamer");
-        if (shots != null) Save(window, shots, "small_stream");
-        window.Width = 1920;
-        Pause(60);
-        DoubleClick(side);
-        Assert.Equal(Settings.DefaultStream, Find<FrameworkElement>("StreamArea").ActualWidth, 1.0);
+        Lang.Use(lang);
+            foreach (var (width, height) in new[] { (1120, 600), (1280, 680), (1280, 720), (1360, 860), (1920, 1040), (1920, 1080) })
+            {
+                (window.Width, window.Height) = (width, height);
+                foreach (var tab in new[] { "TabBuild", "TabLive", "TabObs" })
+                {
+                    Part<RadioButton>(tab).IsChecked = true;
+                    Pause(30);
+                    var items = tab != "TabBuild" ? [""] : new[] { "game", "webcam", "chat", "progress", "targets", "wall", "recent", "alert", "mastery" };
+                    foreach (var kind in items)
+                    {
+                        if (kind != "") Item(view, kind).IsChecked = true;
+                        Pause(30);
+                        var where = $"{lang} {width}x{height} {tab} {kind}";
+                        try { CheckStudioFits(window, view, where); }
+                        catch (Xunit.Sdk.XunitException e) { problems.Add(e.Message); }
+                        if (shots != null && kind is "" or "targets") Save(window, shots, $"estudio_{lang}_{width}x{height}_{tab}");
+                        if (shots != null && lang == "pt" && width == 1360) Save(window, shots, $"item_{tab}_{kind}");
+                    }
+                }
+            }
+        if (shots != null) File.WriteAllLines(Path.Combine(shots, "problemas.txt"), problems.Distinct());
+        Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct().Take(25)));
+        Lang.Use(language);
+        Part<RadioButton>("TabBuild").IsChecked = true;
+        SwitchWindows(window, light: !Theme.IsLight); // com a tela aberta, a prévia acompanha o tema
+        Pause(80);
+        CheckStudioFits(window, view, "outro tema");
+        Assert.Equal(Theme.Colors["Ground"][1..], ((Border)Part<LayoutPreview>("Preview").FindName("Screen")).Background.ToString()[3..]);
+        if (shots != null)
+        {
+            Save(window, shots, "tema_montar");
+            Item(view, "mastery").IsChecked = true; Pause(50); Save(window, shots, "tema_masterizacao");
+            Part<RadioButton>("TabLive").IsChecked = true; Pause(50); Save(window, shots, "tema_ao_vivo");
+            Part<RadioButton>("TabObs").IsChecked = true; Pause(50); Save(window, shots, "tema_obs");
+            Part<RadioButton>("TabBuild").IsChecked = true;
+        }
+        SwitchWindows(window, light: !Theme.IsLight);
+        foreach (IBorder border in new IBorder[] { window.Stream.Options.SpaceOf("webcam"), window.Stream.Options.StyleOf("progress") }) border.BorderColor = null;
+        Item(view, "targets").IsChecked = true;
         window.ShowStream(false);
         _ = watcher.WatchAsync(1);
         Wait(() => model.Rows.Count is > 0 and < 10);
+    }
+
+    /// <summary>O jogo 4: 40 conquistas, com nomes e descrições compridos.</summary>
+    static void LongGame(FakeSite site) =>
+        site.Games[4] = Enumerable.Range(1, 40).Select(i => FakeSite.Item(i, i % 3 == 0 ? "missable" : "progression",
+            title: i % 2 == 0 ? $"Conquista de nome bem comprido, número {i}" : $"Conquista {i}",
+            description: "Termine a fase sem perder nenhuma vida e sem usar itens de cura, na dificuldade mais alta", points: 10,
+            hardcore: i % 5 == 0 ? "2026-01-01 10:00:00" : null)).ToList();
+
+    static RadioButton Item(StreamView view, string kind) => FindAll<RadioButton>((DependencyObject)view.FindName("ListArea")).Single(r => r.Name == "Item_" + kind);
+
+    static void CheckStudioFits(MainWindow window, StreamView view, string where)
+    {
+        var root = (FrameworkElement)window.Content;
+        Rect Area(FrameworkElement e) => e.TransformToAncestor(root).TransformBounds(new Rect(e.RenderSize));
+        var screen = Area(view);
+        var controls = FindAll<FrameworkElement>(view).Where(c => c.IsVisible && (c is ButtonBase or TextBox or Slider && ((Control)c).TemplatedParent == null || c is LayoutPreview)).ToList();
+        var seen = new List<(FrameworkElement Control, Rect Area)>();
+        foreach (var control in controls)
+        {
+            var area = Area(control);
+            FrameworkElement? scroll = Parent<ScrollViewer>(control);
+            var room = scroll == null ? screen : Area(scroll);
+            Assert.True(area.Left >= room.Left - 0.5 && area.Right <= room.Right + 0.5, $"{where}: {control} {control.Name} cortado na largura ({area} em {room})");
+            if (scroll == null) Assert.True(area.Top >= room.Top - 0.5 && area.Bottom <= room.Bottom + 0.5, $"{where}: {control} {control.Name} cortado na altura ({area} em {room})");
+            // o interruptor fica por cima da linha do item, de propósito
+            if (scroll == null)
+            {
+                foreach (var (other, taken) in seen)
+                {
+                    var both = Rect.Intersect(area, taken);
+                    Assert.True(both.IsEmpty || both.Width < 1 || both.Height < 1, $"{where}: {control} {control.Name} por cima de {other} {other.Name}");
+                }
+                seen.Add((control, area));
+            }
+            if (control is not ButtonBase) continue;
+            foreach (var text in FindAll<TextBlock>(control).Where(t => t.IsVisible))
+            {
+                Assert.True(LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
+                text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Assert.True(Area(text).Width <= area.Width - 4 && text.DesiredSize.Width <= area.Width - 4, $"{where}: \"{text.Text}\" não cabe no botão");
+                text.InvalidateMeasure();
+            }
+        }
+        // títulos e avisos fora das listas também aparecem inteiros
+        foreach (var text in FindAll<TextBlock>(view).Where(t => t.IsVisible && t.Text != "" && t.TextTrimming == TextTrimming.None && Parent<LayoutPreview>(t) == null))
+            Assert.True(LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
+        var preview = FindAll<LayoutPreview>(view).Single(p => p.IsVisible);
+        Assert.True(Area(preview).Width >= 380 && Math.Abs(Area(preview).Width / Area(preview).Height - 16 / 9.0) < 0.6, $"{where}: prévia com {Area(preview)}");
+        Pause(20);
+    }
+
+    static T? Parent<T>(DependencyObject e) where T : DependencyObject
+    {
+        for (var up = VisualTreeHelper.GetParent(e); up != null; up = VisualTreeHelper.GetParent(up)) if (up is T found) return found;
+        return null;
     }
 
     /// <summary>A última conquista que faltava abre a comemoração; ela some pelo X, sozinha ou ao trocar de jogo.</summary>
@@ -375,23 +506,6 @@ public class UiTests
             Assert.True(Area(Get(left)).Right <= Area(Get(right)).Left + 0.5, $"{where}: {left} por cima de {right}");
         Apart("MissableArea", "RowsArea");
         if (panel != null) Apart("RowsArea", panel);
-        if (panel == "StreamArea")
-        {
-            var stream = Get(panel);
-            var scroll = Area((FrameworkElement)stream.FindName("Scroll"));
-            foreach (var control in FindAll<Control>(stream).Where(c => c.IsVisible && c is ButtonBase or TextBox or Slider && c.TemplatedParent == null))
-            {
-                Assert.True(Area(control).Left >= scroll.Left - 0.5 && Area(control).Right <= scroll.Right + 0.5, $"{where}: {control} cortado");
-                foreach (var text in FindAll<TextBlock>(control).Where(t => t.IsVisible))
-                {
-                    text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                    Assert.True(control is TextBox || Area(text).Width <= Area(control).Width - 4, $"{where}: \"{text.Text}\" não cabe no botão");
-                    Assert.True(LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
-                    text.InvalidateMeasure();
-                }
-            }
-            Pause(20);
-        }
         Assert.True(!Area(Get("Tabs")).IntersectsWith(Area(Get("FilterArea"))) || Area(Get("Tabs")).Right <= Area(Get("FilterArea")).Left + 0.5
             || Area(Get("Tabs")).Bottom <= Area(Get("FilterArea")).Top + 0.5, $"{where}: abas sobre o filtro");
         Assert.True(Get("FilterArea").ActualWidth >= 120, $"{where}: filtro com {Get("FilterArea").ActualWidth}");
@@ -423,102 +537,326 @@ public class UiTests
     static void CheckStream(MainWindow window, Watcher watcher, MainViewModel model, Settings settings, FakeSite site, string folder, string? shots)
     {
         var stream = window.Stream;
-        var panel = (StreamPanel)window.FindName("StreamArea");
-        T Find<T>(string name) => (T)panel.FindName(name);
-        void Press(string name)
+        var view = (StreamView)window.FindName("StreamArea");
+        var home = (FrameworkElement)window.FindName("Home");
+        T Find<T>(string name) => (T)view.FindName(name);
+        void Click(ButtonBase button)
         {
-            var button = Find<ButtonBase>(name);
-            if (button is CheckBox box) box.IsChecked = box.IsChecked != true;
+            Assert.True(button.IsVisible && button.IsEnabled, $"{button.Name} fora de alcance");
+            if (button is ToggleButton toggle) toggle.IsChecked = button is RadioButton || toggle.IsChecked != true;
             button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pause(15);
         }
+        void Press(string name) => Click(Find<ButtonBase>(name));
+        void Switch(string kind) => Click(FindAll<CheckBox>(view).Single(c => c.Name == "Show_" + kind));
+        void Choose(string kind) { Item(view, kind).IsChecked = true; Pause(15); }
+        StreamOptions Saved() => new Settings(folder).Data.Stream;
         (window.Width, window.Height) = (1360, 860);
-        // Abre dentro da principal, sem outra janela
-        void PressMain()
+        void Enter()
         {
             ((Button)window.FindName("StreamButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Pause(60);
         }
+
+        // Ocupa a janela toda, sem abrir outra; Esc e o botão voltam, com os comentários como estavam
         var windows = Application.Current.Windows.Count;
-        Assert.False(panel.IsVisible);
-        PressMain();
-        Assert.Equal((true, windows), (panel.IsVisible, Application.Current.Windows.Count));
-        // Os comentários tomam o lugar e, ao fechar, o painel volta; Esc de novo fecha o painel
+        Assert.False(view.IsVisible);
         _ = model.Comments.OpenAsync(model.Rows[0]);
-        Pause(100);
-        Assert.False(panel.IsVisible);
+        Pause(60);
+        Enter();
+        Assert.Equal((true, false, windows), (view.IsVisible, home.IsVisible, Application.Current.Windows.Count));
+        Assert.True(Find<Button>("Back").IsFocused);
         Escape(window);
-        Assert.Equal((true, false), (panel.IsVisible, model.Comments.IsOpen));
-        _ = model.Comments.OpenAsync(model.Rows[0]);
-        Pause(100);
-        PressMain(); // o botão também traz o painel de volta
-        Assert.Equal((true, false), (panel.IsVisible, model.Comments.IsOpen));
+        Assert.Equal((false, true, true), (view.IsVisible, home.IsVisible, model.Comments.IsOpen));
         Escape(window);
-        Assert.False(panel.IsVisible);
-        PressMain();
-        PressMain();
-        Assert.False(panel.IsVisible);
-        PressMain();
-        // Troca de idioma com o painel aberto
+        Assert.False(model.Comments.IsOpen);
+        // o que mudou com a tela fechada já aparece ao abrir
+        (stream.Options.Wide, stream.Options.Chat) = (false, false);
+        stream.OptionsChanged();
+        Enter();
+        Assert.Equal((StreamLayout.Build(stream.Options)[0], true), (Find<LayoutPreview>("Preview").All[0].Box, Find<RadioButton>("Tall").IsChecked == true));
+        (stream.Options.Wide, stream.Options.Chat) = (true, true);
+        stream.OptionsChanged();
+        Press("Back");
+        Assert.False(view.IsVisible);
+        Enter();
+
+        // Desligado: a prévia funciona, os testes não
         Lang.Use("pt");
-        Assert.StartsWith("Desligado", Find<TextBlock>("Status").Text);
+        Assert.Equal("Desligado", Find<TextBlock>("State").Text);
         Lang.Use("en");
-        Assert.False(Find<TextBlock>("Status").Text.StartsWith("Desligado"));
-        Assert.False(Find<Button>("Test").IsEnabled);
+        Assert.Equal("Off", Find<TextBlock>("State").Text);
+        Assert.False(Find<Button>("Test").IsEnabled || Find<Button>("LiveTest").IsEnabled || Find<Button>("Open").IsEnabled);
         Press("Toggle");
-        Assert.True(stream.IsRunning && settings.Data.Stream.Enabled && Find<Button>("Test").IsEnabled);
-        foreach (var name in new[] { "Tall", "CamTall", "ChatOff", "WallOn", "RecentOn", "CornerRounder", "MasteryFull", "CoverGame", "Turn10", "ShowNext", "ShowMissable", "ShowHunting" }) Press(name);
-        var o = new Settings(folder).Data.Stream;
+        Assert.True(stream.IsRunning && settings.Data.Stream.Enabled && Find<Button>("Test").IsEnabled && Find<Button>("LiveTestMastery").IsEnabled);
+
+        // A lista: cada item mostra só as opções dele, e o interruptor tira ou põe na moldura
+        string[] panels = ["SpacePanel", "TargetsPanel", "Look", "AlertPanel", "MasteryPanel"];
+        void Shows(string kind, params string[] expected)
+        {
+            Choose(kind);
+            Assert.Equal(expected, panels.Where(p => Find<UIElement>(p).IsVisible));
+        }
+        Shows("game", "SpacePanel"); Shows("chat", "SpacePanel"); Shows("progress", "Look"); Shows("targets", "TargetsPanel", "Look");
+        Shows("alert", "AlertPanel"); Shows("mastery", "MasteryPanel"); Shows("webcam", "SpacePanel");
+        Assert.True(Find<UIElement>("CamPanel").IsVisible && Find<UIElement>("SpaceSizes").IsVisible && !Find<UIElement>("OffNote").IsVisible);
+        Switch("webcam");
+        Assert.True(!Saved().Webcam && Find<UIElement>("OffNote").IsVisible && !Find<UIElement>("SpaceSizes").IsVisible);
+        Choose("progress");
+        Switch("webcam"); // voltar a mostrar já escolhe o item
+        Assert.Equal((true, "webcam", "webcam"), (Saved().Webcam, view.Kind, Find<LayoutPreview>("Preview").Selected));
+        Press("CamTall");
+        Switch("chat"); Switch("wall"); Switch("recent");
+        foreach (var name in new[] { "Tall", "CornerRounder" }) Press(name);
+        var o = Saved();
         Assert.Equal((false, true, false, false, true, true, "rounder"), (o.Wide, o.Webcam, o.WebcamWide, o.Chat, o.Wall, o.Recent, o.Corners));
-        Pause(20);
-        Assert.True(o.FullMastery && o.MasteryOnGame && Find<UIElement>("MasteryCover").IsVisible && Find<Button>("TestMastery").IsEnabled);
-        Assert.False(Find<UIElement>("CornerHint").IsVisible);
-        Find<Slider>("OpacityBar").Value = 45;
-        Assert.Equal((10, 45, "45%"), (new Settings(folder).Data.Stream.Turn, new Settings(folder).Data.Stream.Opacity, Find<TextBlock>("OpacityText").Text));
-        Pause(20);
-        Assert.True(Find<UIElement>("CornerHint").IsVisible); // moldura transparente não arredonda o jogo
-        Find<Slider>("OpacityBar").Value = 100;
-        // desmarcar a última não vale: sempre sobra uma
-        Assert.Equal((false, false, true, false), (o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast));
-        Assert.True(Find<CheckBox>("ShowHunting").IsChecked);
-        Assert.Contains("1376 × 1032", Find<TextBlock>("Sizes").Text); // 1080p
-        Assert.Contains("1835 × 1376", Find<TextBlock>("Sizes").Text); // 1440p
-        Assert.Equal(StreamLayout.Build(o), Find<ItemsControl>("Preview").Items.Cast<StreamPanel.Area>().Select(a => a.Box));
-        foreach (var name in new[] { "CamOff", "Wide", "CamWide", "ChatOn", "WallOff", "RecentOff", "CornerRound", "CoverAll", "MasteryFrame", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
-        Pause(150);
+        Assert.Equal(StreamLayout.Build(o), Find<LayoutPreview>("Preview").All.Select(a => a.Box));
+
+        Choose("mastery");
+        Press("MasteryFull"); Press("CoverGame");
+        Assert.True(Saved().FullMastery && Saved().MasteryOnGame && Find<UIElement>("MasteryCover").IsVisible);
         var crowns = Find<UniformGrid>("CrownList").Children.OfType<RadioButton>().ToList();
         Assert.Equal(["classic", "pixel", "faceted", "coin"], crowns.Select(b => (string)b.Tag));
         Assert.True(crowns[0].IsChecked);
-        crowns[1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.Equal(("pixel", true), (new Settings(folder).Data.Stream.Crown, crowns[1].IsChecked == true));
-        crowns[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        CheckDrag(window, panel, stream, folder, shots);
-        CheckStyle(window, panel, stream, folder, shots);
+        Click(crowns[1]);
+        Assert.Equal(("pixel", true), (Saved().Crown, crowns[1].IsChecked == true));
+        Click(crowns[0]);
+        Press("CoverAll"); Press("MasteryFrame");
+
+        // desmarcar a última não vale: sempre sobra uma
+        Choose("targets");
+        foreach (var name in new[] { "Turn10", "ShowNext", "ShowMissable", "ShowHunting" }) Press(name);
+        o = Saved();
+        Assert.Equal((10, false, false, true, false), (o.Turn, o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast));
+        Assert.True(Find<CheckBox>("ShowHunting").IsChecked);
+
+        Assert.False(Find<UIElement>("CornerHint").IsVisible);
+        Find<Slider>("OpacityBar").Value = 45;
+        Pause(20);
+        Assert.Equal((45, "45%", true), (Saved().Opacity, Find<TextBlock>("OpacityText").Text, Find<UIElement>("CornerHint").IsVisible)); // moldura transparente não arredonda o jogo
+        Find<Slider>("OpacityBar").Value = 100;
+
+        // OBS: medidas nas duas telas e fontes conectadas
+        Find<RadioButton>("TabObs").IsChecked = true;
+        Pause(20);
+        string Table() => string.Join("|", Find<Grid>("SizeTable").Children.OfType<TextBlock>().Select(t => t.Text));
+        Assert.Contains("Game|1376 × 1032|24, 24", Table());
+        Press("Size1440");
+        Assert.Contains("Game|1835 × 1376|32, 32", Table());
+        Press("Size1080");
+        Assert.Equal(("No source connected", stream.Address), (Find<TextBlock>("LinkTitle").Text, Find<TextBox>("Address").Text));
+        using (var http = new System.Net.Http.HttpClient())
+        {
+            var source = http.GetAsync(stream.Address + "events", System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+            Wait(() => Find<TextBlock>("LinkTitle").Text == "1 source connected");
+            if (shots != null) { Lang.Use("pt"); Pause(30); Save(window, shots, "obs_conectado"); Lang.Use("en"); }
+            Result(source).Dispose();
+        }
+
+        // Ao vivo: filtrar e escolher a caçada, que passa a aparecer mesmo se estava fora do card
+        Find<RadioButton>("TabLive").IsChecked = true;
+        stream.Options.ShowNext = true;
+        stream.Options.ShowHunting = false;
+        stream.OptionsChanged();
+        Pause(50);
+        var list = Find<ItemsControl>("HuntList");
+        Assert.Equal(model.Locked.Select(i => i.Id), list.Items.Cast<AchievementItem>().Select(i => i.Id));
+        Assert.Contains(list.Items.Cast<AchievementItem>(), i => i.Missable);
+        Find<TextBox>("HuntFilter").Text = "TORRE";
+        Pause(50);
+        var tower = Assert.Single(list.Items.Cast<AchievementItem>());
+        Click(UiTests.Find<Button>(list, b => b.Name == "Pick"));
+        Assert.True(tower.IsHunting && Saved().ShowHunting);
+        Assert.Contains(stream.Targets(), t => t.Kind == "hunting" && t.Achievement.Id == tower.Id);
+        Find<TextBox>("HuntFilter").Text = "nada disso";
+        Pause(20);
+        Assert.Equal("No achievements match the filter.", Find<TextBlock>("NoHunt").Text);
+        Find<TextBox>("HuntFilter").Text = "";
+        Pause(50);
+        // um desbloqueio com a tela aberta: entra na lista da live, e o aviso do app aparece aqui
+        site.Games[1][7]["DateEarnedHardcore"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+        _ = watcher.RefreshAsync();
+        Wait(() => stream.Recent.Count == 1);
+        Pause(80);
+        Assert.Equal(("A torre", "just now"), (Find<ItemsControl>("Unlocks").Items.Cast<StreamView.Unlock>().Single().Title, Find<ItemsControl>("Unlocks").Items.Cast<StreamView.Unlock>().Single().When));
+        Assert.Contains(FindAll<TextBlock>(view), t => t.IsVisible && t.Text == model.Banner && t.Text.Contains("A torre"));
+        Assert.DoesNotContain(list.Items.Cast<AchievementItem>(), i => i.Id == tower.Id);
+        if (shots != null) { Lang.Use("pt"); Pause(200); Save(window, shots, "ao_vivo_desbloqueio"); Lang.Use("en"); }
+        model.HideBanner();
+        site.Games[1][7]["DateEarnedHardcore"] = null;
+        _ = watcher.RefreshAsync();
+        Wait(() => model.Locked.Any(i => i.Id == tower.Id));
+        if (model.Locked.First(i => i.Id == tower.Id).IsHunting) model.ToggleHunt(model.Locked.First(i => i.Id == tower.Id));
+
+        Find<RadioButton>("TabBuild").IsChecked = true;
+        settings.Data.Stream = new() { Enabled = true, Port = stream.Options.Port };
+        stream.OptionsChanged();
+        Pause(100);
+        if (shots != null) // a imagem do README
+        {
+            Lang.Use("pt");
+            var theme = settings.Data.Background;
+            settings.Data.Background = "black";
+            Theme.Sync();
+            Pause(200);
+            stream.Options.Wall = true;
+            stream.OptionsChanged();
+            Item(view, "targets").IsChecked = true;
+            Pause(300);
+            Save(window, shots, "streamer");
+            stream.Options.Wall = false;
+            stream.OptionsChanged();
+            settings.Data.Background = theme;
+            Theme.Sync();
+            Lang.Use("en");
+            Pause(100);
+        }
+        CheckDrag(window, view, stream, folder, shots);
+        CheckStyle(window, view, stream, folder, shots);
+        CheckBorders(window, view, stream, folder, shots);
+        CheckModels(window, view, stream, folder, shots);
         if (shots != null)
         {
-            Save(window, shots, "stream");
+            window.ShowStream(false);
             model.ToggleHunt(model.Rows[0]);
             Pause(200);
             Save(window, shots, "mira");
             model.ToggleHunt(model.Rows[0]);
+            window.ShowStream(true);
         }
-        // Fechar o painel não desliga a moldura no OBS
-        UiTests.Find<Button>(panel, b => b.Name == "" && b.TemplatedParent == null).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Pause(60);
-        Assert.Equal((false, true), (panel.IsVisible, stream.IsRunning));
-        PressMain();
+        // Voltar às conquistas não desliga a moldura no OBS
+        Press("Back");
+        Assert.Equal((false, true), (view.IsVisible, stream.IsRunning));
+        Enter();
         Press("Toggle");
         Assert.False(stream.IsRunning);
         window.ShowStream(false);
     }
 
+    /// <summary>A borda de cada área: tirar, engrossar, trocar a cor e copiar para todas.</summary>
+    static void CheckBorders(MainWindow window, StreamView view, StreamController stream, string folder, string? shots)
+    {
+        var (preview, edge, look) = ((LayoutPreview)view.FindName("Preview"), (BorderEditor)view.FindName("SpaceEdge"), (StyleEditor)view.FindName("Look"));
+        void Press(BorderEditor editor, string name)
+        {
+            var button = (ToggleButton)editor.FindName(name);
+            Assert.True(button.IsVisible, name);
+            button.IsChecked = button is RadioButton || button.IsChecked != true;
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pause(15);
+        }
+        SpaceStyle Saved(string kind) => new Settings(folder).Data.Stream.SpaceOf(kind);
+        Border Drawn(string kind) => (Border)preview.All.Single(a => a.Kind == kind).Drawing!;
+        string Color(string kind) => ((SolidColorBrush)Drawn(kind).BorderBrush).Color.ToString()[3..];
+
+        Item(view, "webcam").IsChecked = true;
+        Pause(15);
+        Assert.Equal((2.0, 2.0, 0.0), (Drawn("webcam").BorderThickness.Left, Drawn("chat").BorderThickness.Left, Drawn("game").BorderThickness.Left));
+        Press(edge, "On");
+        Assert.Equal((false, true, 0.0, false), (Saved("webcam").Border, Saved("chat").Border, Drawn("webcam").BorderThickness.Left, ((UIElement)edge.FindName("Details")).IsVisible));
+        Press(edge, "On");
+
+        // espessura e cor: a prévia muda na hora; várias mudanças seguidas são salvas juntas
+        ((Slider)edge.FindName("WidthBar")).Value = 9;
+        ((Slider)edge.FindName("WidthBar")).Value = 10;
+        Assert.Equal((10.0, "10 px"), (Drawn("webcam").BorderThickness.Left, ((TextBlock)edge.FindName("WidthText")).Text));
+        Wait(() => Saved("webcam").BorderWidth == 10);
+        Press(edge, "Accent");
+        Assert.Equal(("accent", Theme.Colors["Accent"][1..]), (Saved("webcam").BorderColor, Color("webcam")));
+        Press(edge, "Custom"); // começa pela cor que já estava
+        Assert.Equal(Theme.Colors["Accent"][1..], Color("webcam"));
+        var picker = (ColorPicker)edge.FindName("Picker");
+        Pause(20);
+        Assert.True(picker.IsVisible);
+        ((TextBox)picker.FindName("Code")).Text = "#FF2E88";
+        Assert.Equal("FF2E88", Color("webcam"));
+        Wait(() => Saved("webcam").BorderColor == "#FF2E88");
+        Assert.Null(Saved("chat").BorderColor);
+        if (shots != null) { Lang.Use("pt"); Pause(60); Save(window, shots, "borda_webcam"); Lang.Use("en"); }
+
+        // num card, dentro do estilo dele
+        Item(view, "progress").IsChecked = true;
+        Pause(20);
+        var card = (BorderEditor)look.FindName("Edge");
+        Assert.False(edge.IsVisible);
+        Press(card, "On");
+        Assert.Equal((false, "00FFFFFF"), (new Settings(folder).Data.Stream.StyleOf("progress").Border, ((SolidColorBrush)Drawn("progress").BorderBrush).Color.ToString()[1..]));
+        Press(card, "On");
+        ((Slider)card.FindName("WidthBar")).Value = 7;
+        Assert.Equal(7.0, Drawn("progress").BorderThickness.Left);
+
+        // e a da webcam em todas as áreas
+        Item(view, "webcam").IsChecked = true;
+        Pause(20);
+        // a do aviso segue a do card de conquistas, e o que ele cobre some quando é transparente
+        stream.Options.StyleOf("targets").SetBackground(0);
+        stream.OptionsChanged();
+        Item(view, "alert").IsChecked = true;
+        Pause(20);
+        Assert.Equal([true, true, true, false, false], preview.All.Select(a => a.Drawing!.Visibility == Visibility.Visible));
+        Item(view, "webcam").IsChecked = true;
+        Pause(20);
+        Assert.All(preview.All, a => Assert.Equal(Visibility.Visible, a.Drawing!.Visibility));
+        stream.Options.StyleOf("targets").SetBackground(100);
+        ((Button)view.FindName("BorderAll")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Pause(30);
+        Assert.All(preview.All, a => Assert.Equal((10.0, "FF2E88"), (Drawn(a.Kind).BorderThickness.Left, Color(a.Kind))));
+        if (shots != null) { Lang.Use("pt"); Pause(60); Save(window, shots, "borda_todas"); Lang.Use("en"); }
+        foreach (var kind in CardStyles.Spaces) stream.Options.Spaces[kind] = CardStyles.DefaultSpace(kind);
+        foreach (var kind in CardStyles.Formats.Keys) stream.Options.Styles[kind] = CardStyles.Default(kind);
+        stream.OptionsChanged();
+        Item(view, "targets").IsChecked = true;
+        Pause(20);
+    }
+
+    /// <summary>Um modelo muda as áreas e o visual, e sempre dá para voltar ao que havia antes.</summary>
+    static void CheckModels(MainWindow window, StreamView view, StreamController stream, string folder, string? shots)
+    {
+        var previous = (Button)view.FindName("Previous");
+        void Pick(string id) { FindAll<Button>(view).Single(b => b.Name == "Model_" + id).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(30); }
+        void Back() { previous.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(30); }
+        string Now() => System.Text.Json.JsonSerializer.Serialize(new Settings(folder).Data.Stream);
+        Assert.False(previous.IsVisible);
+        var o = stream.Options;
+        StreamLayout.Keep(o, new("game", 200, 100, 960, 540));
+        o.StyleOf("targets").SetScheme("neon");
+        o.Crown = "pixel";
+        stream.OptionsChanged();
+        var mine = Now();
+        foreach (var id in StreamModels.All)
+        {
+            Pick(id);
+            Assert.NotEqual(mine, Now());
+            Assert.Equal(("pixel", true, o.Port), (stream.Options.Crown, stream.Options.Enabled, stream.Options.Port));
+            Assert.Equal(id == "retro" ? "score" : "neon", stream.Options.StyleOf("targets").Scheme); // passar pelo Retrô não deixa as cores dele no próximo
+            if (shots != null) { Lang.Use("pt"); Pause(80); Save(window, shots, "modelo_" + id); Lang.Use("en"); }
+        }
+        Assert.True(previous.IsVisible);
+        Back();
+        Assert.Equal(mine, Now());
+        Back(); // de novo desfaz a volta
+        Assert.Equal("strip", stream.Options.StyleOf("targets").Format);
+        Back();
+        // mexer num modelo e escolher outro: o que volta é o modelo mexido
+        Pick("retro");
+        stream.Options.Turn = 10;
+        stream.OptionsChanged();
+        Pick("full");
+        Assert.Equal((10, new StreamBox("game", 0, 0, 1920, 1080)), (stream.Options.Turn, StreamLayout.Build(stream.Options)[0] with { Scale = 1 }));
+        Back();
+        Assert.Equal((false, 10), (stream.Options.Wide, stream.Options.Turn));
+        Assert.NotNull(new Settings(folder).Data.StreamBefore); // vale também depois de fechar o app
+    }
+
     /// <summary>Esticar, diminuir e mover na prévia, com o mouse e com o teclado.</summary>
-    static void CheckDrag(MainWindow window, StreamPanel panel, StreamController stream, string folder, string? shots)
+    static void CheckDrag(MainWindow window, StreamView view, StreamController stream, string folder, string? shots)
     {
         var o = stream.Options;
-        var restore = (Button)panel.FindName("Restore");
-        var hint = (TextBlock)panel.FindName("DragHint");
+        var restore = (Button)view.FindName("Restore");
+        var hint = (TextBlock)view.FindName("DragHint");
+        var panel = (LayoutPreview)view.FindName("Preview");
         StreamBox Box(string kind) => StreamLayout.Build(o).Single(b => b.Kind == kind);
-        StreamPanel.Area Area(string kind) => ((ItemsControl)panel.FindName("Preview")).Items.Cast<StreamPanel.Area>().Single(a => a.Kind == kind);
+        LayoutPreview.Area Area(string kind) => panel.All.Single(a => a.Kind == kind);
         void Drag(Point from, double dx, double dy)
         {
             Assert.True(panel.Hold(from));
@@ -538,7 +876,7 @@ public class UiTests
         Assert.Null(panel.At(new(5, 5)).Area);
 
         // os eventos do mouse, a partir da área, como num arraste de verdade
-        var preview = (ItemsControl)panel.FindName("Preview");
+        var preview = (ItemsControl)panel.FindName("Areas");
         var pointer = panel.PointerAt;
         void Send(RoutedEvent routed, double x, double y)
         {
@@ -608,14 +946,16 @@ public class UiTests
         Pause(30);
         Assert.False(restore.IsVisible || StreamLayout.IsCustom(o));
         Assert.Equal(card, Area("targets").Box);
+        // a prévia só de leitura não pega o arraste nem o foco
+        Assert.False(((LayoutPreview)view.FindName("LivePreview")).Editable);
         Assert.False(StreamLayout.IsCustom(new Settings(folder).Data.Stream));
         Assert.NotEqual("", tip);
     }
 
     /// <summary>Formato, fundo e cores do card escolhido na prévia.</summary>
-    static void CheckStyle(MainWindow window, StreamPanel panel, StreamController stream, string folder, string? shots)
+    static void CheckStyle(MainWindow window, StreamView view, StreamController stream, string folder, string? shots)
     {
-        var look = (StyleEditor)panel.FindName("Look");
+        var (look, panel) = ((StyleEditor)view.FindName("Look"), (LayoutPreview)view.FindName("Preview"));
         var o = stream.Options;
         T Part<T>(string name) => (T)look.FindName(name);
         void Press(ButtonBase button)
@@ -631,14 +971,15 @@ public class UiTests
             panel.Release();
         }
         CardStyle Saved(string kind) => new Settings(folder).Data.Stream.StyleOf(kind);
-        StreamPanel.Area Area(string kind) => ((ItemsControl)panel.FindName("Preview")).Items.Cast<StreamPanel.Area>().Single(a => a.Kind == kind);
+        LayoutPreview.Area Area(string kind) => panel.All.Single(a => a.Kind == kind);
 
         Select("progress");
         Assert.Equal(("progress", true, false), (look.Kind, Area("progress").Selected, Area("targets").Selected));
         Assert.Equal(["bar", "blocks", "ring", "score"], Part<UniformGrid>("Formats").Children.OfType<RadioButton>().Select(b => (string)b.Tag));
         Pick("Formats", "ring");
-        Select("game"); // um espaço não tem estilo: continua no mesmo card
-        Assert.Equal("progress", look.Kind);
+        Select("game"); // um espaço não tem estilo: o editor sai
+        Pause(20);
+        Assert.Equal(("game", false), (view.Kind, look.IsVisible));
         Select("targets");
         Pick("Formats", "plate");
         Assert.Equal(("ring", "plate"), (Saved("progress").Format, Saved("targets").Format));
@@ -674,14 +1015,12 @@ public class UiTests
         if (shots != null)
         {
             Lang.Use("pt");
-            window.Height = 1240;
             Pause(100);
             Save(window, shots, "estilo");
-            ((ScrollViewer)panel.FindName("Scroll")).ScrollToEnd();
+            ((ScrollViewer)view.FindName("Scroll")).ScrollToEnd();
             Pause(100);
             Save(window, shots, "opcoes");
-            ((ScrollViewer)panel.FindName("Scroll")).ScrollToTop();
-            window.Height = 860;
+            ((ScrollViewer)view.FindName("Scroll")).ScrollToTop();
             Lang.Use("en");
         }
 
@@ -691,22 +1030,36 @@ public class UiTests
         Assert.Equal(("panel", "app", null, 100), (Saved("targets").Format, Saved("targets").Scheme, Saved("targets").Name, Saved("targets").Opacity));
         Assert.Equal("neon", Saved("progress").Scheme); // só o card selecionado
 
-        // a grade entra na prévia e, ao sair, o editor volta para um card que existe
-        var wallOn = (RadioButton)panel.FindName("WallOn");
-        wallOn.IsChecked = true;
-        wallOn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        // a grade entra na prévia e só tem um formato
+        o.Wall = true;
+        stream.OptionsChanged();
         Select("wall");
         Pause(30);
-        Assert.Equal((true, "wall", false), (Saved("wall") != null && new Settings(folder).Data.Stream.Wall, look.Kind, Part<UIElement>("FormatArea").IsVisible));
-        ((RadioButton)panel.FindName("WallOff")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.Equal("targets", look.Kind);
+        Assert.Equal((true, "wall", false), (new Settings(folder).Data.Stream.Wall, look.Kind, Part<UIElement>("FormatArea").IsVisible));
+        o.Wall = false;
+        Select("targets");
         foreach (var kind in CardStyles.Formats.Keys) o.Styles[kind] = CardStyles.Default(kind);
         stream.OptionsChanged();
         Lang.Use("pt"); Lang.Use("en");
     }
 
+    /// <summary>A mesma moldura na prévia do app, para comparar com a página.</summary>
+    static void SavePreview(StreamController stream, LayoutPreview preview, string shots, string name)
+    {
+        preview.Refresh();
+        var size = new Size(preview.Width, preview.Height);
+        preview.Measure(size);
+        preview.Arrange(new(size));
+        preview.UpdateLayout();
+        var image = new System.Windows.Media.Imaging.RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+        image.Render(preview);
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(image) } };
+        using var file = File.Create(Path.Combine(shots, $"obs_{name}_previa.png"));
+        png.Save(file);
+    }
+
     /// <summary>Só com CNM_SHOTS e CNM_OBS ("0/4" = a primeira de 4 partes, para rodar ao mesmo tempo): a página da moldura no Edge, o mesmo motor do navegador do OBS.</summary>
-    static void RenderOverlay(StreamController stream, Watcher watcher, MainViewModel model, Settings settings, FakeSite site, string shots, int[] part)
+    static void RenderOverlay(StreamController stream, Watcher watcher, MainViewModel model, Settings settings, ImageCache images, FakeSite site, string shots, int[] part)
     {
         var turn = 0;
         var edge = new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
@@ -737,6 +1090,8 @@ public class UiTests
                 });
             }
         });
+        var preview = new LayoutPreview { Width = 960, Height = 540 };
+        preview.Attach(stream, new CardPainter(stream, images));
         void Shot(string name, bool alert = false, (int, int)? window = null, int wait = 1300, params Action[] steps)
         {
             if (turn++ % part[1] != part[0]) return;
@@ -753,6 +1108,8 @@ public class UiTests
             Assert.True(Pump(() => stream.Server.Connections > connected, 10000), "a página não conectou");
             Pause(200);
             if (alert) stream.TestAlert();
+            preview.Selected = alert ? "alert" : "";
+            if (steps.Length == 0 && window == null) SavePreview(stream, preview, shots, name);
             foreach (var step in steps) { step(); Pause(2000); }
             Pause(wait);
             hold.SetResult();
@@ -803,6 +1160,19 @@ public class UiTests
         o.StyleOf("targets").Format = "pill";
         Set(true, true); Shot("cantos_rounder_selo");
         o.StyleOf("targets").Format = "panel";
+        // bordas: sem, grossa e colorida em tudo, e só no jogo
+        (o.SpaceOf("webcam").Border, o.SpaceOf("chat").Border) = (false, false);
+        Set(true, true); Shot("borda_sem");
+        IBorder[] edges = [.. CardStyles.Spaces.Select(o.SpaceOf), .. CardStyles.Formats.Keys.Select(o.StyleOf)];
+        foreach (var one in edges) (one.Border, one.BorderWidth, one.BorderColor) = (true, 14, "#FF2E88");
+        o.Wall = true;
+        Set(true, true); Shot("borda_grossa"); Shot("borda_grossa_aviso", alert: true);
+        Set(false, true); Shot("borda_grossa_43");
+        o.Wall = false;
+        foreach (var one in edges) (one.BorderWidth, one.BorderColor) = (0, "accent");
+        Set(true, true); Shot("borda_destaque"); Shot("borda_destaque_aviso", alert: true);
+        foreach (var one in edges) one.BorderColor = null;
+        o.SpaceOf("game").Border = false;
         o.Corners = "round";
         Set(false, true); Shot("43_chat"); Shot("43_chat_aviso", alert: true);
         Set(false, false); Shot("43"); 
@@ -1076,8 +1446,9 @@ public class UiTests
         {
             dc.DrawImage(frame, new Rect(0, 0, frame.PixelWidth, frame.PixelHeight));
             dc.DrawRectangle(window.Background, null, new Rect(offset, client.RenderSize));
-            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
-                null, new Rect(new Point(offset.X + content.Margin.Left, offset.Y + content.Margin.Top), content.RenderSize));
+            // a área exata: sem ela, algo que passe da margem desloca a imagem toda
+            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top, Viewbox = new(client.RenderSize), ViewboxUnits = BrushMappingMode.Absolute },
+                null, new Rect(offset, client.RenderSize));
         }
         var bitmap = new RenderTargetBitmap(frame.PixelWidth, frame.PixelHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);

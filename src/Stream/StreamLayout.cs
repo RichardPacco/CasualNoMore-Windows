@@ -39,6 +39,9 @@ public sealed class StreamOptions
     /// <summary>A aparência de cada card, pelo tipo da área.</summary>
     public Dictionary<string, CardStyle> Styles { get; set; } = [];
     public CardStyle StyleOf(string kind) => Styles.TryGetValue(kind, out var style) ? style : Styles[kind] = CardStyles.Default(kind);
+    /// <summary>A borda do jogo, da webcam e do chat.</summary>
+    public Dictionary<string, SpaceStyle> Spaces { get; set; } = [];
+    public SpaceStyle SpaceOf(string kind) => Spaces.TryGetValue(kind, out var space) ? space : Spaces[kind] = CardStyles.DefaultSpace(kind);
 
     /// <summary>Áreas que o usuário mudou na prévia (x, y, largura e altura), para cada combinação de opções.</summary>
     public Dictionary<string, Dictionary<string, double[]>> Custom { get; set; } = [];
@@ -177,7 +180,7 @@ public static class StreamLayout
         return new("alert", left, top, over.Max(b => b.X + b.W) - left, over.Max(b => b.Y + b.H) - top);
     }
 
-    static bool Overlap(StreamBox a, StreamBox b) => a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
+    internal static bool Overlap(StreamBox a, StreamBox b) => a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
     static StreamBox Scaled(StreamBox b, StreamBox standard) =>
         b with { Scale = Math.Round(Math.Min((double)b.W / standard.W, (double)b.H / standard.H), 3) };
 
@@ -204,6 +207,9 @@ public static class StreamLayout
         var v = saved.Select(n => double.IsFinite(n) ? Math.Clamp(n, 0, Width) : 0).ToArray();
         return Scaled(Shape(o, standard.Kind, v[0], v[1], v[2], v[3]), standard);
     }
+
+    /// <summary>A mesma área, com o conteúdo no tamanho que ela pede. Para desenhar no meio de um arraste.</summary>
+    public static StreamBox Rescale(StreamOptions o, StreamBox box) => Scaled(box, Standard(o).First(b => b.Kind == box.Kind));
 
     /// <summary>O jogo e a webcam não podem ser distorcidos.</summary>
     static double? Ratio(StreamOptions o, string kind) => kind switch

@@ -36,6 +36,8 @@ public sealed class MainViewModel : Observable
     public ObservableCollection<AchievementItem> Pinned { get; } = [];
     public ObservableCollection<AchievementItem> Missable { get; } = [];
     public ObservableCollection<AchievementItem> Rows { get; } = [];
+    /// <summary>Todas as que faltam, perdíveis ou não, sem o filtro da tela principal.</summary>
+    public IReadOnlyList<AchievementItem> Locked { get; private set; } = [];
     public LazyImage Avatar { get; }
     public LazyImage GameIcon { get; }
     public CommentsViewModel Comments { get; }
@@ -226,9 +228,9 @@ public sealed class MainViewModel : Observable
                 hunting: _settings.Data.Hunting.GetValueOrDefault(game.Id) == a.Id, canHunt: _huntEnabled);
             all.Add(item);
         }
+        Locked = all.Where(i => !i.Unlocked).ToList();
         var text = _filter.Trim();
-        var shown = all.Where(i => i.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase)
-            || i.Description.Contains(text, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        var shown = all.Where(i => i.Matches(text)).ToList();
         var missable = shown.Where(i => i.Missable).ToList();
         var locked = shown.Where(i => !i.Model.Unlocked && !i.Missable).ToList();
         var unlocked = shown.Where(i => i.Model.Unlocked).OrderByDescending(i => i.Model.EarnedHardcore).ToList();

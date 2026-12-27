@@ -2,8 +2,26 @@ using System.Text.RegularExpressions;
 
 namespace CasualNoMore;
 
+/// <summary>A borda de uma área da moldura.</summary>
+public interface IBorder
+{
+    bool Border { get; set; }
+    /// <summary>Em pixels; 0 = a original.</summary>
+    int BorderWidth { get; set; }
+    /// <summary>"#RRGGBB", "accent" (acompanha o destaque) ou null (a original).</summary>
+    string? BorderColor { get; set; }
+}
+
+/// <summary>A aparência do espaço do jogo, da webcam ou do chat.</summary>
+public sealed class SpaceStyle : IBorder
+{
+    public bool Border { get; set; } = true;
+    public int BorderWidth { get; set; }
+    public string? BorderColor { get; set; }
+}
+
 /// <summary>A aparência de um card da moldura.</summary>
-public sealed class CardStyle
+public sealed class CardStyle : IBorder
 {
     public string Format { get; set; } = "";
     /// <summary>Do fundo, de 0 (transparente) a 100 (opaco). O texto fica sempre firme.</summary>
@@ -19,16 +37,18 @@ public sealed class CardStyle
 
     public bool Outline { get; set; }
     public bool Border { get; set; } = true;
+    public int BorderWidth { get; set; }
+    public string? BorderColor { get; set; }
 
     /// <summary>Opaco, translúcido ou transparente, com o contorno e a borda que combinam.</summary>
     public void SetBackground(int opacity) => (Opacity, Outline, Border) = (opacity, opacity < 100, opacity > 0);
 
-    public void SetScheme(string scheme) => (Scheme, Name, Text, Accent, Back) = (scheme, null, null, null, null);
+    public void SetScheme(string scheme) => (Scheme, Name, Text, Accent, Back, BorderColor) = (scheme, null, null, null, null, null);
 
     /// <summary>Copia tudo de outro card, menos o formato, que é de cada tipo.</summary>
     public void CopyLook(CardStyle from) =>
-        (Opacity, Scheme, Name, Text, Accent, Back, Outline, Border) =
-        (from.Opacity, from.Scheme, from.Name, from.Text, from.Accent, from.Back, from.Outline, from.Border);
+        (Opacity, Scheme, Name, Text, Accent, Back, Outline, Border, BorderWidth, BorderColor) =
+        (from.Opacity, from.Scheme, from.Name, from.Text, from.Accent, from.Back, from.Outline, from.Border, from.BorderWidth, from.BorderColor);
 }
 
 /// <summary>As cores finais de um card.</summary>
@@ -82,9 +102,42 @@ public static partial class CardStyles
             if (!IsColor(style.Text)) style.Text = null;
             if (!IsColor(style.Accent)) style.Accent = null;
             if (!IsColor(style.Back)) style.Back = null;
+            FixBorder(style);
         }
         return styles;
     }
+
+    // ---------- bordas ----------
+
+    public const string AccentBorder = "accent";
+    public const int MaxBorder = 24;
+    /// <summary>Os espaços onde o OBS mostra outra fonte.</summary>
+    public static readonly string[] Spaces = ["game", "webcam", "chat"];
+
+    /// <summary>O jogo começa sem borda; a webcam e o chat, com uma fina.</summary>
+    public static SpaceStyle DefaultSpace(string kind) => new() { Border = kind != "game" };
+
+    public static Dictionary<string, SpaceStyle> NormalizeSpaces(Dictionary<string, SpaceStyle>? saved)
+    {
+        var spaces = Spaces.ToDictionary(kind => kind, kind => saved?.GetValueOrDefault(kind) ?? DefaultSpace(kind));
+        foreach (var space in spaces.Values) FixBorder(space);
+        return spaces;
+    }
+
+    static void FixBorder(IBorder border)
+    {
+        border.BorderWidth = Math.Clamp(border.BorderWidth, 0, MaxBorder);
+        if (border.BorderColor != AccentBorder && !IsColor(border.BorderColor)) border.BorderColor = null;
+    }
+
+    public static void CopyBorder(IBorder from, IBorder to) => (to.Border, to.BorderWidth, to.BorderColor) = (from.Border, from.BorderWidth, from.BorderColor);
+
+    /// <param name="alert">O aviso tem uma borda mais grossa que a do card.</param>
+    public static int Thickness(IBorder border, bool alert = false) => border is { Border: true, BorderWidth: > 0 } ? border.BorderWidth
+        : (border as CardStyle)?.Format switch { "plate" => 5, "arcade" => 4, _ => alert ? 4 : 2 };
+
+    /// <summary>A cor escolhida, ou <paramref name="original"/>.</summary>
+    public static string BorderColor(IBorder border, string original, string accent) => border.BorderColor switch { null => original, AccentBorder => accent, var color => color };
 
     public static CardStyle Default(string kind) => new() { Format = Formats[kind][0] };
 

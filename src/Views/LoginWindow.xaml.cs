@@ -67,6 +67,13 @@ public partial class LoginWindow : Window
         return true;
     }
 
+    void Help_Click(object sender, RoutedEventArgs e)
+    {
+        var open = Help.Visibility != Visibility.Visible;
+        Help.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        Arrow.Angle = open ? 90 : 0;
+    }
+
     void Link_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(ApiClient.SiteUrl + "/settings") { UseShellExecute = true });
 }

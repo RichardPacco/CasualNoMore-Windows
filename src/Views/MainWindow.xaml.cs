@@ -33,8 +33,8 @@ public partial class MainWindow : Window
         (Width, Height) = (Math.Min(Width, SystemParameters.WorkArea.Width), Math.Min(Height, SystemParameters.WorkArea.Height));
         RestorePosition();
         ApplyWidths();
-        _model.Comments.PropertyChanged += (_, _) => { if (_side != Current) ApplyWidths(); };
-        StreamArea.Attach(_stream);
+        _model.Comments.PropertyChanged += (_, _) => { if (_commentsShown != _model.Comments.IsOpen) ApplyWidths(); };
+        StreamArea.Attach(_stream, _model, images);
         StreamArea.CloseRequested += () => ShowStream(false);
         _model.Celebrate += Celebrate;
         var masteredGame = 0;
@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         _tick.Tick += async (_, _) =>
         {
             _model.UpdateCountdown();
+            StreamArea.Tick();
             await _watcher.TickAsync();
         };
         Loaded += async (_, _) => { _tick.Start(); await _watcher.TickAsync(); };
@@ -58,21 +59,23 @@ public partial class MainWindow : Window
 
     // ---------- largura das áreas ----------
 
-    const double MinLists = 280 + 16 + 320, MinComments = 280, MinStream = 400;
+    const double MinLists = 280 + 16 + 320, MinComments = 280;
 
-    /// <summary>O que ocupa a coluna da direita. Os comentários têm a vez; ao fechá-los, o modo streamer volta.</summary>
-    enum Side { None, Comments, Stream }
-    Side _side;
-    bool _streamOpen;
-    Side Current => _model.Comments.IsOpen ? Side.Comments : _streamOpen ? Side.Stream : Side.None;
+    bool _commentsShown;
 
     internal StreamController Stream => _stream;
 
+    /// <summary>Troca as conquistas pela tela do modo streamer, ou volta para elas.</summary>
     internal void ShowStream(bool open)
     {
-        _streamOpen = open;
-        if (open) _model.Comments.Close();
-        ApplyWidths();
+        if (open == StreamArea.IsVisible) return;
+        // os avisos do app aparecem na tela que estiver aberta
+        var (from, to) = open ? (HomeNotices, StreamArea.Notices) : (StreamArea.Notices, HomeNotices);
+        from.Child = null;
+        to.Child = Notices;
+        (Home.Visibility, StreamArea.Visibility) = open ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
+        // o foco acompanha, para o teclado e o Esc continuarem funcionando
+        if (open) StreamArea.Back.Focus(); else StreamButton.Focus();
     }
 
     public static readonly DependencyProperty CompactProperty =
@@ -85,31 +88,26 @@ public partial class MainWindow : Window
     {
         MissableColumn.Width = new(_settings.Data.ListSplit, GridUnitType.Star);
         RowsColumn.Width = new(1 - _settings.Data.ListSplit, GridUnitType.Star);
-        _side = Current;
-        var open = _side != Side.None;
+        var open = _commentsShown = _model.Comments.IsOpen;
         SideSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        StreamArea.Visibility = _side == Side.Stream ? Visibility.Visible : Visibility.Collapsed;
-        var (min, wanted) = _side == Side.Stream ? (MinStream, _settings.Data.StreamWidth) : (MinComments, _settings.Data.CommentsWidth);
         // A largura escolhida fica salva mesmo quando a janela não a comporta no momento.
-        var room = Math.Max(min, Body.ActualWidth - MinLists - SideSplitter.Width);
-        SideColumn.MinWidth = open ? min : 0;
+        var room = Math.Max(MinComments, Body.ActualWidth - MinLists - SideSplitter.Width);
+        SideColumn.MinWidth = open ? MinComments : 0;
         SideColumn.MaxWidth = open ? room : 0;
-        SideColumn.Width = new(open ? Math.Clamp(wanted, min, room) : 0);
+        SideColumn.Width = new(open ? Math.Clamp(_settings.Data.CommentsWidth, MinComments, room) : 0);
     }
 
     void Splitter_Moved(object sender, RoutedEventArgs e)
     {
         UpdateLayout(); // o último movimento ainda pode não ter sido aplicado
-        if (sender == SideSplitter && _side == Side.Stream) _settings.Data.StreamWidth = SideColumn.ActualWidth;
-        else if (sender == SideSplitter) _settings.Data.CommentsWidth = SideColumn.ActualWidth;
+        if (sender == SideSplitter) _settings.Data.CommentsWidth = SideColumn.ActualWidth;
         else _settings.Data.ListSplit = MissableColumn.ActualWidth / (MissableColumn.ActualWidth + RowsColumn.ActualWidth);
         _settings.Save();
     }
 
     void Splitter_Reset(object sender, RoutedEventArgs e)
     {
-        if (sender == SideSplitter && _side == Side.Stream) _settings.Data.StreamWidth = Settings.DefaultStream;
-        else if (sender == SideSplitter) _settings.Data.CommentsWidth = Settings.DefaultComments;
+        if (sender == SideSplitter) _settings.Data.CommentsWidth = Settings.DefaultComments;
         else _settings.Data.ListSplit = Settings.DefaultSplit;
         _settings.Save();
         ApplyWidths();
@@ -152,8 +150,8 @@ public partial class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key != Key.Escape || _side == Side.None) return;
-        if (_side == Side.Comments) _model.Comments.Close(); else ShowStream(false);
+        if (e.Key != Key.Escape || !StreamArea.IsVisible && !_model.Comments.IsOpen) return;
+        if (StreamArea.IsVisible) ShowStream(false); else _model.Comments.Close();
         e.Handled = true;
     }
 
@@ -170,8 +168,7 @@ public partial class MainWindow : Window
         await _watcher.WatchAsync(picker.GameId);
     }
 
-    // Com os comentários na frente, o botão traz o modo streamer de volta.
-    void Stream_Click(object sender, RoutedEventArgs e) => ShowStream(_side != Side.Stream);
+    void Stream_Click(object sender, RoutedEventArgs e) => ShowStream(true);
 
     void Settings_Click(object sender, RoutedEventArgs e)
     {

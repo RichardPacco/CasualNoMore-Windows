@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Shapes;
-using System.Windows.Threading;
+using Path = System.Windows.Shapes.Path;
 
 namespace CasualNoMore;
 
@@ -12,8 +12,6 @@ public partial class StyleEditor : UserControl
     StreamController _stream = null!; // Attach, logo depois de criar a janela
     bool _filling;
     string? _part; // a cor aberta no seletor
-    // Arrastar no seletor muda a cor dezenas de vezes por segundo: salva e manda para o OBS no máximo umas 8.
-    readonly DispatcherTimer _later = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
     /// <summary>O card em edição.</summary>
     public string Kind { get; private set; } = "targets";
@@ -26,7 +24,7 @@ public partial class StyleEditor : UserControl
     {
         InitializeComponent();
         Picker.Picked += color => { SetPart(color); Apply(later: true); };
-        _later.Tick += (_, _) => Flush();
+        Edge.Changed += later => Apply(later);
     }
 
     public void Attach(StreamController stream)
@@ -42,18 +40,9 @@ public partial class StyleEditor : UserControl
         Refresh();
     }
 
-    /// <summary>Aplica o que ainda estava esperando.</summary>
-    public void Flush()
-    {
-        if (!_later.IsEnabled) return;
-        _later.Stop();
-        _stream.OptionsChanged();
-    }
-
     void Apply(bool later = false)
     {
-        if (!later) { _later.Stop(); _stream.OptionsChanged(); }
-        else if (!_later.IsEnabled) _later.Start();
+        if (later) _stream.OptionsChanging(); else _stream.OptionsChanged();
         Refresh();
         Changed?.Invoke();
     }
@@ -64,12 +53,11 @@ public partial class StyleEditor : UserControl
         var style = Current;
         var theme = Theme.Colors;
         var colors = CardStyles.Colors(style, theme);
-        Heading.Text = Lang.T("styleTitle", Lang.T("area_" + Kind));
         AlertNote.Visibility = Kind == "targets" ? Visibility.Visible : Visibility.Collapsed;
 
         var formats = CardStyles.Formats[Kind];
         FormatArea.Visibility = formats.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
-        if (formats.Length > 1) Fill(Formats, formats, "Choice", id => Lang.T("format_" + id), Format_Click, style.Format);
+        if (formats.Length > 1) Fill(Formats, formats, "Choice", FormatButton, Format_Click, style.Format);
 
         (Solid.IsChecked, Glass.IsChecked, None.IsChecked) = (style.Opacity == 100, style.Opacity is > 0 and < 100, style.Opacity == 0);
         OpacityArea.Visibility = style.Opacity is > 0 and < 100 ? Visibility.Visible : Visibility.Collapsed;
@@ -93,7 +81,8 @@ public partial class StyleEditor : UserControl
         Picker.Visibility = _part == null ? Visibility.Collapsed : Visibility.Visible;
         if (_part != null) Picker.Show(ColorOf(colors, _part));
 
-        (Outline.IsChecked, Frame.IsChecked) = (style.Outline, style.Border);
+        Outline.IsChecked = style.Outline;
+        Edge.Show(style, colors.Line, colors.Accent);
         var warning = CardStyles.Warning(style, theme);
         // a grade não tem texto
         Warning.Visibility = warning == null || Kind == "wall" ? Visibility.Collapsed : Visibility.Visible;
@@ -127,7 +116,32 @@ public partial class StyleEditor : UserControl
         {
             button.Content = content((string)button.Tag);
             button.IsChecked = (string)button.Tag == selected;
+            if (style == "Choice") System.Windows.Automation.AutomationProperties.SetName(button, Lang.T("format_" + button.Tag));
         }
+    }
+
+    /// <summary>O desenho de cada formato: destaque, nome e texto, em 48 × 20.</summary>
+    static readonly Dictionary<string, (string Accent, string Name, string Text)> Drawings = new()
+    {
+        ["panel"] = ("M2,3 h14 v14 h-14 Z", "M20,5 h26 v4 h-26 Z", "M20,12 h20 v3 h-20 Z"),
+        ["strip"] = ("M2,6 h8 v8 h-8 Z M40,8 h7 v4 h-7 Z", "M14,8 h22 v4 h-22 Z", "M0,0"),
+        ["pill"] = ("M8,10 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0", "M24,8 h18 v4 h-18 Z", "M0,0"),
+        ["poster"] = ("M19,0 h10 v10 h-10 Z", "M14,12 h20 v3 h-20 Z", "M17,17 h14 v3 h-14 Z"),
+        ["plate"] = ("M2,2 h16 v16 h-16 Z M22,9 h24 v2 h-24 Z", "M25,3 h18 v4 h-18 Z", "M25,13 h18 v3 h-18 Z"),
+        ["arcade"] = ("M0,0 h48 v20 h-48 Z M2,2 v16 h44 v-16 Z M5,5 h10 v10 h-10 Z", "M19,5 h22 v4 h-22 Z", "M19,12 h16 v3 h-16 Z"),
+        ["bar"] = ("M2,9 h26 v4 h-26 Z", "M2,2 h24 v4 h-24 Z", "M28,9 h18 v4 h-18 Z"),
+        ["blocks"] = ("M2,9 h5 v4 h-5 Z M9,9 h5 v4 h-5 Z M16,9 h5 v4 h-5 Z M23,9 h5 v4 h-5 Z", "M2,2 h24 v4 h-24 Z", "M30,9 h5 v4 h-5 Z M37,9 h5 v4 h-5 Z"),
+        ["ring"] = ("M10,1 a9,9 0 1 1 -9,9 h4 a5,5 0 1 0 5,-5 Z", "M24,5 h22 v4 h-22 Z", "M24,12 h16 v3 h-16 Z"),
+        ["score"] = ("M4,2 h4 v16 h-4 Z M12,2 h9 v16 h-9 Z M15,5 v10 h3 v-10 Z", "M26,5 h20 v4 h-20 Z", "M26,12 h14 v3 h-14 Z"),
+    };
+
+    static StackPanel FormatButton(string id)
+    {
+        var picture = new Grid { Width = 48, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, Margin = new(0, 7, 0, 5) };
+        var (accent, name, text) = Drawings[id];
+        foreach (var (path, color) in new[] { (accent, "Gold"), (name, "Ink"), (text, "Dim") })
+            picture.Children.Add(new Path { Data = System.Windows.Media.Geometry.Parse(path), Fill = Theme.Brush(Theme.Colors[color]) });
+        return new StackPanel { Children = { picture, new TextBlock { Text = Lang.T("format_" + id), HorizontalAlignment = HorizontalAlignment.Center, Margin = new(0, 0, 0, 7) } } };
     }
 
     static StackPanel Sample(CardStyles.Scheme scheme)
@@ -137,7 +151,7 @@ public partial class StyleEditor : UserControl
         dots.Children.Add(Dot(scheme.Text));
         dots.Children.Add(Dot(scheme.Accent));
         var sample = new StackPanel();
-        sample.Children.Add(new TextBlock { Text = Lang.T("scheme_" + scheme.Id), Foreground = Theme.Brush(scheme.Name), HorizontalAlignment = HorizontalAlignment.Center });
+        sample.Children.Add(new TextBlock { Text = Lang.T("scheme_" + scheme.Id), Foreground = Theme.Brush(scheme.Name), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
         sample.Children.Add(dots);
         return sample;
     }
@@ -183,9 +197,9 @@ public partial class StyleEditor : UserControl
         Refresh();
     }
 
-    void Extra_Click(object sender, RoutedEventArgs e)
+    void Outline_Click(object sender, RoutedEventArgs e)
     {
-        (Current.Outline, Current.Border) = (Outline.IsChecked == true, Frame.IsChecked == true);
+        Current.Outline = Outline.IsChecked == true;
         Apply();
     }
 

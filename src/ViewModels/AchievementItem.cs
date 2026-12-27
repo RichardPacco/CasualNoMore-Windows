@@ -50,6 +50,8 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
     /// <summary>"Caçando agora" na live.</summary>
     public bool IsHunting { get; private set; }
     public bool CanHunt { get; private set; }
+    public string HuntText => Lang.T(IsHunting ? "huntOn" : "huntOff");
+    public bool Matches(string text) => Title.Contains(text, StringComparison.CurrentCultureIgnoreCase) || Description.Contains(text, StringComparison.CurrentCultureIgnoreCase);
     public string HuntLabel => Lang.T(IsHunting ? "unhunt" : "hunt", Title);
 
     public void Update(Achievement model, int players, bool pinned, bool fresh, bool hunting, bool canHunt)
@@ -69,6 +71,6 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
             : Lang.T(model.Earned != null ? "softcoreOnly" : "locked");
         foreach (var name in new[] { nameof(Title), nameof(Description), nameof(Unlocked), nameof(Type), nameof(Points),
                      nameof(Status), nameof(Rarity), nameof(RarityHardcore), nameof(Tier), nameof(Missable),
-                     nameof(CanPin), nameof(PinLabel), nameof(IsHunting), nameof(CanHunt), nameof(HuntLabel) }) Raise(name);
+                     nameof(CanPin), nameof(PinLabel), nameof(IsHunting), nameof(CanHunt), nameof(HuntLabel), nameof(HuntText) }) Raise(name);
     }
 }

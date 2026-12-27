@@ -13,14 +13,14 @@
     <!-- combinação de cores: o próprio botão mostra as cores dela -->
     <Style x:Key="Swatch" TargetType="RadioButton">
       <Setter Property="MinWidth" Value="0" />
-      <Setter Property="Margin" Value="0,0,6,6" />
+      <Setter Property="Margin" Value="0,0,3,6" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Ring" CornerRadius="10" BorderThickness="2" BorderBrush="Transparent" Padding="2">
+            <Border x:Name="Ring" CornerRadius="10" BorderThickness="2" BorderBrush="Transparent" Padding="1">
               <Border CornerRadius="7" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="{DynamicResource Line}" Height="44">
                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
@@ -58,8 +58,6 @@
     </Style>
   </UserControl.Resources>
   <StackPanel>
-    <TextBlock x:Name="Heading" Style="{StaticResource Section}" Margin="0" />
-    <TextBlock Text="{DynamicResource T_styleHint}" Style="{StaticResource Small}" Margin="0,3,0,0" />
     <StackPanel x:Name="FormatArea">
       <TextBlock Text="{DynamicResource T_styleFormat}" Style="{StaticResource Label}" />
       <UniformGrid x:Name="Formats" Columns="3" Margin="0,0,-6,-6" AutomationProperties.Name="{DynamicResource T_styleFormat}" />
@@ -77,7 +75,7 @@
               ValueChanged="Opacity_Changed" AutomationProperties.Name="{DynamicResource T_styleOpacity}" />
     </DockPanel>
     <TextBlock Text="{DynamicResource T_styleColors}" Style="{StaticResource Label}" />
-    <UniformGrid x:Name="Schemes" Columns="4" Margin="0,0,-6,0" AutomationProperties.Name="{DynamicResource T_styleColors}" />
+    <UniformGrid x:Name="Schemes" Columns="4" Margin="0,0,-3,0" AutomationProperties.Name="{DynamicResource T_styleColors}" />
     <UniformGrid Columns="2" Margin="0,2,-6,0">
       <ToggleButton x:Name="PartName" Tag="name" Style="{StaticResource Part}" Content="{DynamicResource T_part_name}" Click="Part_Click" />
       <ToggleButton x:Name="PartText" Tag="text" Style="{StaticResource Part}" Content="{DynamicResource T_part_text}" Click="Part_Click" />
@@ -85,13 +83,11 @@
       <ToggleButton x:Name="PartBack" Tag="back" Style="{StaticResource Part}" Content="{DynamicResource T_part_back}" Click="Part_Click" />
     </UniformGrid>
     <local:ColorPicker x:Name="Picker" Visibility="Collapsed" Margin="0,2,0,6" />
-    <WrapPanel>
-      <CheckBox x:Name="Outline" MinWidth="0" Margin="0,0,18,0" Content="{DynamicResource T_styleOutline}" Click="Extra_Click" />
-      <CheckBox x:Name="Frame" MinWidth="0" Content="{DynamicResource T_styleBorder}" Click="Extra_Click" />
-    </WrapPanel>
+    <CheckBox x:Name="Outline" MinWidth="0" Content="{DynamicResource T_styleOutline}" Click="Outline_Click" />
     <TextBlock x:Name="Warning" Style="{StaticResource Small}" Foreground="{DynamicResource Gold}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" />
     <TextBlock x:Name="AlertNote" Text="{DynamicResource T_styleAlert}" Style="{StaticResource Small}" Margin="0,2,0,0" />
-    <WrapPanel Margin="0,10,0,0">
+    <local:BorderEditor x:Name="Edge" />
+    <WrapPanel Margin="0,14,0,0">
       <Button x:Name="All" Content="{DynamicResource T_styleAll}" Click="All_Click" Margin="0,0,6,6" />
       <Button x:Name="Reset" Content="{DynamicResource T_styleReset}" Click="Reset_Click" Margin="0,0,0,6" />
     </WrapPanel>

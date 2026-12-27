@@ -598,4 +598,41 @@ public sealed class StreamControllerTests : IDisposable
         var saved = new Settings(_folder.Path).Data.Stream;
         Assert.Equal((false, true, false, true), (saved.Wide, saved.Webcam, saved.Chat, saved.Wall));
     }
+
+    [Fact]
+    public void Modelos_cabem_na_tela_e_nao_se_sobrepoem()
+    {
+        foreach (var id in StreamModels.All)
+        {
+            var o = new StreamOptions { Turn = 10, Crown = "coin", ShowLast = true, MasteryOnGame = true };
+            o.Custom[o.LayoutKey] = new() { ["game"] = [100, 100, 640, 360] };
+            (o.SpaceOf("webcam").Border, o.SpaceOf("chat").BorderColor) = (false, "#123456");
+            var original = System.Text.Json.JsonSerializer.Serialize(o);
+            var copy = StreamModels.Copy(o);
+            StreamModels.Apply(id, copy);
+            Assert.Equal(original, System.Text.Json.JsonSerializer.Serialize(o)); // a cópia não mexe na original
+            Assert.Equal((10, "coin", true, true), (copy.Turn, copy.Crown, copy.ShowLast, copy.MasteryOnGame)); // escolhas pessoais ficam
+            Assert.Equal((false, "#123456"), (copy.SpaceOf("webcam").Border, copy.SpaceOf("chat").BorderColor));
+            var all = StreamLayout.Build(copy);
+            Assert.All(all, b => Assert.True(b.X >= 0 && b.Y >= 0 && b.X + b.W <= StreamLayout.Width && b.Y + b.H <= StreamLayout.Height, $"{id} {b}"));
+            var game = all.Single(b => b.Kind == "game");
+            Assert.Equal(copy.Wide ? 16 / 9.0 : 4 / 3.0, (double)game.W / game.H, 3);
+            foreach (var a in all)
+                foreach (var b in all.Where(b => b.Kind != a.Kind && !(id == "full" && (a == game || b == game)))) // na tela cheia, tudo fica por cima do jogo
+                    Assert.False(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H, $"{id}: {a.Kind} por cima de {b.Kind}");
+        }
+    }
+
+    [Fact]
+    public void Moldura_de_antes_do_modelo_sobrevive_a_fechar_o_app()
+    {
+        using var folder = new TempFolder();
+        var settings = new Settings(folder.Path);
+        settings.Data.StreamBefore = new() { Wide = false, Turn = 7, Corners = "torto", Custom = new() { ["x"] = new() { ["game"] = [1, 2, 3, 4] } } };
+        settings.Save();
+        var saved = new Settings(folder.Path).Data.StreamBefore!;
+        Assert.Equal((false, StreamOptions.DefaultTurn, StreamOptions.DefaultCorners), (saved.Wide, saved.Turn, saved.Corners)); // valores inválidos são corrigidos
+        Assert.Equal([1, 2, 3, 4], saved.Custom["x"]["game"]);
+        Assert.Null(new SettingsData().StreamBefore);
+    }
 }
