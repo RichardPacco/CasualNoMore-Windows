@@ -1,8 +1,8 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 27/12/2026, versão **0.6.0**, com a separação do modo streamer ainda sem release.
+O que foi feito, por que foi feito assim e o que falta. Situação em 27/12/2026, versão **0.7.0**.
 
-Como usar o programa está no [README](../README.md). A descrição da próxima versão está em [novidades.md](novidades.md).
+Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
 
 ## Situação
 
@@ -10,7 +10,7 @@ Como usar o programa está no [README](../README.md). A descrição da próxima 
 |---|---|
 | Programa | Pronto |
 | Modo streamer | Saiu: virou o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode) |
-| Releases 0.4.0 a 0.6.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
+| Releases 0.4.0 a 0.7.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
 
@@ -48,7 +48,7 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - **Dicas atrás do "?" (0.6.0):** as explicações não ocupam mais a tela.
 - **"Taxa de desbloqueio" (0.6.0)** nas porcentagens dos cartões.
 
-### Próxima: cada programa com o seu propósito
+### 0.7.0: cada programa com o seu propósito
 - Sai o modo streamer: a tela, a moldura, a mira nos cartões, o servidor local e a fonte Jersey 20.
 
 ## Decisões e motivos
@@ -91,7 +91,7 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> janela principal
 ## O que falta
 
 ### Conferir
-- [ ] Releases 0.4.0 a 0.6.0 publicadas, com o `.exe` anexado.
+- [ ] Releases 0.4.0 a 0.7.0 publicadas, com o `.exe` anexado.
 
 ### Ideias, ainda sem decisão
 - Passar para o .NET 10. Foi cogitado e adiado, porque o SDK instalado é o 9.
