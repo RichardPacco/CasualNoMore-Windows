@@ -6,6 +6,9 @@
       <Setter Property="Margin" Value="0,12,0,7" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- título com o "?" ao lado -->
+    <Style x:Key="Row" TargetType="StackPanel"><Setter Property="Orientation" Value="Horizontal" /><Setter Property="Margin" Value="0,12,0,7" /></Style>
+    <Style x:Key="RowLabel" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
     <Style x:Key="Small" TargetType="TextBlock">
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Foreground" Value="{DynamicResource Soft}" />
@@ -118,7 +121,7 @@
               <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,0" />
               <TextBlock Text="{DynamicResource T_streamFormat}" Style="{StaticResource Label}" />
               <UniformGrid Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="Wide" Content="16:9" /><RadioButton x:Name="Tall" Content="4:3" /></UniformGrid>
-              <TextBlock Text="{DynamicResource T_streamCorners}" Style="{StaticResource Label}" />
+              <StackPanel Style="{StaticResource Row}"><TextBlock Text="{DynamicResource T_streamCorners}" Style="{StaticResource RowLabel}" /><local:HelpTip x:Name="CornerHelp" Text="{DynamicResource T_cornerHelp}" /></StackPanel>
               <UniformGrid Rows="1" Margin="0,0,-6,0">
                 <RadioButton x:Name="CornerSquare" Tag="square" Content="{DynamicResource T_corner_square}" /><RadioButton x:Name="CornerRound" Tag="round" Content="{DynamicResource T_corner_round}" />
                 <RadioButton x:Name="CornerRounder" Tag="rounder" Content="{DynamicResource T_corner_rounder}" />
@@ -129,7 +132,6 @@
               </DockPanel>
               <Slider x:Name="OpacityBar" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True"
                       ValueChanged="Opacity_Changed" AutomationProperties.Name="{DynamicResource T_streamOpacity}" />
-              <TextBlock x:Name="CornerHint" Text="{DynamicResource T_streamCornerHint}" Style="{StaticResource Small}" FontSize="12" Margin="0,6,0,0" />
             </StackPanel>
           </ScrollViewer>
         </Border>
@@ -138,7 +140,9 @@
           <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition x:Name="PreviewRow" Height="1000*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
           <DockPanel MinHeight="36" Margin="0,0,0,8">
             <Button x:Name="Restore" DockPanel.Dock="Right" Content="{DynamicResource T_streamRestore}" Click="Restore_Click" VerticalAlignment="Center" Margin="10,0,0,0" />
-            <TextBlock x:Name="DragHint" ToolTip="{DynamicResource T_streamKeys}" Style="{StaticResource Small}" VerticalAlignment="Center" />
+            <TextBlock Text="{DynamicResource T_previewTitle}" Style="{StaticResource RowLabel}" />
+            <local:HelpTip Text="{DynamicResource T_previewHelp}" />
+            <TextBlock x:Name="DragHint" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="12,0,0,0" />
           </DockPanel>
           <Border Grid.Row="1" CornerRadius="10" HorizontalAlignment="Center">
             <local:LayoutPreview x:Name="Preview" Editable="True" />
@@ -164,7 +168,7 @@
 
         <Border x:Name="OptionsArea" Grid.Column="2" Style="{StaticResource Area}" Padding="16,14,2,14">
           <DockPanel>
-            <TextBlock x:Name="ItemTitle" DockPanel.Dock="Top" Style="{StaticResource Head}" Margin="0,0,0,2" />
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,2"><TextBlock x:Name="ItemTitle" Style="{StaticResource Head}" /><local:HelpTip x:Name="ItemHelp" /></StackPanel>
             <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,14,0">
               <StackPanel>
                 <TextBlock x:Name="OffNote" Text="{DynamicResource T_spaceOff}" Style="{StaticResource Small}" Margin="0,8,0,0" />
@@ -175,7 +179,7 @@
                     <UniformGrid Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="CamWide" Content="16:9" /><RadioButton x:Name="CamTall" Content="4:3" /></UniformGrid>
                   </StackPanel>
                   <StackPanel x:Name="SpaceSizes">
-                    <TextBlock Text="{DynamicResource T_spaceHint}" Style="{StaticResource Small}" Margin="0,12,0,8" />
+                    <StackPanel Style="{StaticResource Row}"><TextBlock Text="{DynamicResource T_spaceTitle}" Style="{StaticResource RowLabel}" /><local:HelpTip Text="{DynamicResource T_spaceHelp}" /></StackPanel>
                     <TextBlock x:Name="SpaceText" FontWeight="Medium" LineHeight="22" TextWrapping="Wrap" />
                   </StackPanel>
                   <local:BorderEditor x:Name="SpaceEdge" />
@@ -195,22 +199,18 @@
                 </StackPanel>
                 <local:StyleEditor x:Name="Look" />
                 <StackPanel x:Name="AlertPanel">
-                  <TextBlock Text="{DynamicResource T_alertNote}" Style="{StaticResource Small}" Margin="0,10,0,0" />
-                  <TextBlock Text="{DynamicResource T_alertTimes}" Style="{StaticResource Small}" Margin="0,10,0,14" />
-                  <Button x:Name="AlertStyle" Content="{DynamicResource T_alertStyle}" Click="AlertStyle_Click" />
+                  <Button x:Name="AlertStyle" Margin="0,10,0,0" Content="{DynamicResource T_alertStyle}" Click="AlertStyle_Click" />
                 </StackPanel>
                 <StackPanel x:Name="MasteryPanel">
                   <TextBlock Text="{DynamicResource T_masteryEffect}" Style="{StaticResource Label}" />
                   <UniformGrid Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="MasteryFrame" Content="{DynamicResource T_masteryFrame}" /><RadioButton x:Name="MasteryFull" Content="{DynamicResource T_masteryFull}" /></UniformGrid>
                   <StackPanel x:Name="MasteryCover">
-                    <TextBlock Text="{DynamicResource T_masteryCover}" Style="{StaticResource Label}" />
+                    <StackPanel Style="{StaticResource Row}"><TextBlock Text="{DynamicResource T_masteryCover}" Style="{StaticResource RowLabel}" /><local:HelpTip Text="{DynamicResource T_masteryCoverHelp}" /></StackPanel>
                     <UniformGrid Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="CoverAll" Content="{DynamicResource T_masteryCoverAll}" /><RadioButton x:Name="CoverGame" Content="{DynamicResource T_masteryCoverGame}" /></UniformGrid>
-                    <TextBlock x:Name="MasteryHint" Style="{StaticResource Small}" Margin="0,6,0,0" />
                   </StackPanel>
                   <TextBlock Text="{DynamicResource T_crown}" Style="{StaticResource Label}" />
                   <UniformGrid x:Name="CrownList" Rows="1" Margin="0,0,-6,0" AutomationProperties.Name="{DynamicResource T_crown}" />
                 </StackPanel>
-                <TextBlock x:Name="ColorNote" Text="{DynamicResource T_streamColors}" Style="{StaticResource Small}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,8,0,0" />
               </StackPanel>
             </ScrollViewer>
           </DockPanel>
@@ -261,9 +261,9 @@
                 <TextBox x:Name="HuntFilter" VerticalAlignment="Center" TextChanged="HuntFilter_Changed" AutomationProperties.Name="{DynamicResource T_filter}" />
                 <TextBlock x:Name="HuntFilterHint" Text="{DynamicResource T_filter}" Margin="13,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Dim}" />
               </Grid>
-              <StackPanel>
-                <TextBlock Text="{DynamicResource T_huntTitle}" Style="{StaticResource Head}" TextWrapping="Wrap" />
-                <TextBlock Text="{DynamicResource T_huntHint}" Style="{StaticResource Small}" Margin="0,2,0,0" />
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{DynamicResource T_huntTitle}" Style="{StaticResource Head}" />
+                <local:HelpTip Text="{DynamicResource T_huntHelp}" />
               </StackPanel>
             </DockPanel>
             <TextBlock x:Name="NoHunt" DockPanel.Dock="Top" Style="{StaticResource Small}" Margin="0,6,0,0" />
@@ -312,8 +312,10 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="58*" /><ColumnDefinition Width="42*" MaxWidth="820" /></Grid.ColumnDefinitions>
         <Border Style="{StaticResource Area}" Padding="22,18,8,18" Margin="0,0,16,0">
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,14,0">
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left">
-              <TextBlock Text="{DynamicResource T_obsTitle}" Style="{StaticResource Head}" FontSize="18" Margin="0,0,0,18" />
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="600" /></Grid.ColumnDefinitions>
+            <StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,18"><TextBlock Text="{DynamicResource T_obsTitle}" Style="{StaticResource Head}" FontSize="18" /><local:HelpTip Text="{DynamicResource T_obsHelp}" /></StackPanel>
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="50" /><ColumnDefinition /></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -328,8 +330,7 @@
                 </Grid.Resources>
                 <Border Style="{StaticResource Number}"><TextBlock Text="1" Style="{StaticResource Digit}" /></Border>
                 <StackPanel Grid.Column="1" Margin="0,5,0,22">
-                  <TextBlock Text="{DynamicResource T_obs1}" Style="{StaticResource Step}" />
-                  <TextBlock Text="{DynamicResource T_obs1Text}" Style="{StaticResource Small}" FontSize="14" Margin="0,3,0,10" />
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="{DynamicResource T_obs1}" Style="{StaticResource Step}" /><local:HelpTip Text="{DynamicResource T_obs1Help}" /></StackPanel>
                   <DockPanel>
                     <Button x:Name="Copy" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{DynamicResource T_copy}" Click="Copy_Click" MinWidth="96" Margin="8,0,0,0" />
                     <TextBox x:Name="Address" IsReadOnly="True" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource T_streamAddress}" />
@@ -337,23 +338,21 @@
                 </StackPanel>
                 <Border Grid.Row="1" Style="{StaticResource Number}"><TextBlock Text="2" Style="{StaticResource Digit}" /></Border>
                 <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,5,0,22">
-                  <TextBlock Text="{DynamicResource T_obs2}" Style="{StaticResource Step}" />
-                  <TextBlock Text="{DynamicResource T_obs2Text}" Style="{StaticResource Small}" FontSize="14" Margin="0,3,0,0" />
+                  <StackPanel Orientation="Horizontal" Margin="0"><TextBlock Text="{DynamicResource T_obs2}" Style="{StaticResource Step}" /><local:HelpTip Text="{DynamicResource T_obs2Help}" /></StackPanel>
                 </StackPanel>
                 <Border Grid.Row="2" Style="{StaticResource Number}"><TextBlock Text="3" Style="{StaticResource Digit}" /></Border>
                 <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,5,0,22">
-                  <TextBlock Text="{DynamicResource T_obs3}" Style="{StaticResource Step}" />
-                  <TextBlock Text="{DynamicResource T_obs3Text}" Style="{StaticResource Small}" FontSize="14" Margin="0,3,0,0" />
+                  <StackPanel Orientation="Horizontal" Margin="0"><TextBlock Text="{DynamicResource T_obs3}" Style="{StaticResource Step}" /><local:HelpTip Text="{DynamicResource T_obs3Help}" /></StackPanel>
                 </StackPanel>
               </Grid>
               <Border x:Name="Link" CornerRadius="10" Background="{DynamicResource Card}" Padding="16,12">
-                <StackPanel>
-                  <TextBlock x:Name="LinkTitle" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                  <TextBlock x:Name="LinkText" Style="{StaticResource Small}" Margin="0,2,0,0" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="LinkTitle" FontSize="15" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+                  <local:HelpTip x:Name="LinkHelp" />
                 </StackPanel>
               </Border>
-              <TextBlock Text="{DynamicResource T_obsNote}" Style="{StaticResource Small}" Margin="0,14,0,0" />
             </StackPanel>
+            </Grid>
           </ScrollViewer>
         </Border>
         <Border Grid.Column="1" Style="{StaticResource Area}" Padding="18,16">

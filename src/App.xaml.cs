@@ -10,6 +10,9 @@ public partial class App : Application
     /// <summary>Os testes só querem os recursos visuais: o WPF chama OnStartup sozinho ao criar o App.</summary>
     internal static bool SkipStartup;
 
+    // O WPF espera um segundo para mostrar uma dica: é tempo demais para quem parou o mouse para ler.
+    static App() => System.Windows.Controls.ToolTipService.InitialShowDelayProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(400));
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);

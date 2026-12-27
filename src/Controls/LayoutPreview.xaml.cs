@@ -36,7 +36,7 @@ public partial class LayoutPreview : UserControl
     public event Action<string>? Picked;
     /// <summary>Uma área mudou de lugar ou de tamanho, e já foi salva.</summary>
     public event Action? Moved;
-    /// <summary>O texto de ajuda mudou: durante o arraste, é o tamanho.</summary>
+    /// <summary>O tamanho mostrado mudou.</summary>
     public event Action? HintChanged;
 
     public LayoutPreview()
@@ -47,7 +47,8 @@ public partial class LayoutPreview : UserControl
 
     public bool Editable { get => Areas.IsEnabled; set => Areas.IsEnabled = Areas.IsHitTestVisible = value; }
     internal IReadOnlyList<Area> All => _areas;
-    public string Hint => (_held ?? _areas.Find(a => a.Selected))?.Size ?? Lang.T("streamDrag");
+    /// <summary>O tamanho e a posição da área escolhida; durante o arraste, os de agora.</summary>
+    public string Hint => (_held ?? _areas.Find(a => a.Selected))?.Size ?? "";
 
     internal void Attach(StreamController stream, CardPainter painter)
     {

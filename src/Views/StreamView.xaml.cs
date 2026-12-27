@@ -185,11 +185,10 @@ public partial class StreamView : UserControl
         (ShowNext.IsChecked, ShowMissable.IsChecked, ShowHunting.IsChecked, ShowLast.IsChecked) = (o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast);
         OpacityBar.Value = o.Opacity;
         OpacityText.Text = $"{o.Opacity}%";
-        CornerHint.Visibility = Show(o.Opacity < 50 && o.Radius > 0);
+        CornerHelp.Attention = o.Opacity < 50 && o.Radius > 0; // com estas opções, o canto não sai como na prévia
         (MasteryFrame.IsChecked, MasteryFull.IsChecked) = (!o.FullMastery, o.FullMastery);
         MasteryCover.Visibility = Show(o.FullMastery);
         (CoverAll.IsChecked, CoverGame.IsChecked) = (!o.MasteryOnGame, o.MasteryOnGame);
-        MasteryHint.Text = Lang.T(o.MasteryOnGame ? "masteryGameHint" : "masteryAllHint");
         foreach (RadioButton button in CrownList.Children) button.IsChecked = (string)button.Tag == o.Crown;
         Restore.Visibility = Show(StreamLayout.IsCustom(o));
         Previous.Visibility = Show(_stream.HasPrevious);
@@ -197,12 +196,13 @@ public partial class StreamView : UserControl
         // as opções do que está escolhido
         var (space, card) = (_kind is "game" or "webcam" or "chat", CardStyles.Formats.ContainsKey(_kind));
         ItemTitle.Text = (string)_items[_kind].Content;
+        ItemHelp.Text = _kind == "targets" ? Lang.T("targetsHelp") : _kind == "alert" ? Lang.T("alertHelp") : "";
         OffNote.Visibility = Show(!InFrame(_kind));
         SpacePanel.Visibility = Show(space);
         CamPanel.Visibility = Show(_kind == "webcam");
         SpaceSizes.Visibility = Show(space && InFrame(_kind));
         TargetsPanel.Visibility = Show(_kind == "targets");
-        Look.Visibility = ColorNote.Visibility = Show(card);
+        Look.Visibility = Show(card);
         AlertPanel.Visibility = Show(_kind == "alert");
         MasteryPanel.Visibility = Show(_kind == "mastery");
         if (space && StreamLayout.Build(o).Find(b => b.Kind == _kind) is { } box)
@@ -256,7 +256,7 @@ public partial class StreamView : UserControl
         _clients = _stream.Server.Clients;
         var on = _stream.IsRunning && _clients > 0;
         LinkTitle.Text = !_stream.IsRunning ? Lang.T("stateOff") : _clients == 0 ? Lang.T("obsNone") : _clients == 1 ? Lang.T("obsOne") : Lang.T("obsMany", _clients);
-        LinkText.Text = Lang.T(!_stream.IsRunning ? "streamOff" : on ? "obsOkText" : "obsNoneText");
+        LinkHelp.Text = Lang.T(!_stream.IsRunning ? "streamOff" : on ? "obsOkText" : "obsNoneText");
         LinkTitle.SetResourceReference(TextBlock.ForegroundProperty, on ? "RarityUncommon" : "Ink");
 
         // As outras fontes do OBS precisam dos números; a página da moldura se ajusta sozinha.

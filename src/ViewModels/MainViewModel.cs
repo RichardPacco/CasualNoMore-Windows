@@ -59,7 +59,6 @@ public sealed class MainViewModel : Observable
     public int LockedCount { get; private set; }
     public int UnlockedCount { get; private set; }
 
-    public bool NoPins => Pinned.Count == 0;
     public string MissableHint { get; private set; } = "";
     public string RowsHint { get; private set; } = "";
     string _countdown = "";

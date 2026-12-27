@@ -208,9 +208,8 @@
             <Path Style="{StaticResource Icon}" Data="{StaticResource PinIcon}" Stroke="{DynamicResource Gold}" />
             <TextBlock Text="{DynamicResource T_pinned}" Style="{StaticResource Section}" Foreground="{DynamicResource Ink}" />
             <TextBlock Text="{Binding Pinned.Count}" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" />
+            <local:HelpTip Text="{DynamicResource T_pinHelp}" />
           </DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="{DynamicResource T_noPins}" TextWrapping="Wrap"
-                     Foreground="{DynamicResource Dim}" FontSize="13" Margin="0,4,0,0" Visibility="{Binding NoPins, Converter={StaticResource Show}}" />
           <ScrollViewer x:Name="PinnedScroll" MaxHeight="236" VerticalScrollBarVisibility="Auto" Focusable="False">
             <ItemsControl x:Name="PinnedCards" Tag="3" ItemsSource="{Binding Pinned}" Focusable="False">
               <ItemsControl.Style>
@@ -251,7 +250,8 @@
             <DockPanel DockPanel.Dock="Top" MinHeight="36">
               <Path Style="{StaticResource Icon}" Data="{StaticResource WarnIcon}" Stroke="{DynamicResource Danger}" />
               <TextBlock Text="{DynamicResource T_missables}" Style="{StaticResource Section}" Foreground="{DynamicResource Danger}" />
-              <TextBlock Foreground="{DynamicResource Dim}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"><Run Text="{Binding Missable.Count, Mode=OneWay}" /> <Run Text="{DynamicResource T_canMiss}" /></TextBlock>
+              <TextBlock Text="{Binding Missable.Count}" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" />
+              <local:HelpTip Text="{DynamicResource T_missableHelp}" />
             </DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="{Binding MissableHint}" Style="{StaticResource Hint}" />
             <ItemsControl x:Name="MissableList" ItemsSource="{Binding Missable}" Style="{StaticResource CardList}">

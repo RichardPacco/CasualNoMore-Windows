@@ -53,7 +53,6 @@ public partial class StyleEditor : UserControl
         var style = Current;
         var theme = Theme.Colors;
         var colors = CardStyles.Colors(style, theme);
-        AlertNote.Visibility = Kind == "targets" ? Visibility.Visible : Visibility.Collapsed;
 
         var formats = CardStyles.Formats[Kind];
         FormatArea.Visibility = formats.Length > 1 ? Visibility.Visible : Visibility.Collapsed;

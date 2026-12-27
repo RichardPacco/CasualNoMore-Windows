@@ -143,6 +143,7 @@ O painel lateral tinha mais de dez grupos de opções numa coluna só: a prévia
 - **Escolher uma caçada na aba Ao vivo** já faz ela aparecer no card. A mira nos cartões da tela de conquistas continua.
 - **Borda por área:** liga e desliga, espessura e cor, no mesmo controle (`BorderEditor`) para cards, jogo, webcam e chat. O jogo começa sem borda. Os **cantos** continuam iguais em todas as áreas, por decisão anterior.
 - **O aviso** usa a borda do card de conquistas. Sem cor escolhida, fica dourada.
+- **Dicas atrás do "?"** (`HelpTip`): explicações e tutoriais não ficam mais na tela. Aparecem com o mouse em cima, e um clique as mantém abertas, inclusive com o OBS na frente. Fica visível só o que é estado ou erro: porta ocupada, lista vazia, falha de login e pouco contraste.
 - **Os avisos do programa** (desbloqueio e masterização) aparecem na tela que estiver aberta.
 - **Nada mudou no OBS:** mesma página, mesmo endereço, mesmas configurações salvas.
 

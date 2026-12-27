@@ -74,7 +74,9 @@
       <Slider x:Name="OpacityBar" Minimum="5" Maximum="95" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="10" IsMoveToPointEnabled="True"
               ValueChanged="Opacity_Changed" AutomationProperties.Name="{DynamicResource T_styleOpacity}" />
     </DockPanel>
-    <TextBlock Text="{DynamicResource T_styleColors}" Style="{StaticResource Label}" />
+    <StackPanel Orientation="Horizontal" Margin="0,12,0,7">
+      <TextBlock Text="{DynamicResource T_styleColors}" FontWeight="SemiBold" VerticalAlignment="Center" /><local:HelpTip Text="{DynamicResource T_colorsHelp}" />
+    </StackPanel>
     <UniformGrid x:Name="Schemes" Columns="4" Margin="0,0,-3,0" AutomationProperties.Name="{DynamicResource T_styleColors}" />
     <UniformGrid Columns="2" Margin="0,2,-6,0">
       <ToggleButton x:Name="PartName" Tag="name" Style="{StaticResource Part}" Content="{DynamicResource T_part_name}" Click="Part_Click" />
@@ -85,7 +87,6 @@
     <local:ColorPicker x:Name="Picker" Visibility="Collapsed" Margin="0,2,0,6" />
     <CheckBox x:Name="Outline" MinWidth="0" Content="{DynamicResource T_styleOutline}" Click="Outline_Click" />
     <TextBlock x:Name="Warning" Style="{StaticResource Small}" Foreground="{DynamicResource Gold}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" />
-    <TextBlock x:Name="AlertNote" Text="{DynamicResource T_styleAlert}" Style="{StaticResource Small}" Margin="0,2,0,0" />
     <local:BorderEditor x:Name="Edge" />
     <WrapPanel Margin="0,14,0,0">
       <Button x:Name="All" Content="{DynamicResource T_styleAll}" Click="All_Click" Margin="0,0,6,6" />

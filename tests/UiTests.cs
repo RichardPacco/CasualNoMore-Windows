@@ -40,6 +40,7 @@ public class UiTests
 
     static void Run()
     {
+        HelpTip.Invisible = true;
         using var folder = new TempFolder();
         var shots = Environment.GetEnvironmentVariable("CNM_SHOTS");
         var site = new FakeSite();
@@ -127,7 +128,7 @@ public class UiTests
         settings.SetPins(99, [1]);
         var before = settings.PinsOf(1).Order().ToArray();
         model.ClearPins();
-        Assert.Equal((0, true, false, true), (model.Pinned.Count, model.NoPins, model.CanClearPins, model.CanUndoClear));
+        Assert.Equal((0, false, true), (model.Pinned.Count, model.CanClearPins, model.CanUndoClear));
         Assert.Empty(new Settings(folder.Path).PinsOf(1));
         Assert.Single(new Settings(folder.Path).PinsOf(99));
         Pause(100);
@@ -184,6 +185,7 @@ public class UiTests
         }
         foreach (var language in new[] { "pt", "en" })
             if (Runs("estudio_" + language)) CheckStudio(window, model, watcher, site, language, shots);
+        if (Runs("dicas")) CheckTips(window, settings, shots);
         if (Runs("moldura")) CheckStream(window, watcher, model, settings, site, folder.Path, shots);
 
         var picker = Show(new GameWindow(watcher.Api, settings, images));
@@ -308,6 +310,115 @@ public class UiTests
 
         _ = watcher.WatchAsync(1);
         Wait(() => model.Rows.Count is > 0 and < 10);
+    }
+
+    /// <summary>As explicações ficam atrás do "?": abrem com o mouse ou o teclado, um clique as fixa, e o texto cabe inteiro.</summary>
+    static void CheckTips(MainWindow window, Settings settings, string? shots)
+    {
+        var view = (StreamView)window.FindName("StreamArea");
+        (window.Width, window.Height) = (1360, 860);
+        void Hover(HelpTip tip, bool over) => tip.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = over ? Mouse.MouseEnterEvent : Mouse.MouseLeaveEvent });
+        List<HelpTip> Tips(DependencyObject root) => FindAll<HelpTip>(root).Where(t => t.IsVisible).ToList();
+
+        // com o mouse em cima, depois de um instante; sai e some
+        var (pins, missable) = (Tips(window)[0], Tips(window)[1]);
+        Assert.Equal((Lang.T("pinHelp"), Lang.T("missableHelp")), (pins.Text, missable.Text));
+        Hover(pins, true);
+        Assert.False(pins.IsOpen);
+        Wait(() => pins.IsOpen);
+        Hover(pins, false);
+        Assert.False(pins.IsOpen);
+        Hover(pins, true);
+        Hover(pins, false); // só passou por cima
+        Pause(300);
+        Assert.False(pins.IsOpen);
+
+        window.ShowStream(true);
+        Pause(60);
+        var corners = (HelpTip)view.FindName("CornerHelp");
+        // clicada, continua aberta sem o mouse; Esc fecha só a dica
+        corners.Press();
+        Hover(corners, false);
+        Assert.True(corners.IsOpen && corners.Pinned);
+        Lang.Use("en");
+        Assert.Contains("square corners", corners.Text);
+        Lang.Use("pt");
+        Assert.True(corners.IsOpen);
+        window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Assert.Equal((false, false, true), (corners.IsOpen, corners.Pinned, view.IsVisible));
+        // outro clique nela, um clique fora, mover a janela ou sair da tela também fecham
+        corners.Press();
+        corners.Press();
+        Assert.False(corners.IsOpen);
+        corners.Press();
+        window.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        Assert.False(corners.IsOpen);
+        corners.Press();
+        window.Left += 10;
+        Pause(30);
+        Assert.False(corners.IsOpen);
+        corners.Press();
+        window.ShowStream(false);
+        Pause(30);
+        Assert.False(corners.IsOpen);
+        window.ShowStream(true);
+
+        // todas as dicas, nos dois idiomas: com texto, sem corte e com contraste para ler
+        window.Stream.Options.FullMastery = true; // mostra a do que a tela cheia cobre
+        var all = new Dictionary<string, List<string>> { ["pt"] = [], ["en"] = [] };
+        foreach (var (lang, texts) in all)
+        {
+            Lang.Use(lang);
+            void Collect(DependencyObject root) { Pause(40); texts.AddRange(Tips(root).Select(t => t.Text)); }
+            window.ShowStream(false);
+            Collect(window);
+            window.ShowStream(true);
+            foreach (var kind in new[] { "game", "progress", "targets", "alert", "mastery" }) { Item(view, kind).IsChecked = true; Collect(view); }
+            foreach (var tab in new[] { "TabLive", "TabObs" }) { ((RadioButton)view.FindName(tab)).IsChecked = true; Collect(view); }
+            ((RadioButton)view.FindName("TabBuild")).IsChecked = true;
+            var options = Show(new SettingsWindow(settings));
+            Collect(options);
+            if (shots != null) Save(options, shots, "configuracoes_" + lang);
+            options.Close();
+            var column = new StackPanel { Background = Theme.Brush(Theme.Colors["Ground"]) };
+            HelpTip.Invisible = false; // só desenhadas, sem abrir
+            foreach (var text in texts.Distinct())
+            {
+                var bubble = new HelpTip { Text = text }.Bubble();
+                bubble.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+                bubble.Arrange(new(bubble.DesiredSize));
+                bubble.UpdateLayout();
+                Assert.InRange(bubble.DesiredSize.Width, 60, 340);
+                Assert.InRange(bubble.DesiredSize.Height, 30, 330);
+                Assert.Null(LayoutInformation.GetLayoutClip(Find<TextBlock>(bubble, _ => true)));
+                bubble.Margin = new(12, 12, 12, 0);
+                bubble.HorizontalAlignment = HorizontalAlignment.Left;
+                column.Children.Add(bubble);
+            }
+            HelpTip.Invisible = true;
+            // as dicas comuns, de botões e números, usam o mesmo balão
+            var tool = new ToolTip { Content = string.Join(" ", Enumerable.Repeat("texto comprido", 20)) };
+            tool.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.InRange(tool.DesiredSize.Width, 200, 340);
+            Assert.InRange(tool.DesiredSize.Height, 60, 330);
+            if (shots != null)
+            {
+                column.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+                column.Arrange(new(column.DesiredSize));
+                column.UpdateLayout();
+                var image = new RenderTargetBitmap((int)column.ActualWidth, (int)column.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                image.Render(column);
+                using var file = File.Create(Path.Combine(shots, $"dicas_{lang}.png"));
+                new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } }.Save(file);
+            }
+        }
+        Assert.Equal(all["pt"].Count, all["en"].Count);
+        Assert.Equal(17, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
+        window.Stream.Options.FullMastery = false;
+        window.Stream.OptionsChanged();
+        Lang.Use("pt");
+        Item(view, "targets").IsChecked = true;
+        window.ShowStream(false);
     }
 
     /// <summary>
@@ -630,10 +741,10 @@ public class UiTests
         Assert.Equal((10, false, false, true, false), (o.Turn, o.ShowNext, o.ShowMissable, o.ShowHunting, o.ShowLast));
         Assert.True(Find<CheckBox>("ShowHunting").IsChecked);
 
-        Assert.False(Find<UIElement>("CornerHint").IsVisible);
+        Assert.False(Find<HelpTip>("CornerHelp").Attention);
         Find<Slider>("OpacityBar").Value = 45;
         Pause(20);
-        Assert.Equal((45, "45%", true), (Saved().Opacity, Find<TextBlock>("OpacityText").Text, Find<UIElement>("CornerHint").IsVisible)); // moldura transparente não arredonda o jogo
+        Assert.Equal((45, "45%", true), (Saved().Opacity, Find<TextBlock>("OpacityText").Text, Find<HelpTip>("CornerHelp").Attention)); // moldura transparente não arredonda o jogo
         Find<Slider>("OpacityBar").Value = 100;
 
         // OBS: medidas nas duas telas e fontes conectadas
