@@ -50,6 +50,42 @@ public class WatcherTests
     }
 
     [Fact]
+    public async Task Avisa_a_masterizacao_uma_vez_depois_da_ultima_conquista()
+    {
+        var events = new List<string>();
+        _watcher.Unlocked += items => events.AddRange(items.Select(a => a.Id.ToString()));
+        _watcher.Mastered += m => events.Add($"masterizado {m.Total} {m.Points}");
+        await _watcher.TickAsync(); // a 1 já estava obtida
+        _site.Unlock(2);
+        _site.Unlock(3);
+        _site.Unlock(4, hardcore: false); // só softcore: ainda não masterizou
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        Assert.Equal(["2", "3"], events);
+        _site.Unlock(4);
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        Assert.Equal(["2", "3", "4", "masterizado 4 20"], events);
+    }
+
+    [Fact]
+    public async Task Abrir_um_jogo_ja_masterizado_ou_sem_conquistas_nao_comemora()
+    {
+        var mastered = 0;
+        _watcher.Mastered += _ => mastered++;
+        _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 10:00:00"), FakeSite.Item(2, hardcore: "2024-01-05 10:00:00")];
+        await _watcher.TickAsync();
+        await _watcher.RefreshAsync();
+        Assert.True(_watcher.Game!.Mastered);
+        await _watcher.WatchAsync(3);
+        Assert.False(_watcher.Game!.Mastered);
+        Assert.Null(Mastery.From(_watcher.Game));
+        Assert.Equal(0, mastered);
+    }
+
+    [Fact]
     public async Task Lista_completa_pega_desbloqueio_atrasado()
     {
         await _watcher.TickAsync();

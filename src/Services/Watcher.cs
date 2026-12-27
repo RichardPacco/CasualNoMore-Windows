@@ -20,6 +20,8 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
 
     public event Action? Changed;
     public event Action<IReadOnlyList<Achievement>>? Unlocked;
+    /// <summary>A última conquista que faltava acabou de sair. Vem logo depois do aviso dela.</summary>
+    public event Action<Mastery>? Mastered;
     public event Action? Updated;
     public event Action<ApiException, int>? Failed;
     public event Action? AuthFailed;
@@ -176,5 +178,6 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
         var fresh = game.Achievements.Values
             .Where(a => before.TryGetValue(a.Id, out var old) && a.State > old).ToList();
         if (fresh.Count > 0) Unlocked?.Invoke(fresh);
+        if (fresh.Any(a => a.Unlocked) && Mastery.From(game) is { } mastery) Mastered?.Invoke(mastery);
     }
 }

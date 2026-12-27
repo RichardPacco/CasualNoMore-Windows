@@ -132,6 +132,15 @@
           <TextBlock x:Name="HuntHint" Text="{DynamicResource T_streamHunt}" Style="{StaticResource Small}" Margin="0,2,0,0" />
           <TextBlock Text="{DynamicResource T_streamTurn}" Style="{StaticResource Label}" />
           <UniformGrid Rows="1"><RadioButton x:Name="Turn3" Tag="3" Content="3 s" /><RadioButton x:Name="Turn5" Tag="5" Content="5 s" /><RadioButton x:Name="Turn10" Tag="10" Content="10 s" /></UniformGrid>
+          <TextBlock Text="{DynamicResource T_masteryEffect}" Style="{StaticResource Label}" />
+          <UniformGrid Rows="1"><RadioButton x:Name="MasteryFrame" Content="{DynamicResource T_masteryFrame}" /><RadioButton x:Name="MasteryFull" Content="{DynamicResource T_masteryFull}" /></UniformGrid>
+          <StackPanel x:Name="MasteryCover">
+            <TextBlock Text="{DynamicResource T_masteryCover}" Style="{StaticResource Label}" />
+            <UniformGrid Rows="1"><RadioButton x:Name="CoverAll" Content="{DynamicResource T_masteryCoverAll}" /><RadioButton x:Name="CoverGame" Content="{DynamicResource T_masteryCoverGame}" /></UniformGrid>
+            <TextBlock x:Name="MasteryHint" Style="{StaticResource Small}" Margin="0,6,0,0" />
+          </StackPanel>
+          <TextBlock Text="{DynamicResource T_crown}" Style="{StaticResource Label}" />
+          <UniformGrid x:Name="CrownList" Rows="1" AutomationProperties.Name="{DynamicResource T_crown}" />
           <Border Height="1" Background="{DynamicResource Line}" Margin="0,18,0,14" />
           <TextBlock Text="{DynamicResource T_streamObs}" Style="{StaticResource Section}" Margin="0" />
           <TextBox x:Name="Address" IsReadOnly="True" Margin="0,10,0,8" AutomationProperties.Name="{DynamicResource T_streamAddress}" />
@@ -139,7 +148,8 @@
             <Button x:Name="Copy" Content="{DynamicResource T_copy}" Click="Copy_Click" Margin="0,0,6,6" />
             <Button x:Name="Open" Content="{DynamicResource T_streamOpen}" Click="Open_Click" Margin="0,0,6,6" />
             <Button x:Name="Test" Content="{DynamicResource T_streamTestButton}" Click="Test_Click" Margin="0,0,6,6" />
-            <Button x:Name="TestMany" Content="{DynamicResource T_streamTestMany}" Click="TestMany_Click" Margin="0,0,0,6" />
+            <Button x:Name="TestMany" Content="{DynamicResource T_streamTestMany}" Click="TestMany_Click" Margin="0,0,6,6" />
+            <Button x:Name="TestMastery" Content="{DynamicResource T_masteryTest}" Click="TestMastery_Click" Margin="0,0,0,6" />
           </WrapPanel>
           <TextBlock x:Name="Steps" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" LineHeight="20" Margin="0,4,0,10" />
           <TextBlock x:Name="Sizes" Style="{StaticResource Small}" LineHeight="20" Margin="0,0,0,10" />

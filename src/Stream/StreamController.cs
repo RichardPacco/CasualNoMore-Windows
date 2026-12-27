@@ -30,6 +30,7 @@ public sealed class StreamController : Observable, IDisposable
         Server = new(path => ui.InvokeAsync(() => images.BytesAsync(path)).Task.Unwrap(), Font);
         model.Refreshed += Publish;
         watcher.Unlocked += OnUnlocked;
+        watcher.Mastered += OnMastered;
         Theme.Changed += Publish;
         if (Options.Enabled) Start();
     }
@@ -38,6 +39,7 @@ public sealed class StreamController : Observable, IDisposable
     {
         _model.Refreshed -= Publish;
         _watcher.Unlocked -= OnUnlocked;
+        _watcher.Mastered -= OnMastered;
         Theme.Changed -= Publish;
         Server.Dispose();
     }
@@ -69,6 +71,30 @@ public sealed class StreamController : Observable, IDisposable
             samples.Add(new Achievement { Id = 0, Title = Lang.T("streamSample"), Description = Lang.T("streamSampleText"), Points = 10, Badge = "00000" });
         for (var i = 0; i < count; i++)
             Server.Alert(Serialize(Describe(samples[i], game?.Players ?? 0, Lang.T("streamTest"), unlocked: true, test: true, reset: i == 0)));
+    }
+
+    /// <summary>Mostra a comemoração como se o jogo atual tivesse acabado de ser masterizado.</summary>
+    public void TestMastery() => Server.Alert(Serialize(Celebration(_watcher.Game, test: true)));
+
+    void OnMastered(Mastery mastery)
+    {
+        if (IsRunning) Server.Alert(Serialize(Celebration(_watcher.Game, test: false)));
+    }
+
+    static string Count(int total) => total == 1 ? Lang.T("masteryOne") : Lang.T("masteryCount", total);
+
+    object Celebration(Game? game, bool test)
+    {
+        var all = game?.Achievements.Values.OrderBy(a => a.Order).ThenBy(a => a.Id).ToList() ?? [];
+        var total = all.Count > 0 ? all.Count : 40;
+        return new
+        {
+            Mastery = true, Test = test, Reset = test, Full = Options.FullMastery, OnGame = Options.MasteryOnGame,
+            Heading = Lang.T("masteryHeading"), Shout = Lang.T("masteryShout"), Title = all.Count > 0 ? game!.Title : Lang.T("masterySample"),
+            Text = Count(total), Points = Lang.T("points", all.Count > 0 ? game!.PointsTotal : 400),
+            Icon = string.IsNullOrEmpty(game?.Icon) ? "" : "/img" + game.Icon,
+            Badges = !Options.FullMastery ? [] : all.Count > 0 ? all.Select(a => Image(a, true)) : Enumerable.Repeat("/img/Badge/00000.png", total),
+        };
     }
 
     void Start()
@@ -110,6 +136,7 @@ public sealed class StreamController : Observable, IDisposable
         var game = _watcher.Game;
         var all = game?.Achievements.Values.ToList() ?? [];
         var colors = Theme.Colors;
+        var mastery = Mastery.From(game);
         return Serialize(new
         {
             Lang = Lang.Culture.Name,
@@ -127,6 +154,19 @@ public sealed class StreamController : Observable, IDisposable
             {
                 game.Title, Done = game.NumUnlocked, Total = all.Count,
                 Unit = Lang.T("streamUnit"), Text = Lang.T("streamProgress", game.NumUnlocked, all.Count), Percent = _model.PercentText,
+            },
+            Crown = new { Shapes = Crowns.All[Options.Crown], Crowns.Edge, Width = Crowns.EdgeWidth },
+            // depois de masterizar: a coroa no progresso e o resumo no lugar das conquistas
+            Mastery = mastery == null ? null : new
+            {
+                Badge = Lang.T("masteryBadge"), Text = Count(mastery.Total),
+                Facts = new[]
+                {
+                    new { Label = Lang.T("masteryFactRarest"), Value = mastery.Rarest.Title, Note = mastery.Percent > 0 ? Lang.T("streamRarity", AchievementItem.Format(mastery.Percent)) : "",
+                        Badge = Image(mastery.Rarest, true), Color = colors["Rarity" + AchievementItem.TierOf(mastery.Percent)] },
+                    new { Label = Lang.T("masteryFactDays"), Value = mastery.DaysText, Note = mastery.PeriodText, Badge = "", Color = "" },
+                    new { Label = Lang.T("masteryFactPoints"), Value = mastery.Points.ToString("N0", Lang.Culture), Note = mastery.PlayedText, Badge = "", Color = "" },
+                },
             },
             Targets = Targets().Select(t => new { t.Kind, About = Describe(t.Achievement, game!.Players, Lang.T("slot_" + t.Kind), unlocked: t.Kind == "last") }),
             Wall = !Options.Wall ? [] : all.OrderBy(a => a.Order).ThenBy(a => a.Id).Select(a => new { On = a.Unlocked, Badge = Image(a, a.Unlocked) }),

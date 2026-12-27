@@ -19,6 +19,7 @@ Precisa de Windows 10 ou 11 de 64 bits. Não é preciso instalar nada.
 ## O que ele faz
 
 - **Aviso de desbloqueio:** faixa, som e destaque na barra de tarefas quando você desbloqueia uma conquista.
+- **Set masterizado:** quando sai a última que faltava, uma faixa dourada comemora e mostra em quantos dias você terminou e qual foi a mais rara.
 - **Fixadas:** as que você está tentando, sempre no topo. **Limpar** desfixa todas as do jogo atual, e **Desfazer** as traz de volta.
 - **Perdíveis:** as marcadas como *missable* no site e ainda não obtidas. Uma perdível fixada aparece nos dois lugares.
 - **Comentários:** clique numa conquista para ler o que os jogadores escreveram no RetroAchievements. Esc fecha.
@@ -45,6 +46,8 @@ Cada card tem o próprio **estilo**. Clique nele na prévia para escolher:
 - **Cores:** oito combinações prontas, e dá para trocar uma a uma a cor do nome, da descrição, do destaque e do fundo.
 
 **Usar em todos** copia o visual para os outros cards. O aviso de desbloqueio segue o estilo do card de conquistas e fica 5 segundos na tela; se vierem várias juntas, são 3 segundos cada, com um contador. **Testar aviso** e **Testar 3 juntas** mostram como fica antes da live. Dois cards são opcionais: a **grade de ícones**, com todas as conquistas do jogo e as suas acesas, e os **desbloqueios da live**, com as últimas que você conseguiu desde que ligou o modo streamer. Os **cantos** de todas as áreas podem ser quadrados, arredondados ou mais redondos.
+
+Ao **masterizar** um jogo (todas as conquistas em hardcore), a comemoração vem logo depois do aviso da última conquista: uma **moldura dourada** em volta de todas as áreas, sem cobrir o jogo, ou, se você preferir, em **tela cheia**, com os ícones de todas as conquistas, cobrindo tudo ou só o jogo, sem passar pela webcam e pelo chat. Depois, o progresso ganha uma coroa, em quatro desenhos à escolha, e o card de conquistas vira um resumo. **Testar masterização** mostra o efeito sem precisar terminar um jogo.
 
 1. Clique em **Modo streamer**: as opções abrem num painel à direita da janela. Escolha o formato e ligue.
 2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura da sua tela no OBS, e deixe-a no topo da lista.
@@ -91,7 +94,7 @@ src/
   Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
 tests/          testes com um site falso, sem internet e sem os seus dados
-docs/           imagem deste README e a descrição da próxima release
+docs/           planejamento, descrição da próxima release e imagem deste README
 dist/           programa pronto (gerado)
 ```
 

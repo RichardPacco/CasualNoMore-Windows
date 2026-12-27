@@ -135,7 +135,13 @@
           <ColumnDefinition Width="Auto" /><ColumnDefinition Width="240" /><ColumnDefinition /><ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Border x:Name="GameIconBox" Width="64" Height="64" CornerRadius="12" Background="{DynamicResource Card}">
-          <Border CornerRadius="12" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding GameIcon.Source}" /></Border.Background></Border>
+          <Border CornerRadius="12" RenderOptions.BitmapScalingMode="HighQuality">
+            <Border.Background><ImageBrush ImageSource="{Binding GameIcon.Source}" /></Border.Background>
+            <Border.Style>
+              <!-- jogo masterizado: contorno dourado, como no site -->
+              <Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding Mastered}" Value="True"><Setter Property="BorderBrush" Value="#F5B120" /><Setter Property="BorderThickness" Value="3" /></DataTrigger></Style.Triggers></Style>
+            </Border.Style>
+          </Border>
         </Border>
         <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
           <TextBlock Text="{Binding GameTitle}" ToolTip="{Binding GameTitle}" FontFamily="{StaticResource Display}" FontSize="19" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
@@ -149,7 +155,7 @@
               <Style TargetType="ProgressBar">
                 <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                 <Style.Triggers>
-                  <DataTrigger Binding="{Binding Mastered}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Gold}" /></DataTrigger>
+                  <DataTrigger Binding="{Binding Mastered}" Value="True"><Setter Property="Foreground" Value="#F5B120" /></DataTrigger>
                 </Style.Triggers>
               </Style>
             </ProgressBar.Style>
@@ -178,6 +184,7 @@
         </StackPanel>
       </Grid>
     </Border>
+    <local:MasteryBanner x:Name="MasteryArea" DockPanel.Dock="Top" Margin="20,14,20,0" />
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource Panel}" Padding="20,7">
       <DockPanel>
         <!-- largura mínima: o texto ao lado não anda quando os números mudam -->

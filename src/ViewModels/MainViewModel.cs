@@ -49,7 +49,7 @@ public sealed class MainViewModel : Observable
     public string Presence => _watcher.Game is { } g && _watcher.Profile is { } p && p.LastGameId == g.Id
         ? p.RichPresence : "";
     public string PercentText => _watcher.Game is { Achievements.Count: > 0 } g ? $"{100 * g.NumUnlocked / g.Achievements.Count}%" : "";
-    public bool Mastered => _watcher.Game is { Achievements.Count: > 0 } g && g.NumUnlocked == g.Achievements.Count;
+    public bool Mastered => _watcher.Game is { Mastered: true };
     public int Total => Math.Max(1, _watcher.Game?.Achievements.Count ?? 0);
     public int Done => _watcher.Game?.NumUnlocked ?? 0;
     public string DoneText => _watcher.Game is { } g ? Lang.T("achievements", g.NumUnlocked, g.Achievements.Count) : "";

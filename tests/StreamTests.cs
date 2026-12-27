@@ -457,10 +457,93 @@ public sealed class StreamControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task Masterizacao_vem_depois_do_aviso_e_deixa_o_resumo()
+    {
+        _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 12:00:00", points: 10, awarded: 30), FakeSite.Item(2, hardcore: "2024-01-13 12:00:00", awarded: 2, awardedHardcore: 1), FakeSite.Item(3, awarded: 50)];
+        await _watcher.TickAsync();
+        Assert.Equal(JsonValueKind.Null, State().GetProperty("mastery").ValueKind);
+        (_stream.Options.FullMastery, _stream.Options.MasteryOnGame) = (true, true);
+        _stream.SetEnabled(true);
+        using var http = new HttpClient();
+        using var reader = new StreamReader(await http.GetStreamAsync(_stream.Address + "events"));
+        async Task<JsonElement> Alert()
+        {
+            for (; ; )
+                if (await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)) == "event: unlock")
+                    return JsonDocument.Parse((await reader.ReadLineAsync())!["data: ".Length..]).RootElement;
+        }
+        _site.Games[1][2]["DateEarnedHardcore"] = "2024-01-05 12:00:00";
+        await _watcher.RefreshAsync();
+        Assert.Equal("Conquista 3", (await Alert()).GetProperty("title").GetString());
+        var golden = await Alert();
+        Assert.Equal((true, true, false, "Jogo de exemplo 1", "3 conquistas", 3), (golden.GetProperty("mastery").GetBoolean(), golden.GetProperty("full").GetBoolean(), golden.GetProperty("reset").GetBoolean(),
+            golden.GetProperty("title").GetString(), golden.GetProperty("text").GetString(), golden.GetProperty("badges").GetArrayLength()));
+
+        Assert.True(golden.GetProperty("onGame").GetBoolean() && new Settings(_folder.Path).Data.Stream.MasteryOnGame);
+        var facts = State().GetProperty("mastery").GetProperty("facts").EnumerateArray().Select(f => f.GetProperty("value").GetString()).ToList();
+        Assert.Equal(["Conquista 2", "12 dias", "20"], facts); // a mais rara, da primeira à última, pontos
+        var notes = State().GetProperty("mastery").GetProperty("facts").EnumerateArray().Select(f => f.GetProperty("note").GetString()).ToList();
+        Assert.Equal(["2,0% de desbloqueio", "31 h 22 min de jogo"], [notes[0], notes[2]]);
+        Assert.Equal("3 conquistas", State().GetProperty("mastery").GetProperty("text").GetString());
+        var rarest = State().GetProperty("mastery").GetProperty("facts")[0];
+        Assert.Equal("/img/Badge/00136.png", rarest.GetProperty("badge").GetString()); // com o ícone colorido
+        Assert.Empty(_stream.Targets());
+        Assert.Equal(5, State().GetProperty("crown").GetProperty("shapes").GetArrayLength());
+        _stream.Options.Crown = "coin";
+        Assert.Equal(3, State().GetProperty("crown").GetProperty("shapes").GetArrayLength());
+
+        _stream.Options.FullMastery = false;
+        _stream.TestMastery();
+        golden = await Alert();
+        Assert.Equal((true, true, 0), (golden.GetProperty("test").GetBoolean(), golden.GetProperty("reset").GetBoolean(), golden.GetProperty("badges").GetArrayLength()));
+        Assert.DoesNotContain("usuario-secreto", golden.GetRawText());
+        _stream.OptionsChanged();
+        Assert.False(new Settings(_folder.Path).Data.Stream.FullMastery);
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(45, "")]
+    [InlineData(1500, "25 min de jogo")]
+    [InlineData(3600, "1 h 0 min de jogo")]
+    [InlineData(4_500_000, "1.250 h 0 min de jogo")]
+    public async Task Tempo_de_jogo_do_site(int seconds, string text)
+    {
+        _site.Playtime = seconds;
+        _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 11:00:00")];
+        await _watcher.TickAsync();
+        Assert.Equal(text, Mastery.From(_watcher.Game)!.PlayedText);
+    }
+
+    [Theory]
+    [InlineData("{}", "classic")]
+    [InlineData("{\"Crown\":null}", "classic")]
+    [InlineData("{\"Crown\":\"real\"}", "classic")]
+    [InlineData("{\"Crown\":\"pixel\"}", "pixel")]
+    public void Coroa_salva(string saved, string crown)
+    {
+        using var folder = new TempFolder();
+        File.WriteAllText(Path.Combine(folder.Path, "desktop.json"), $"{{\"Stream\":{saved}}}");
+        Assert.Equal(crown, new Settings(folder.Path).Data.Stream.Crown);
+    }
+
+    [Theory]
+    [InlineData("2024-01-01 12:00:00", "Um só dia")]
+    [InlineData("2024-01-02 12:00:00", "1 dia")]
+    [InlineData("2024-02-01 12:00:00", "31 dias")]
+    public async Task Conta_os_dias_ate_masterizar(string last, string text)
+    {
+        _site.Games[1] = [FakeSite.Item(1, hardcore: "2024-01-01 11:00:00"), FakeSite.Item(2, hardcore: last)];
+        await _watcher.TickAsync();
+        Assert.Equal(text, Mastery.From(_watcher.Game)!.DaysText);
+    }
+
+    [Fact]
     public void Nao_consulta_o_site()
     {
         _stream.SetEnabled(true);
         _stream.TestAlert();
+        _stream.TestMastery(); // sem jogo: usa um exemplo
         _stream.OptionsChanged();
         Assert.Empty(_site.Calls);
     }

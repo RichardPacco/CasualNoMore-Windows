@@ -37,6 +37,15 @@ public partial class MainWindow : Window
         StreamArea.Attach(_stream);
         StreamArea.CloseRequested += () => ShowStream(false);
         _model.Celebrate += Celebrate;
+        var masteredGame = 0;
+        watcher.Mastered += mastery =>
+        {
+            masteredGame = watcher.Game!.Id;
+            _model.HideBanner(); // a comemoração toma o lugar da faixa
+            MasteryArea.Show(mastery, _settings.Data.Stream.Crown);
+        };
+        watcher.Changed += () => { if (watcher.Game?.Id != masteredGame) MasteryArea.Hide(); };
+        Lang.Changed += MasteryArea.Relabel;
         watcher.AuthFailed += () => LogoutRequested?.Invoke("keyRevoked");
         _bannerTimer.Tick += (_, _) => { _bannerTimer.Stop(); _model.HideBanner(); };
         _tick.Tick += async (_, _) =>
@@ -203,6 +212,8 @@ public partial class MainWindow : Window
         _tick.Stop();
         _bannerTimer.Stop();
         StreamArea.Detach();
+        Lang.Changed -= MasteryArea.Relabel;
+        MasteryArea.Hide();
         _stream.Dispose();
         _model.Detach();
         if (RestoreBounds is { IsEmpty: false } b) _settings.Data.Bounds = [b.Left, b.Top, b.Width, b.Height];

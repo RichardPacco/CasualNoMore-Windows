@@ -9,9 +9,13 @@ public sealed class Game
     public string Console { get; init; } = "";
     public string Icon { get; init; } = "";
     public int Players { get; init; }
+    /// <summary>Tempo total de jogo da conta, contado pelo site.</summary>
+    public TimeSpan Played { get; init; }
     public Dictionary<int, Achievement> Achievements { get; init; } = [];
 
     public int NumUnlocked => Achievements.Values.Count(a => a.Unlocked);
+    /// <summary>Todas as conquistas obtidas em hardcore.</summary>
+    public bool Mastered => Achievements.Count > 0 && NumUnlocked == Achievements.Count;
     public int PointsUnlocked => Achievements.Values.Where(a => a.Unlocked).Sum(a => a.Points);
     public int PointsTotal => Achievements.Values.Sum(a => a.Points);
 
@@ -25,6 +29,7 @@ public sealed class Game
             Console = e.Text("ConsoleName"),
             Icon = e.Text("ImageIcon"),
             Players = e.Int("NumDistinctPlayers"),
+            Played = TimeSpan.FromSeconds(Math.Max(0, e.Int("UserTotalPlaytime"))),
             Achievements = (e.Get("Achievements")?.Items() ?? []).Select(a => new Achievement
             {
                 Id = a.Int("ID"),

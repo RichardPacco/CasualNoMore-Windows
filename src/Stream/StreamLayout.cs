@@ -30,6 +30,12 @@ public sealed class StreamOptions
     /// <summary>Os cantos de todas as áreas, do jogo aos cards.</summary>
     public string Corners { get; set; } = DefaultCorners;
     public int Radius => CornerRadius.GetValueOrDefault(Corners, 16);
+    /// <summary>A comemoração de set masterizado cobre a tela toda, em vez de usar o lugar do aviso.</summary>
+    public bool FullMastery { get; set; }
+    /// <summary>Com <see cref="FullMastery"/>: cobre só o jogo, sem passar por cima da webcam e do chat.</summary>
+    public bool MasteryOnGame { get; set; }
+    /// <summary>O desenho da coroa de masterização, na live e no app.</summary>
+    public string Crown { get; set; } = Crowns.Default;
     /// <summary>A aparência de cada card, pelo tipo da área.</summary>
     public Dictionary<string, CardStyle> Styles { get; set; } = [];
     public CardStyle StyleOf(string kind) => Styles.TryGetValue(kind, out var style) ? style : Styles[kind] = CardStyles.Default(kind);

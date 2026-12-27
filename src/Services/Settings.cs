@@ -59,6 +59,7 @@ public sealed class Settings
         Data.Pins ??= [];
         Data.Stream ??= new();
         Data.Stream.Custom ??= [];
+        if (!Crowns.All.ContainsKey(Data.Stream.Crown ?? "")) Data.Stream.Crown = Crowns.Default;
         Data.Stream.Recent ??= Data.Stream.Wide && !Data.Stream.Chat;
         if (!StreamOptions.CornerRadius.ContainsKey(Data.Stream.Corners ?? "")) Data.Stream.Corners = StreamOptions.DefaultCorners;
         if (Data.Stream.Slots() == 0) Data.Stream.ShowNext = true;

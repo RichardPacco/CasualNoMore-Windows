@@ -88,6 +88,23 @@ public partial class StreamPanel : UserControl
         (RecentOn.IsChecked, RecentOff.IsChecked) = (o.Recent == true, o.Recent != true);
         foreach (var button in new[] { CornerSquare, CornerRound, CornerRounder }) button.IsChecked = (string)button.Tag == o.Corners;
         ShowCornerHint();
+        (MasteryFrame.IsChecked, MasteryFull.IsChecked) = (!o.FullMastery, o.FullMastery);
+        if (CrownList.Children.Count == 0)
+            foreach (var id in Crowns.All.Keys)
+            {
+                var picture = new Image { Source = Crowns.Image(id), Width = 34, Height = 34, HorizontalAlignment = HorizontalAlignment.Center };
+                var label = new TextBlock { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center };
+                label.SetResourceReference(TextBlock.TextProperty, "T_crown_" + id);
+                CrownList.Children.Add(new RadioButton { Tag = id, Content = new StackPanel { Margin = new(0, 5, 0, 6), Children = { picture, label } } });
+            }
+        foreach (RadioButton button in CrownList.Children)
+        {
+            button.IsChecked = (string)button.Tag == o.Crown;
+            System.Windows.Automation.AutomationProperties.SetName(button, Lang.T("crown_" + button.Tag));
+        }
+        MasteryCover.Visibility = o.FullMastery ? Visibility.Visible : Visibility.Collapsed;
+        (CoverAll.IsChecked, CoverGame.IsChecked) = (!o.MasteryOnGame, o.MasteryOnGame);
+        MasteryHint.Text = Lang.T(o.MasteryOnGame ? "masteryGameHint" : "masteryAllHint");
 
         var running = _stream.IsRunning;
         Toggle.Content = Lang.T(running ? "turnOff" : "turnOn");
@@ -95,7 +112,7 @@ public partial class StreamPanel : UserControl
         Status.Text = _stream.Failed ? Lang.T("streamBusy", o.Port) : Lang.T(running ? "streamOn" : "streamOff");
         Status.SetResourceReference(ForegroundProperty, _stream.Failed ? "Danger" : running ? "RarityUncommon" : "Dim");
         Address.Text = _stream.Address;
-        Open.IsEnabled = Test.IsEnabled = TestMany.IsEnabled = running;
+        Open.IsEnabled = Test.IsEnabled = TestMany.IsEnabled = TestMastery.IsEnabled = running;
 
         var boxes = StreamLayout.Build(o);
         Steps.Text = Lang.T("streamSteps");
@@ -290,6 +307,9 @@ public partial class StreamPanel : UserControl
         else if (sender == ChatOn || sender == ChatOff) o.Chat = sender == ChatOn;
         else if (sender == WallOn || sender == WallOff) o.Wall = sender == WallOn;
         else if (sender == RecentOn || sender == RecentOff) o.Recent = sender == RecentOn;
+        else if (sender == MasteryFrame || sender == MasteryFull) o.FullMastery = sender == MasteryFull;
+        else if (sender == CoverAll || sender == CoverGame) o.MasteryOnGame = sender == CoverGame;
+        else if (CrownList.Children.Contains((UIElement)sender)) o.Crown = (string)((FrameworkElement)sender).Tag;
         else o.Corners = (string)((FrameworkElement)sender).Tag;
         _stream.OptionsChanged();
         Refresh();
@@ -331,6 +351,8 @@ public partial class StreamPanel : UserControl
     void Test_Click(object sender, RoutedEventArgs e) => _stream.TestAlert();
 
     void TestMany_Click(object sender, RoutedEventArgs e) => _stream.TestAlert(3);
+
+    void TestMastery_Click(object sender, RoutedEventArgs e) => _stream.TestMastery();
 
     void Open_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(_stream.Address) { UseShellExecute = true });

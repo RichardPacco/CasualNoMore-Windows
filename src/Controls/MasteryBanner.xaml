@@ -1,0 +1,22 @@
+<UserControl x:Class="CasualNoMore.MasteryBanner" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive">
+  <!-- dourado fixo, em qualquer tema -->
+  <Border x:Name="Frame" CornerRadius="12" BorderThickness="3" BorderBrush="#F5B120" Background="#33270D" Height="116" RenderTransformOrigin="0.5,0.5">
+    <Border.RenderTransform><ScaleTransform /></Border.RenderTransform>
+    <Grid>
+      <Canvas x:Name="Confetti" ClipToBounds="True" IsHitTestVisible="False" />
+      <DockPanel Margin="20,0,10,0" LastChildFill="False">
+        <Image x:Name="Crown" Width="84" Height="84" RenderTransformOrigin="0.5,0.5"><Image.RenderTransform><ScaleTransform /></Image.RenderTransform></Image>
+        <StackPanel x:Name="Words" VerticalAlignment="Center" Margin="18,0" MaxWidth="760">
+          <TextBlock Text="{DynamicResource T_masteryHeading}" FontSize="14" FontWeight="SemiBold" Foreground="#F5B120" />
+          <TextBlock Text="{DynamicResource T_masteryAll}" FontFamily="{StaticResource Display}" FontSize="24" FontWeight="Bold" Foreground="#FFFFFF" />
+          <TextBlock x:Name="Summary" FontSize="14" Foreground="#FFE3A1" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,8,0,0" Background="Transparent" Tag="#5A4720" Width="32" Height="32" Padding="0" Click="Close_Click"
+                ToolTip="{DynamicResource T_close}" AutomationProperties.Name="{DynamicResource T_close}">
+          <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="#FFE3A1" Width="12" Height="12" StrokeThickness="1.6" />
+        </Button>
+      </DockPanel>
+    </Grid>
+  </Border>
+</UserControl>

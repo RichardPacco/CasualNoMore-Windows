@@ -14,6 +14,7 @@ sealed class FakeSite : HttpMessageHandler
     public bool Offline { get; set; }
     public Action<string>? OnCall { get; set; }
     public int LastGame { get; set; } = 1;
+    public int Playtime { get; set; } = 112_920; // 31 h 22 min
     public List<object> Recent { get; } = [];
     public Dictionary<int, List<object>> Comments { get; } = [];
     public List<string> CommentQueries { get; } = [];
@@ -66,7 +67,7 @@ sealed class FakeSite : HttpMessageHandler
                 var id = int.Parse(query["g"]!);
                 if (Gates.TryGetValue(id, out var gate)) await gate.Task;
                 object items = Games[id].Count == 0 ? Array.Empty<int>() : Games[id].ToDictionary(a => a["ID"]!.ToString()!);
-                body = new { ID = id, Title = $"Jogo de exemplo {id}", ConsoleName = "PlayStation 2", ImageIcon = "", NumDistinctPlayers = 100, Achievements = items };
+                body = new { ID = id, Title = $"Jogo de exemplo {id}", ConsoleName = "PlayStation 2", ImageIcon = "", NumDistinctPlayers = 100, UserTotalPlaytime = Playtime, Achievements = items };
                 break;
             case "GetUserRecentAchievements": body = Recent; break;
             case "GetComments":
@@ -97,5 +98,5 @@ sealed class FakeTime : TimeProvider
 sealed class TempFolder : IDisposable
 {
     public string Path { get; } = Directory.CreateTempSubdirectory("casualnomore").FullName;
-    public void Dispose() { try { Directory.Delete(Path, true); } catch (IOException) { } }
+    public void Dispose() { try { Directory.Delete(Path, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* ainda em uso por um programa que está fechando */ } }
 }

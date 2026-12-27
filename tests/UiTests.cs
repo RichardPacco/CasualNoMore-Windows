@@ -174,6 +174,7 @@ public class UiTests
             model.Comments.Close();
         }
 
+        CheckMastery(window, model, watcher, site, shots);
         CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
         CheckSettings(window, model, settings, folder.Path, shots);
 
@@ -293,6 +294,56 @@ public class UiTests
         window.ShowStream(false);
         _ = watcher.WatchAsync(1);
         Wait(() => model.Rows.Count is > 0 and < 10);
+    }
+
+    /// <summary>A última conquista que faltava abre a comemoração; ela some pelo X, sozinha ou ao trocar de jogo.</summary>
+    static void CheckMastery(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, string? shots)
+    {
+        var banner = (MasteryBanner)window.FindName("MasteryArea");
+        site.Games[5] = Enumerable.Range(1, 12).Select(i => FakeSite.Item(i, title: i == 7 ? "Fim da jornada" : $"Conquista {i}", points: 10, awarded: i == 7 ? 1 : 30 + i, awardedHardcore: 1,
+            hardcore: i == 7 ? null : $"2026-12-{10 + i} 12:00:00")).ToList();
+        _ = watcher.WatchAsync(5);
+        Wait(() => model.Rows.Count == 1);
+        Assert.False(banner.IsVisible || model.Mastered);
+        void Finish()
+        {
+            site.Games[5][6]["DateEarnedHardcore"] = "2026-12-26 12:00:00";
+            _ = watcher.RefreshAsync();
+            Wait(() => banner.IsVisible);
+        }
+        Finish();
+        Assert.True(model.Mastered);
+        Assert.Equal("", model.Banner); // uma faixa só
+        var summary = ((TextBlock)banner.FindName("Summary")).Text;
+        Assert.Equal("12 conquistas em 15 dias. A mais rara foi Fim da jornada, com 1,0% de desbloqueio.", summary);
+        // confete fora do texto e do botão
+        var (words, confetti) = ((FrameworkElement)banner.FindName("Words"), (Canvas)banner.FindName("Confetti"));
+        var edge = words.TranslatePoint(new(words.ActualWidth, 0), confetti).X;
+        Assert.All(confetti.Children.OfType<FrameworkElement>(), p => Assert.True(Canvas.GetLeft(p) > edge && Canvas.GetLeft(p) < confetti.ActualWidth - 40));
+        Pause(1700);
+        if (shots != null)
+        {
+            Save(window, shots, "masterizado_pequena");
+            (window.Width, window.Height) = (1360, 860);
+            banner.Show(Mastery.From(watcher.Game)!, "faceted");
+            Pause(3200);
+            Save(window, shots, "masterizado");
+        }
+        Lang.Use("en");
+        Assert.StartsWith("12 achievements in 15 days.", ((TextBlock)banner.FindName("Summary")).Text);
+        Lang.Use("pt");
+        Find<Button>(banner, _ => true).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(banner.IsVisible);
+        // trocar de jogo também fecha
+        site.Games[5][6]["DateEarnedHardcore"] = null;
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count > 1);
+        _ = watcher.WatchAsync(5);
+        Wait(() => model.Rows.Count == 1);
+        Finish();
+        _ = watcher.WatchAsync(1);
+        Assert.False(banner.IsVisible);
+        Wait(() => model.Rows.Count > 1);
     }
 
     static void Drag(GridSplitter splitter, double pixels)
@@ -415,9 +466,11 @@ public class UiTests
         Assert.False(Find<Button>("Test").IsEnabled);
         Press("Toggle");
         Assert.True(stream.IsRunning && settings.Data.Stream.Enabled && Find<Button>("Test").IsEnabled);
-        foreach (var name in new[] { "Tall", "CamTall", "ChatOff", "WallOn", "RecentOn", "CornerRounder", "Turn10", "ShowNext", "ShowMissable", "ShowHunting" }) Press(name);
+        foreach (var name in new[] { "Tall", "CamTall", "ChatOff", "WallOn", "RecentOn", "CornerRounder", "MasteryFull", "CoverGame", "Turn10", "ShowNext", "ShowMissable", "ShowHunting" }) Press(name);
         var o = new Settings(folder).Data.Stream;
         Assert.Equal((false, true, false, false, true, true, "rounder"), (o.Wide, o.Webcam, o.WebcamWide, o.Chat, o.Wall, o.Recent, o.Corners));
+        Pause(20);
+        Assert.True(o.FullMastery && o.MasteryOnGame && Find<UIElement>("MasteryCover").IsVisible && Find<Button>("TestMastery").IsEnabled);
         Assert.False(Find<UIElement>("CornerHint").IsVisible);
         Find<Slider>("OpacityBar").Value = 45;
         Assert.Equal((10, 45, "45%"), (new Settings(folder).Data.Stream.Turn, new Settings(folder).Data.Stream.Opacity, Find<TextBlock>("OpacityText").Text));
@@ -430,8 +483,14 @@ public class UiTests
         Assert.Contains("1376 × 1032", Find<TextBlock>("Sizes").Text); // 1080p
         Assert.Contains("1835 × 1376", Find<TextBlock>("Sizes").Text); // 1440p
         Assert.Equal(StreamLayout.Build(o), Find<ItemsControl>("Preview").Items.Cast<StreamPanel.Area>().Select(a => a.Box));
-        foreach (var name in new[] { "CamOff", "Wide", "CamWide", "ChatOn", "WallOff", "RecentOff", "CornerRound", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
+        foreach (var name in new[] { "CamOff", "Wide", "CamWide", "ChatOn", "WallOff", "RecentOff", "CornerRound", "CoverAll", "MasteryFrame", "Turn5", "ShowNext", "ShowMissable" }) Press(name);
         Pause(150);
+        var crowns = Find<UniformGrid>("CrownList").Children.OfType<RadioButton>().ToList();
+        Assert.Equal(["classic", "pixel", "faceted", "coin"], crowns.Select(b => (string)b.Tag));
+        Assert.True(crowns[0].IsChecked);
+        crowns[1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(("pixel", true), (new Settings(folder).Data.Stream.Crown, crowns[1].IsChecked == true));
+        crowns[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         CheckDrag(window, panel, stream, folder, shots);
         CheckStyle(window, panel, stream, folder, shots);
         if (shots != null)
@@ -827,6 +886,44 @@ public class UiTests
         Set(false, true); Shot("muitas_43");
         o.Wall = false;
         o.StyleOf("progress").Format = "bar";
+        // masterização: moldura dourada em cada layout e em tela cheia, com muitas e com poucas conquistas
+        // com o ícone do jogo, como nos jogos de verdade
+        void WithIcon(bool full) => stream.Server.Alert(System.Text.Json.JsonSerializer.Serialize(new { mastery = true, full, heading = "Set masterizado", shout = "Masterizado!", title = "The Legend of the Long Title: A Journey to the End", text = "64 conquistas", points = "640 pontos", icon = "/img/Badge/00136.png", badges = Enumerable.Repeat("/img/Badge/00136.png", full ? 64 : 0) }));
+        Set(true, true); Shot("mestre_icone", wait: 2200, steps: [() => WithIcon(false)]); Shot("mestre_icone_cheia", wait: 2600, steps: [() => WithIcon(true)]);
+        Set(false, true); Shot("mestre_icone_43", wait: 2200, steps: [() => WithIcon(false)]);
+        // só sobre o jogo: 16:9, 4:3, com muitas conquistas e com a webcam por cima dele
+        (o.FullMastery, o.MasteryOnGame) = (true, true);
+        Set(true, true); Shot("jogo_169", wait: 2600, steps: [stream.TestMastery]);
+        Set(false, true); Shot("jogo_43", wait: 2600, steps: [stream.TestMastery]);
+        Set(true, true); Put("game", 0, 0, 1920, 1080); Put("webcam", 1540, 40, 340, 191); Put("chat", 1540, 620, 340, 420); Put("progress", 40, 900, 420, 140); Put("targets", 480, 900, 640, 140);
+        Set(true, true); Shot("jogo_webcam", wait: 2600, steps: [stream.TestMastery]); StreamLayout.Reset(o);
+        Set(true, true); Put("game", 24, 24, 960, 540); Set(true, true); Shot("jogo_pequeno", wait: 2600, steps: [stream.TestMastery]); StreamLayout.Reset(o);
+        (o.FullMastery, o.MasteryOnGame) = (false, false);
+        void Golden(string name, int ms, bool full = false) { o.FullMastery = full; Shot("mestre_" + name, wait: ms - 2000, steps: [stream.TestMastery]); }
+        o.StyleOf("targets").Format = "panel";
+        Set(true, true); Golden("moldura_meio", 2000); Golden("moldura_fim", 4200); Golden("moldura_acabou", 8700); Golden("cheia_130", 4600, full: true);
+        Set(false, true); Golden("moldura_43", 4200);
+        o.StyleOf("targets").SetBackground(0);
+        o.Corners = "square"; Set(false, false); Golden("moldura_reta", 4200); o.Corners = "round";
+        o.StyleOf("targets").SetBackground(100);
+        site.Games[1] = Enumerable.Range(1, 8).Select(i => FakeSite.Item(i, title: i == 3 ? "Fim da jornada" : $"Conquista {i}", points: 25, awarded: i == 3 ? 1 : 40, hardcore: $"2026-12-{10 + i} 12:00:00")).ToList();
+        _ = watcher.RefreshAsync();
+        Pause(500);
+        Set(true, true); Golden("cheia_8", 4600, full: true); Golden("cheia_meio", 2000, full: true); Shot("mestre_depois_169");
+        Set(false, true); Shot("mestre_depois_43");
+        Set(false, false); Shot("mestre_depois_empe");
+        Put("targets", 1424, 480, 472, 340); Set(false, false); Shot("mestre_depois_apertado"); StreamLayout.Reset(o);
+        site.Games[1][2]["Title"] = "First Steps on the Long Road to the Capital of the World";
+        _ = watcher.RefreshAsync();
+        Pause(400);
+        Set(true, true); Shot("mestre_depois_longo");
+        Set(false, true); Shot("mestre_depois_longo_43");
+        Set(true, true); Put("targets", 428, 849, 720, 207); Set(true, true); Shot("mestre_depois_longo_720"); StreamLayout.Reset(o);
+        foreach (var crown in Crowns.All.Keys) { o.Crown = crown; Set(true, true); Golden("coroa_" + crown, 4200); }
+        foreach (var kind in new[] { "progress", "targets" }) o.StyleOf(kind).SetScheme("sky");
+        foreach (var crown in Crowns.All.Keys) { o.Crown = crown; Set(true, true); Shot("mestre_claro_" + crown); }
+        o.Crown = Crowns.Default;
+        Set(true, true); Shot("mestre_depois_claro");
         settings.Data.Background = background;
         Theme.Sync();
         Lang.Use(language);
