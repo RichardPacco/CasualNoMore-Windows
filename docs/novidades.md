@@ -1,26 +1,31 @@
-## Modo streamer
+A 0.5.0 traz uma tela nova para o **modo streamer** e uma comemoração para quando você **masteriza** um jogo.
 
-A novidade da 0.4.0 é uma moldura para a sua live. Ela mostra o progresso no jogo, a conquista do momento e um aviso a cada desbloqueio, direto no OBS.
+## Modo streamer de cara nova
 
-**Para usar:** clique em **Modo streamer**, ligue e adicione no OBS uma fonte **Navegador** com o endereço `http://localhost:1337/`. O passo a passo está no próprio painel.
+Ele agora ocupa a janela toda, em três abas:
 
-### Monte do seu jeito
-- Jogos em **16:9** ou **4:3**, com espaço para webcam e chat.
-- **Tamanho livre:** na prévia, arraste as bordas para esticar ou diminuir e o meio para mover qualquer área.
-- **Cantos** quadrados, arredondados ou mais redondos.
-- Funciona em 1080p e 1440p sem configurar nada.
+- **Montar:** prévia grande, com as suas conquistas como vão aparecer no OBS. Clique em uma área para ver só as opções dela.
+- **Ao vivo:** escolha a conquista que está caçando, com busca, veja o que já ganhou na live e teste os avisos.
+- **OBS:** passo a passo, medidas de cada fonte e quantas estão conectadas.
 
-### Estilo de cada card
-- Seis formatos para as conquistas e quatro para o progresso.
-- Fundo opaco, translúcido ou transparente, com contorno no texto para ler sobre o jogo.
-- Oito combinações de cores, ou uma cor para cada texto.
+### Também entrou
+- **Modelos prontos:** Clássico, Tela cheia, Retrô 4:3 e Essencial. **Voltar ao anterior** desfaz a escolha.
+- **Bordas:** tire, engrosse ou mude a cor da borda de cada área, inclusive da webcam, do chat e do jogo.
 
-### O que aparece
-- **Conquistas, uma por vez:** a próxima, a perdível, a que você está caçando e a última obtida. Para marcar a que está caçando, clique na mira do cartão dela.
-- **Aviso de desbloqueio:** segue o estilo do card. Se vierem várias juntas, elas aparecem em sequência, com contador.
-- **Opcionais:** grade com os ícones de todas as conquistas do jogo e lista dos desbloqueios da live.
+## Set masterizado
 
-A moldura só é acessível no seu computador, não mostra seu nome de usuário e não faz consultas a mais ao RetroAchievements.
+Quando sai a última conquista que faltava em hardcore:
+
+- **Na live:** uma moldura dourada em volta de todas as áreas ou, se você preferir, tela cheia, cobrindo tudo ou só o jogo.
+- **Depois:** uma coroa no progresso, em quatro desenhos, e um resumo com a conquista mais rara, os dias da primeira à última, os pontos e o tempo de jogo.
+- **No programa:** uma faixa dourada com o resumo.
+
+**Testar > Masterização** mostra o efeito sem precisar terminar um jogo.
+
+## Tela de entrada
+- A explicação da Web API Key fica no botão **Como encontro minha Web API Key?**.
 
 ## Como atualizar
-Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos. Não precisa instalar nada: roda no Windows 10 e 11 de 64 bits. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.
+Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas, configurações e a moldura que você montou continuam salvos, e o endereço no OBS é o mesmo. Se a moldura não atualizar, use **Atualizar** na fonte do OBS.
+
+Não precisa instalar nada: roda no Windows 10 e 11 de 64 bits. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.

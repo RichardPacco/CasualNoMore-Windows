@@ -1,6 +1,6 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 26/12/2026, versão **0.4.0**.
+O que foi feito, por que foi feito assim e o que falta. Situação em 27/12/2026, versão **0.5.0**.
 
 Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
 
@@ -11,7 +11,7 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Programa principal | Pronto |
 | Modo streamer | Pronto, conferido no Edge, que usa a mesma base do navegador do OBS |
 | Teste no OBS de verdade | **Falta** |
-| Release 0.4.0 | Tag enviada. **Falta confirmar** no GitHub se foi publicada |
+| Releases 0.4.0 e 0.5.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
 
@@ -53,14 +53,16 @@ Uma moldura para a live, usada no OBS como fonte Navegador em `http://localhost:
 - **Aviso:** segue o estilo do card de conquistas, com entrada e saída animadas. Sozinho dura 5 segundos; com fila, 3 segundos cada e um contador.
 - **Testes na live:** "Testar aviso" e "Testar 3 juntas".
 
-### Em andamento: set masterizado (branch `master-effect`)
-Comemoração ao obter todas as conquistas em hardcore.
+### 0.5.0: modo streamer em tela inteira e set masterizado
+A tela nova do modo streamer está descrita [mais abaixo](#modo-streamer-em-tela-inteira). Também entraram a borda de cada área e a explicação da Web API Key atrás de um botão, na tela de entrada.
+
+Set masterizado: comemoração ao obter todas as conquistas em hardcore.
 
 - **Na live:** moldura dourada como padrão (8 segundos, sem cobrir o jogo) e tela cheia como opção (7 segundos), cobrindo tudo ou só o jogo.
 - **Depois:** coroa no progresso e resumo no lugar das conquistas, até trocar de jogo.
 - **No programa:** faixa dourada, dias até terminar e a conquista mais rara.
 - **Coroa:** Clássica, Pixel, Facetada ou Moeda. Substituiu a medalha, porque é o símbolo de masterização do RetroAchievements.
-- **Teste:** botão "Testar masterização".
+- **Teste:** botão **Masterização**, em Testar.
 
 ## Decisões e motivos
 
@@ -107,22 +109,49 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> janela principal
 - **StreamLayout:** calcula a posição de cada área.
 - **CardStyle:** formatos, cores e fundo de cada card.
 - **overlay.html:** desenha a página e ajusta o texto ao espaço.
+- **StreamView:** a tela do modo streamer, com as três abas.
+- **LayoutPreview** e **CardPainter:** a prévia, que desenha a mesma moldura dentro do app.
 
 ## Testes
 
-- `dotnet test` roda **141 testes**, com um site falso: sem internet e sem os dados do usuário.
+- `dotnet test` roda **145 testes**, com um site falso: sem internet e sem os dados do usuário.
 - Um deles abre as telas reais fora da área visível e confere textos cortados e áreas sobrepostas em 720p, 1080p e na janela mínima.
 - Com `CNM_SHOTS=<pasta>`, esse teste também salva capturas das telas.
-- Com `CNM_OBS=0/7` junto (parte 1 de 7, para rodar em paralelo), ele captura a página do OBS no Edge, em todos os formatos.
+- Com `CNM_PARTE=janela`, `estudio_pt`, `estudio_en` ou `moldura`, ele roda só um grupo, para dividir em processos ao mesmo tempo.
+- Com `CNM_OBS=0/7` junto de `CNM_SHOTS` (parte 1 de 7), ele captura a página do OBS no Edge, em todos os formatos, e a prévia do app no mesmo estado.
+
+## Modo streamer em tela inteira
+
+Saiu na 0.5.0. Dos três caminhos dos mocks (Estúdio, Passo a passo e Painéis flutuantes), ficou o **Estúdio**.
+
+### Por que mudar
+O painel lateral tinha mais de dez grupos de opções numa coluna só: a prévia sumia ao rolar, e montar o layout e usar durante a live dividiam a mesma tela.
+
+### Como ficou
+| Aba | Para quê | O que tem |
+|---|---|---|
+| **Montar** | Antes da live | Lista do que está na moldura, prévia grande no centro e só as opções do item escolhido |
+| **Ao vivo** | Durante a live | Prévia, escolha da conquista "caçando agora" com filtro, desbloqueios e testes |
+| **OBS** | Na primeira vez | Passo a passo, endereço, medidas em 1080p e 1440p e fontes conectadas |
+
+### Decisões
+- **Prévia desenhada pelo app** (`CardPainter`), com o conteúdo real, em vez da página do OBS dentro do programa, que exigiria o WebView2. As regras de tamanho e corte de texto são as mesmas de `overlay.html`: **mudou uma, muda a outra**. Os testes com captura geram as duas lado a lado.
+- **Contorno do texto:** o WPF não tem; `OutlinedText` desenha as letras com traço. Sombra ficava ilegível no tamanho da prévia.
+- **A prévia não alterna as conquistas:** mostra a caçada, se houver, ou a primeira.
+- **Modelos** mudam áreas, formatos e fundos. Cores são da pessoa e ficam, menos no Retrô, que usa as do Placar.
+- **Nenhum modelo apaga o layout:** o que havia antes fica salvo, até depois de fechar o app, e **Voltar ao anterior** troca um pelo outro. Passar por vários modelos sem mexer em nada mantém o layout original guardado.
+- **Escolher uma caçada na aba Ao vivo** já faz ela aparecer no card. A mira nos cartões da tela de conquistas continua.
+- **Borda por área:** liga e desliga, espessura e cor, no mesmo controle (`BorderEditor`) para cards, jogo, webcam e chat. O jogo começa sem borda. Os **cantos** continuam iguais em todas as áreas, por decisão anterior.
+- **O aviso** usa a borda do card de conquistas. Sem cor escolhida, fica dourada.
+- **Os avisos do programa** (desbloqueio e masterização) aparecem na tela que estiver aberta.
+- **Nada mudou no OBS:** mesma página, mesmo endereço, mesmas configurações salvas.
 
 ## O que falta
 
 ### Conferir
-- [ ] Release 0.4.0 publicada, com o `.exe` anexado.
-- [ ] Modo streamer no OBS: posições, cantos do jogo e da webcam, card transparente e aviso.
+- [ ] Releases 0.4.0 e 0.5.0 publicadas, com o `.exe` anexado.
+- [ ] Modo streamer no OBS, com a tela nova: fontes conectadas, posições, cantos do jogo e da webcam, card transparente e aviso.
 
 ### Ideias, ainda sem decisão
-- Manter a prévia à vista ao editar cores em telas de 720p; hoje ela some ao rolar o painel.
-- Mostrar o modo streamer na imagem do README.
 - Passar para o .NET 10. Foi cogitado e adiado, porque o SDK instalado é o 9.
 - Remover as tags antigas que não tiverem release (v0.2.0, v0.3.0 e v0.3.1 são as prováveis).

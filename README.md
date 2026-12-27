@@ -4,7 +4,7 @@ Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachieveme
 
 É a versão para Windows do [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com o mesmo visual e as mesmas regras. Projeto pessoal, sem vínculo com o RetroAchievements.
 
-Versão atual: **0.4.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
+Versão atual: **0.5.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
 
 ![Janela principal, com dados de exemplo](docs/janela.png)
 
@@ -13,7 +13,7 @@ Versão atual: **0.4.0** · [Baixar](https://github.com/RichardPacco/CasualNoMor
 Precisa de Windows 10 ou 11 de 64 bits. Não é preciso instalar nada.
 
 1. Baixe o `.exe` em [Releases](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest) e abra. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.
-2. Entre com seu usuário e a **Web API Key**: [configurações do site](https://retroachievements.org/settings) > Applications > API Access. Não é a sua senha.
+2. Entre com seu usuário e a **Web API Key**: [configurações do site](https://retroachievements.org/settings) > Applications > API Access. Não é a sua senha. Na tela de entrada, **Como encontro minha Web API Key?** explica o mesmo caminho.
 3. Marque **Seguir o jogo atual**, para a janela trocar sozinha, ou clique em **Escolher jogo**.
 
 ## O que ele faz
@@ -33,27 +33,50 @@ Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador
 
 ## Modo streamer
 
-Uma moldura para a live, com o seu progresso, as conquistas do momento e um aviso grande a cada desbloqueio, que nas posições originais não cobre o jogo. Há uma versão para jogos **16:9** e outra para **4:3**, com ou sem espaço para webcam e chat. Ela se ajusta sozinha ao tamanho da tela no OBS, como **1080p** ou **1440p**.
+Uma moldura para a live, com o seu progresso, as conquistas do momento e um aviso grande a cada desbloqueio. Funciona no OBS, para jogos **16:9** e **4:3**, com ou sem espaço para webcam e chat, e se ajusta sozinha ao tamanho da sua tela, como **1080p** ou **1440p**.
 
-O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista, a **perdível** mais ao topo, a que você está **caçando agora** e a **última obtida**. Com o modo ligado, cada cartão da janela principal ganha uma mira para escolher a "caçando agora". A webcam pode ser 16:9 ou 4:3.
+![Modo streamer, com dados de exemplo](docs/streamer.png)
 
-Todas as áreas têm **tamanho livre**: na prévia, arraste as bordas para esticar ou diminuir e o meio para mover. O texto dos cards acompanha o tamanho, e o jogo e a webcam mantêm a proporção. Cada combinação de opções guarda as próprias posições, e **Restaurar posições** volta ao original.
+1. Clique em **Modo streamer**, monte a moldura ou escolha um modelo, e ligue.
+2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura da sua tela no OBS, e deixe-a no topo da lista.
+3. Embaixo dela, coloque a captura do jogo, a webcam e o chat da sua plataforma nas medidas que a aba **OBS** mostra.
 
-Cada card tem o próprio **estilo**. Clique nele na prévia para escolher:
+A moldura não mostra seu nome de usuário, só é acessível neste computador e não faz consultas a mais ao site.
+
+### As três abas
+
+- **Montar:** a prévia, com as suas conquistas como vão aparecer no OBS, e as opções da área em que você clicar.
+- **Ao vivo:** escolha a conquista que está caçando, veja o que já ganhou na live e teste os avisos.
+- **OBS:** o passo a passo, as medidas de cada fonte e quantas estão conectadas.
+
+**Conquistas** ou Esc volta para as listas, sem desligar a moldura.
+
+### Áreas
+
+- **Modelos:** Clássico, Tela cheia, Retrô 4:3 e Essencial, para não começar do zero. **Voltar ao anterior** traz de volta o que você tinha antes de escolher um deles.
+- **Tamanho livre:** arraste as bordas para esticar ou diminuir e o meio para mover. O texto acompanha o tamanho, e o jogo e a webcam mantêm a proporção. Cada combinação de opções guarda as próprias posições, e **Restaurar posições** volta ao original.
+- **Cards opcionais:** a **grade de ícones**, com todas as conquistas do jogo e as suas acesas, e os **desbloqueios da live**, com as últimas desde que você ligou o modo streamer.
+- **Webcam:** 16:9 ou 4:3.
+- **Cantos:** retos, normais ou redondos, iguais em todas as áreas.
+
+### Visual
+
+Cada card tem o próprio estilo, e **Usar em todos** o copia para os outros.
 
 - **Formato:** seis para as conquistas (Painel, Faixa, Selo, Pôster, Placa e Arcade) e quatro para o progresso (Barra, Blocos, Anel e Placar).
 - **Fundo:** opaco, translúcido ou transparente. O contorno no texto liga junto, para dar leitura sobre o jogo.
-- **Cores:** oito combinações prontas, e dá para trocar uma a uma a cor do nome, da descrição, do destaque e do fundo.
+- **Cores:** oito combinações prontas, e dá para trocar uma a uma a cor do nome, da descrição, do destaque e do fundo. A combinação **Do app** acompanha as cores do app.
+- **Borda:** com ou sem, de 1 a 24 pixels, em qualquer cor. Vale também para o jogo, a webcam e o chat, e **Usar em todas as áreas** copia a mesma para a moldura inteira.
 
-**Usar em todos** copia o visual para os outros cards. O aviso de desbloqueio segue o estilo do card de conquistas e fica 5 segundos na tela; se vierem várias juntas, são 3 segundos cada, com um contador. **Testar aviso** e **Testar 3 juntas** mostram como fica antes da live. Dois cards são opcionais: a **grade de ícones**, com todas as conquistas do jogo e as suas acesas, e os **desbloqueios da live**, com as últimas que você conseguiu desde que ligou o modo streamer. Os **cantos** de todas as áreas podem ser quadrados, arredondados ou mais redondos.
+### Conquistas e avisos
 
-Ao **masterizar** um jogo (todas as conquistas em hardcore), a comemoração vem logo depois do aviso da última conquista: uma **moldura dourada** em volta de todas as áreas, sem cobrir o jogo, ou, se você preferir, em **tela cheia**, com os ícones de todas as conquistas, cobrindo tudo ou só o jogo, sem passar pela webcam e pelo chat. Depois, o progresso ganha uma coroa, em quatro desenhos à escolha, e o card de conquistas vira um resumo. **Testar masterização** mostra o efeito sem precisar terminar um jogo.
+O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista, a **perdível** mais ao topo, a que você está **caçando agora** e a **última obtida**. A caçada se escolhe na aba **Ao vivo** ou na mira que aparece nos cartões das listas.
 
-1. Clique em **Modo streamer**: as opções abrem num painel à direita da janela. Escolha o formato e ligue.
-2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura da sua tela no OBS, e deixe-a no topo da lista.
-3. Embaixo dela, coloque a captura do jogo, a webcam e o chat da sua plataforma nas posições que o painel mostra.
+O **aviso de desbloqueio** segue o estilo desse card e fica 5 segundos na tela. Se vierem várias juntas, são 3 segundos cada, com um contador.
 
-O idioma e as cores da combinação **Do app** são os do app. A moldura não mostra seu nome de usuário, só é acessível neste computador e não faz consultas a mais ao site.
+Ao **masterizar** um jogo (todas as conquistas em hardcore), uma **moldura dourada** acende em volta de todas as áreas, sem cobrir o jogo. Se preferir, a comemoração pode ser em **tela cheia**, cobrindo tudo ou só o jogo. Depois, o progresso ganha uma coroa, em quatro desenhos à escolha, e o card de conquistas vira um resumo.
+
+Os botões de **Testar** mostram tudo isso no OBS antes da live.
 
 ## Cores
 
@@ -89,12 +112,12 @@ src/
   Stream/       moldura do OBS: posições, servidor local e página
   Services/     o que consultar e quando (Watcher) e o que fica salvo (Settings)
   ViewModels/   o que as telas mostram
-  Views/        janelas
-  Controls/     cartão de conquista e seletor de idioma
+  Views/        janelas e a tela do modo streamer
+  Controls/     cartão de conquista, prévia da moldura e editores de estilo
   Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
 tests/          testes com um site falso, sem internet e sem os seus dados
-docs/           planejamento, descrição da próxima release e imagem deste README
+docs/           planejamento, descrição da próxima release e imagens deste README
 dist/           programa pronto (gerado)
 ```
 
@@ -103,8 +126,8 @@ dist/           programa pronto (gerado)
 1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, escreva em `docs/novidades.md` o que mudou (vira a descrição da release), faça commit e push.
 2. Crie e envie a tag, que precisa bater com a versão:
 
-       git tag v0.4.0
-       git push origin v0.4.0
+       git tag v0.5.0
+       git push origin v0.5.0
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 
