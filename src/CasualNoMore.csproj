@@ -15,7 +15,6 @@
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />
     <InternalsVisibleTo Include="CasualNoMore.Tests" />
-    <EmbeddedResource Include="Stream\overlay.html" LogicalName="overlay.html" />
     <Resource Include="Assets\app.ico;Assets\Fonts\*.ttf;Assets\Flags\*.png" />
   </ItemGroup>
 </Project>

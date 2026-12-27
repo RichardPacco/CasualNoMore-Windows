@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CasualNoMore;
 
@@ -25,15 +26,10 @@ public sealed class SettingsData
     /// <summary>Parte da largura das listas que fica com as perdíveis.</summary>
     public double ListSplit { get; set; } = Settings.DefaultSplit;
     public double CommentsWidth { get; set; } = Settings.DefaultComments;
-    public StreamOptions Stream { get; set; } = new();
-    /// <summary>A moldura de antes do último modelo pronto, para poder voltar.</summary>
-    public StreamOptions? StreamBefore { get; set; }
-    /// <summary>A conquista marcada como "caçando agora" em cada jogo.</summary>
-    public Dictionary<int, int> Hunting { get; set; } = [];
-    /// <summary>As que a pessoa tirou do card em cada jogo, da primeira à última que ela pulou.</summary>
-    public Dictionary<int, List<int>> Skipped { get; set; } = [];
     public double[]? Bounds { get; set; }
     public bool Maximized { get; set; }
+    /// <summary>O que uma versão anterior gravou e esta não usa, como a moldura do modo streamer: fica como estava, em vez de se perder ao salvar.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Unused { get; set; }
 }
 
 public sealed class Settings
@@ -59,28 +55,8 @@ public sealed class Settings
         Data.ListSplit = Math.Clamp(Data.ListSplit, 0.1, 0.9);
         Data.CommentsWidth = Math.Clamp(Data.CommentsWidth, 200, 2000);
         Data.Pins ??= [];
-        Data.Stream ??= new();
-        Fix(Data.Stream);
-        if (Data.StreamBefore != null) Fix(Data.StreamBefore);
-        Data.Hunting ??= [];
-        Data.Skipped ??= [];
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
-    }
-
-    /// <summary>Completa o que falta nas opções da moldura e corrige valores inválidos.</summary>
-    static void Fix(StreamOptions o)
-    {
-        if (!Crowns.All.ContainsKey(o.Crown ?? "")) o.Crown = Crowns.Default;
-        o.Recent ??= o.Wide && !o.Chat;
-        if (!StreamOptions.CornerRadius.ContainsKey(o.Corners ?? "")) o.Corners = StreamOptions.DefaultCorners;
-        if (o.Slots() == 0) o.ShowNext = true;
-        if (o.Port is < 1024 or > 65535 or StreamOptions.OldPort) o.Port = StreamOptions.DefaultPort;
-        if (!StreamOptions.Turns.Contains(o.Turn)) o.Turn = StreamOptions.DefaultTurn;
-        o.Opacity = Math.Clamp(o.Opacity, 0, 100);
-        o.Styles = CardStyles.Normalize(o.Styles, o.Opacity);
-        o.Spaces = CardStyles.NormalizeSpaces(o.Spaces);
-        StreamLayout.Migrate(o);
     }
 
     public void Save() => Write(_file, Data);
@@ -97,38 +73,16 @@ public sealed class Settings
             }
             catch (Exception e) when (e is CryptographicException or FormatException) { return null; }
         }
-        set => Data.ProtectedKey = value == null ? null : Convert.ToBase64String(ProtectedData.Protect(
-            Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser));
+        set
+        {
+            Data.ProtectedKey = null;
+            if (value == null) return;
+            try { Data.ProtectedKey = Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser)); }
+            catch (CryptographicException) { /* sem como cifrar, não guarda: pede de novo na próxima vez */ }
+        }
     }
 
     public HashSet<int> PinsOf(int game) => Data.Pins.GetValueOrDefault(game) ?? [];
-
-    /// <summary>Marca a conquista como "caçando agora" (uma por jogo) ou desmarca, se já era ela.</summary>
-    public void ToggleHunt(int game, int achievement)
-    {
-        if (!Data.Hunting.Remove(game, out var old) || old != achievement)
-        {
-            Data.Hunting[game] = achievement;
-            SkippedOf(game).Remove(achievement); // caçar uma pulada a traz de volta
-        }
-        Save();
-    }
-
-    public List<int> SkippedOf(int game) => Data.Skipped.GetValueOrDefault(game) ?? [];
-
-    /// <summary>Tira a conquista do card, ou a traz de volta.</summary>
-    public void ToggleSkip(int game, int achievement)
-    {
-        var skipped = SkippedOf(game);
-        if (!skipped.Remove(achievement)) skipped.Add(achievement);
-        SetSkipped(game, skipped);
-    }
-
-    public void SetSkipped(int game, List<int> skipped)
-    {
-        if (skipped.Count == 0) Data.Skipped.Remove(game); else Data.Skipped[game] = skipped;
-        Save();
-    }
 
     public void TogglePin(int game, int achievement)
     {

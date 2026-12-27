@@ -4,6 +4,8 @@ Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachieveme
 
 É a versão para Windows do [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com o mesmo visual e as mesmas regras. Projeto pessoal, sem vínculo com o RetroAchievements.
 
+Para mostrar as conquistas numa live, no OBS, existe outro programa: o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode). Até a versão 0.6.0, ele fazia parte deste.
+
 Versão atual: **0.6.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
 
 ![Janela principal, com dados de exemplo](docs/janela.png)
@@ -31,56 +33,6 @@ Precisa de Windows 10 ou 11 de 64 bits. Não é preciso instalar nada.
 
 Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador não envia esses dados ao site.
 
-## Modo streamer
-
-Uma moldura para a live, com o seu progresso, as conquistas do momento e um aviso grande a cada desbloqueio. Funciona no OBS, para jogos **16:9** e **4:3**, com ou sem espaço para webcam e chat, e se ajusta sozinha ao tamanho da sua tela, como **1080p** ou **1440p**.
-
-![Modo streamer, com dados de exemplo](docs/streamer.png)
-
-1. Clique em **Modo streamer**, monte a moldura ou escolha um modelo, e ligue.
-2. No OBS, adicione uma fonte **Navegador** com o endereço mostrado (`http://localhost:1337/`), com a largura e a altura da sua tela no OBS, e deixe-a no topo da lista.
-3. Embaixo dela, coloque a captura do jogo, a webcam e o chat da sua plataforma nas medidas que a aba **OBS** mostra.
-
-A moldura não mostra seu nome de usuário, só é acessível neste computador e não faz consultas a mais ao site.
-
-### As três abas
-
-- **Montar:** a prévia, com as suas conquistas como vão aparecer no OBS, e as opções da área em que você clicar.
-- **Ao vivo:** escolha a conquista que está caçando, veja quais o card está mostrando e o que já ganhou na live, e teste os avisos.
-- **OBS:** o passo a passo, as medidas de cada fonte e quantas estão conectadas.
-
-**Conquistas** ou Esc volta para as listas, sem desligar a moldura.
-
-### Áreas
-
-- **Modelos:** Clássico, Tela cheia, Retrô 4:3 e Essencial, para não começar do zero. **Voltar ao anterior** traz de volta o que você tinha antes de escolher um deles ou de organizar tudo.
-- **Tamanho livre:** clique em uma área e arraste as alças em volta dela para esticar ou diminuir, ou o meio para mover. O texto acompanha o tamanho, e o jogo e a webcam mantêm a proporção. Cada área guarda a própria posição: ligar ou desligar uma não mexe nas outras. **Organizar tudo** volta às posições originais, sem sobrepor.
-- **Camadas:** a lista funciona como a de fontes do OBS. Quem está mais acima fica por cima, e as setas de **Camada** mudam a ordem.
-- **Tudo liga e desliga:** jogo, webcam, chat, progresso, conquistas, **grade de ícones** (todas as conquistas do jogo, com as suas acesas) e **desbloqueios** (os últimos desde que você ligou o modo streamer). Os avisos de desbloqueio e de masterização também.
-- **Proporção:** 16:9 ou 4:3, uma para o jogo e outra para a webcam. Mudar uma não mexe em mais nada.
-- **Cantos:** retos, normais ou redondos, iguais em todas as áreas.
-
-### Visual
-
-Cada card tem o próprio estilo, e **Usar em todos** o copia para os outros.
-
-- **Formato:** seis para as conquistas (Painel, Faixa, Selo, Pôster, Placa e Arcade) e quatro para o progresso (Barra, Blocos, Anel e Placar).
-- **Fundo:** opaco, translúcido ou transparente. O contorno no texto liga junto, para dar leitura sobre o jogo.
-- **Cores:** oito combinações prontas, e dá para trocar uma a uma a cor do nome, da descrição, do destaque e do fundo. A combinação **Do app** acompanha as cores do app.
-- **Borda:** com ou sem, de 1 a 24 pixels, em qualquer cor. Vale também para o jogo, a webcam e o chat, e **Usar em todas as áreas** copia a mesma para a moldura inteira.
-
-### Conquistas e avisos
-
-O card de conquistas mostra uma por vez, alternando a cada 3, 5 ou 10 segundos entre as que você escolher: a **próxima** da lista do jogo, seja de que tipo for; a **perdível** seguinte, com quantas ainda faltam; a que você está **caçando agora**; e a **última obtida**. As perdíveis levam sempre a marca ⚠. A caçada se escolhe na aba **Ao vivo** ou na mira que aparece nos cartões das listas.
-
-Se você já passou do ponto de uma perdível, ou não quer mostrar alguma, use **Pular** na aba **Ao vivo**: ela sai do card e dá lugar à seguinte. **Desfazer** volta a última pulada, a aba **Puladas** traz as que você quiser, e **Trazer todas**, todas de uma vez.
-
-O **aviso de desbloqueio** segue o estilo desse card e fica 5 segundos na tela. Se vierem várias juntas, são 3 segundos cada, com um contador.
-
-Ao **masterizar** um jogo (todas as conquistas em hardcore), uma **moldura dourada** acende em volta de todas as áreas, sem cobrir o jogo. Se preferir, a comemoração pode ser em **tela cheia**, cobrindo tudo ou só o jogo. Depois, o progresso ganha uma coroa, em quatro desenhos à escolha, e o card de conquistas vira um resumo.
-
-Os botões de **Testar** mostram tudo isso no OBS antes da live.
-
 ## Cores
 
 Em **Configurações**, com as mesmas opções do app mobile: 8 fundos e qualquer cor de destaque. O fundo **Windows**, que é o padrão, acompanha o sistema, inclusive com o app aberto: Preto no modo escuro e Claro no modo claro.
@@ -101,6 +53,8 @@ Em **Configurações**. O rodapé mostra quanto falta para a próxima.
 
 Ficam em `%APPDATA%\CasualNoMore` (ou na pasta indicada com `--dados <pasta>`). A chave é cifrada pelo Windows para o seu usuário, e **Sair da conta** a apaga.
 
+Se você usou o modo streamer numa versão anterior, a moldura que montou continua guardada nessa pasta, sem uso por este app.
+
 ## Desenvolvimento
 
 Precisa do SDK do .NET 9 (9.0.300 ou mais novo, fixado no `global.json`). Abra `CasualNoMore.slnx` no Visual Studio ou use o terminal:
@@ -112,15 +66,14 @@ Precisa do SDK do .NET 9 (9.0.300 ou mais novo, fixado no `global.json`). Abra `
 src/
   Api/          acesso ao site: consultas e imagens
   Models/       jogo, conquista, perfil
-  Stream/       moldura do OBS: posições, servidor local e página
   Services/     o que consultar e quando (Watcher) e o que fica salvo (Settings)
   ViewModels/   o que as telas mostram
-  Views/        janelas e a tela do modo streamer
-  Controls/     cartão de conquista, prévia da moldura e editores de estilo
+  Views/        janelas
+  Controls/     cartão de conquista, comentários, faixa de set masterizado e dicas
   Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
 tests/          testes com um site falso, sem internet e sem os seus dados
-docs/           planejamento, descrição da próxima release e imagens deste README
+docs/           planejamento, descrição da próxima release e a imagem deste README
 dist/           programa pronto (gerado)
 ```
 
@@ -136,7 +89,7 @@ dist/           programa pronto (gerado)
 
 Para testar o build sem criar release: **Actions > Build Windows > Run workflow**.
 
-As fontes Inter, Space Grotesk e Jersey 20 são distribuídas sob a SIL Open Font License (textos em `src/Assets/Fonts`).
+As fontes Inter e Space Grotesk são distribuídas sob a SIL Open Font License (textos em `src/Assets/Fonts`).
 
 ## Licença
 

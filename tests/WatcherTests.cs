@@ -54,7 +54,7 @@ public class WatcherTests
     {
         var events = new List<string>();
         _watcher.Unlocked += items => events.AddRange(items.Select(a => a.Id.ToString()));
-        _watcher.Mastered += m => events.Add($"masterizado {m.Total} {m.Points}");
+        _watcher.Mastered += m => events.Add($"masterizado {m.Total}");
         await _watcher.TickAsync(); // a 1 já estava obtida
         _site.Unlock(2);
         _site.Unlock(3);
@@ -67,7 +67,7 @@ public class WatcherTests
         await _watcher.TickAsync();
         _time.Advance(15);
         await _watcher.TickAsync();
-        Assert.Equal(["2", "3", "4", "masterizado 4 20"], events);
+        Assert.Equal(["2", "3", "4", "masterizado 4"], events);
     }
 
     [Fact]

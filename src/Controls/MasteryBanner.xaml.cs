@@ -20,10 +20,10 @@ public partial class MasteryBanner : UserControl
         _hide.Tick += (_, _) => Hide();
     }
 
-    public void Show(Mastery mastery, string crown)
+    public void Show(Mastery mastery)
     {
         _mastery = mastery;
-        Crown.Source = Crowns.Image(crown);
+        Picture.Source = Crown.Image;
         Relabel();
         Visibility = Visibility.Visible;
         _hide.Stop();
@@ -77,7 +77,7 @@ public partial class MasteryBanner : UserControl
         }
         if (!move) return;
         Pop(Frame, 0.96, 0);
-        Pop(Crown, 0.4, 0.3);
+        Pop(Picture, 0.4, 0.3);
     }
 
     static void Pop(UIElement element, double from, double delay)

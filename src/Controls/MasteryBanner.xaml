@@ -6,7 +6,7 @@
     <Grid>
       <Canvas x:Name="Confetti" ClipToBounds="True" IsHitTestVisible="False" />
       <DockPanel Margin="20,0,10,0" LastChildFill="False">
-        <Image x:Name="Crown" Width="84" Height="84" RenderTransformOrigin="0.5,0.5"><Image.RenderTransform><ScaleTransform /></Image.RenderTransform></Image>
+        <Image x:Name="Picture" Width="84" Height="84" RenderTransformOrigin="0.5,0.5"><Image.RenderTransform><ScaleTransform /></Image.RenderTransform></Image>
         <StackPanel x:Name="Words" VerticalAlignment="Center" Margin="18,0" MaxWidth="760">
           <TextBlock Text="{DynamicResource T_masteryHeading}" FontSize="14" FontWeight="SemiBold" Foreground="#F5B120" />
           <TextBlock Text="{DynamicResource T_masteryAll}" FontFamily="{StaticResource Display}" FontSize="24" FontWeight="Bold" Foreground="#FFFFFF" />

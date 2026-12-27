@@ -1,32 +1,17 @@
-A 0.6.0 deixa a moldura da live **do seu jeito, peça por peça**, e refaz a aba **Ao vivo**.
+A 0.7.0 volta a fazer uma coisa só: **acompanhar as suas conquistas enquanto você joga**.
 
-## Monte a moldura peça por peça
+## O modo streamer virou outro programa
 
-- **Tudo liga e desliga:** jogo, webcam, chat, progresso, conquistas, grade de ícones e desbloqueios. Os avisos também.
-- **Cada área tem a própria posição:** ligar uma ou mudar a proporção dela não mexe mais nas outras.
-- **Camadas:** escolha quem fica por cima, como nas fontes do OBS. Se a webcam ficar por cima de um card, ele abre espaço para ela.
-- **Alças novas na prévia:** pequenas e no lugar certo, mostrando onde clicar para esticar.
-- **Organizar tudo:** põe de volta nas posições originais, sem sobrepor. **Voltar ao anterior** desfaz.
+A moldura para o OBS agora é o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode), que já abre direto no que interessa para a live. Os dois funcionam no mesmo computador, cada um com os seus dados.
 
-## Aba Ao vivo
+- **Se você não faz live,** nada muda, e a janela fica mais simples.
+- **Se você usa a moldura no OBS,** troque para o StreamerMode antes de atualizar este. Lá, você entra de novo e monta a moldura de novo. A que você montou aqui continua guardada, mas este app não a mostra mais.
 
-- **No card agora:** as conquistas que o card está mostrando, em tamanho legível, no lugar da prévia.
-- **Perdíveis marcadas** com ⚠, na lista e no card.
-- **Pular:** já passou do ponto de uma perdível? Tire do card e siga para a próxima. Dá para voltar a última, escolher algumas ou trazer todas.
+## O que continua
 
-## O que muda no card
-
-A **Próxima** agora segue a ordem da lista do jogo, com as perdíveis. Antes ela passava direto por elas, e você podia avançar sem saber que estava deixando uma para trás. O espaço **Perdível** mostra quantas ainda faltam.
-
-## Menos texto na tela
-
-As explicações foram para trás de um **?** ao lado dos títulos. Passe o mouse para ler, ou clique para deixar aberta enquanto mexe no OBS.
-
-## Correções
-- Clicar numa área da prévia podia movê-la sozinha.
-- A prévia não mudava na hora ao trocar entre moldura dourada e tela cheia.
+As listas, as fixadas, as perdíveis, os comentários, os avisos de desbloqueio, a comemoração de set masterizado, os temas e os dois idiomas.
 
 ## Como atualizar
-Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos, e o endereço no OBS é o mesmo. A moldura abre como você deixou. Se ela não atualizar no OBS, use **Atualizar** na fonte.
+Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos.
 
 Não precisa instalar nada: roda no Windows 10 e 11 de 64 bits. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.

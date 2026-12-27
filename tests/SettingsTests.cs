@@ -52,6 +52,20 @@ public class SettingsTests
     }
 
     [Fact]
+    public void O_que_uma_versao_anterior_gravou_nao_se_perde()
+    {
+        using var folder = new TempFolder();
+        var file = Path.Combine(folder.Path, "desktop.json");
+        File.WriteAllText(file, """{"GameId":7,"Stream":{"Wide":false,"Layout":{"Places":{"game":[1,2,3,4]}}},"Hunting":{"7":3},"Obs":{"ProtectedPassword":"x"}}""");
+        var settings = new Settings(folder.Path);
+        settings.TogglePin(7, 1);
+        using var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+        Assert.Equal("""{"Wide":false,"Layout":{"Places":{"game":[1,2,3,4]}}}""", saved.RootElement.GetProperty("Stream").GetRawText());
+        Assert.Equal((3, "x"), (saved.RootElement.GetProperty("Hunting").GetProperty("7").GetInt32(), saved.RootElement.GetProperty("Obs").GetProperty("ProtectedPassword").GetString()));
+        Assert.Equal((7, 1), (new Settings(folder.Path).Data.GameId, new Settings(folder.Path).PinsOf(7).Single()));
+    }
+
+    [Fact]
     public void Larguras_absurdas_voltam_a_um_limite()
     {
         using var folder = new TempFolder();

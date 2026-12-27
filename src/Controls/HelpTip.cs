@@ -9,19 +9,16 @@ namespace CasualNoMore;
 
 /// <summary>
 /// O "?" ao lado de um título: guarda uma explicação que não precisa ficar na tela. Aparece com o mouse em cima ou com o foco do teclado.
-/// Um clique a deixa aberta, mesmo indo para outro programa (o OBS, por exemplo), até outro clique ou Esc.
+/// Um clique a deixa aberta, mesmo indo para outro programa, até outro clique ou Esc.
 /// </summary>
 public sealed class HelpTip : Button
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(HelpTip),
         new("", (d, _) => ((HelpTip)d).TextChanged()));
-    public static readonly DependencyProperty AttentionProperty = DependencyProperty.Register(nameof(Attention), typeof(bool), typeof(HelpTip));
     public static readonly DependencyProperty PinnedProperty = DependencyProperty.Register(nameof(Pinned), typeof(bool), typeof(HelpTip));
 
     /// <summary>Vazio = sem o "?".</summary>
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
-    /// <summary>Destacado: a explicação vale para o que está escolhido agora.</summary>
-    public bool Attention { get => (bool)GetValue(AttentionProperty); set => SetValue(AttentionProperty, value); }
     /// <summary>Aberto por clique.</summary>
     public bool Pinned { get => (bool)GetValue(PinnedProperty); private set => SetValue(PinnedProperty, value); }
     public bool IsOpen => _popup.IsOpen;

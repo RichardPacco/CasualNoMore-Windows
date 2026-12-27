@@ -15,7 +15,6 @@ public partial class MainWindow : Window
     readonly Settings _settings;
     readonly ImageCache _images;
     readonly MainViewModel _model;
-    readonly StreamController _stream;
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly DispatcherTimer _bannerTimer = new() { Interval = TimeSpan.FromSeconds(12) };
 
@@ -28,21 +27,18 @@ public partial class MainWindow : Window
         InitializeComponent();
         Theme.Attach(this);
         DataContext = _model = new MainViewModel(watcher, settings, images);
-        StreamButton.DataContext = _stream = new StreamController(watcher, _model, settings, images);
         // Tela menor que o tamanho padrão (ex.: 720p): cabe na área livre, sem ficar atrás da barra de tarefas.
         (Width, Height) = (Math.Min(Width, SystemParameters.WorkArea.Width), Math.Min(Height, SystemParameters.WorkArea.Height));
         RestorePosition();
         ApplyWidths();
         _model.Comments.PropertyChanged += (_, _) => { if (_commentsShown != _model.Comments.IsOpen) ApplyWidths(); };
-        StreamArea.Attach(_stream, _model, images);
-        StreamArea.CloseRequested += () => ShowStream(false);
         _model.Celebrate += Celebrate;
         var masteredGame = 0;
         watcher.Mastered += mastery =>
         {
             masteredGame = watcher.Game!.Id;
             _model.HideBanner(); // a comemoração toma o lugar da faixa
-            MasteryArea.Show(mastery, _settings.Data.Stream.Crown);
+            MasteryArea.Show(mastery);
         };
         watcher.Changed += () => { if (watcher.Game?.Id != masteredGame) MasteryArea.Hide(); };
         Lang.Changed += MasteryArea.Relabel;
@@ -51,7 +47,6 @@ public partial class MainWindow : Window
         _tick.Tick += async (_, _) =>
         {
             _model.UpdateCountdown();
-            StreamArea.Tick();
             await _watcher.TickAsync();
         };
         Loaded += async (_, _) => { _tick.Start(); await _watcher.TickAsync(); };
@@ -62,23 +57,6 @@ public partial class MainWindow : Window
     const double MinLists = 280 + 16 + 320, MinComments = 280;
 
     bool _commentsShown;
-
-    internal StreamController Stream => _stream;
-
-    /// <summary>Troca as conquistas pela tela do modo streamer, ou volta para elas.</summary>
-    internal void ShowStream(bool open)
-    {
-        if (open == StreamArea.IsVisible) return;
-        // os avisos do app aparecem na tela que estiver aberta
-        var (from, to) = open ? (HomeNotices, StreamArea.Notices) : (StreamArea.Notices, HomeNotices);
-        from.Child = null;
-        to.Child = Notices;
-        (Home.Visibility, StreamArea.Visibility) = open ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
-        // já sai desenhada: um texto que mudasse antes disso ficaria com a largura do antigo
-        UpdateLayout();
-        // o foco acompanha, para o teclado e o Esc continuarem funcionando
-        if (open) StreamArea.Back.Focus(); else StreamButton.Focus();
-    }
 
     public static readonly DependencyProperty CompactProperty =
         DependencyProperty.Register(nameof(Compact), typeof(bool), typeof(MainWindow));
@@ -152,8 +130,8 @@ public partial class MainWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key != Key.Escape || !StreamArea.IsVisible && !_model.Comments.IsOpen) return;
-        if (StreamArea.IsVisible) ShowStream(false); else _model.Comments.Close();
+        if (e.Key != Key.Escape || !_model.Comments.IsOpen) return;
+        _model.Comments.Close();
         e.Handled = true;
     }
 
@@ -169,8 +147,6 @@ public partial class MainWindow : Window
         _model.FollowCurrent = false;
         await _watcher.WatchAsync(picker.GameId);
     }
-
-    void Stream_Click(object sender, RoutedEventArgs e) => ShowStream(true);
 
     void Settings_Click(object sender, RoutedEventArgs e)
     {
@@ -210,10 +186,8 @@ public partial class MainWindow : Window
         _watcher.Stop();
         _tick.Stop();
         _bannerTimer.Stop();
-        StreamArea.Detach();
         Lang.Changed -= MasteryArea.Relabel;
         MasteryArea.Hide();
-        _stream.Dispose();
         _model.Detach();
         if (RestoreBounds is { IsEmpty: false } b) _settings.Data.Bounds = [b.Left, b.Top, b.Width, b.Height];
         _settings.Data.Maximized = WindowState == WindowState.Maximized;

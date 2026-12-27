@@ -30,16 +30,10 @@ public sealed class MainViewModel : Observable
     }
 
     public event Action? Celebrate;
-    /// <summary>Jogo, fixadas ou idioma mudaram.</summary>
-    public event Action? Refreshed;
 
     public ObservableCollection<AchievementItem> Pinned { get; } = [];
     public ObservableCollection<AchievementItem> Missable { get; } = [];
     public ObservableCollection<AchievementItem> Rows { get; } = [];
-    /// <summary>A conquista do jogo atual, ou null.</summary>
-    public AchievementItem? Find(int id) => _items.GetValueOrDefault(id);
-    /// <summary>Todas as que faltam, perdíveis ou não, sem o filtro da tela principal.</summary>
-    public IReadOnlyList<AchievementItem> Locked { get; private set; } = [];
     public LazyImage Avatar { get; }
     public LazyImage GameIcon { get; }
     public CommentsViewModel Comments { get; }
@@ -158,53 +152,6 @@ public sealed class MainViewModel : Observable
         finally { IsRefreshing = false; }
     }
 
-    bool _huntEnabled;
-
-    /// <summary>Com o modo streamer ligado, os cartões ganham o botão "caçando agora".</summary>
-    public void EnableHunt(bool on)
-    {
-        _huntEnabled = on;
-        Refresh();
-    }
-
-    public void ToggleHunt(AchievementItem item)
-    {
-        _settings.ToggleHunt(_shownGame, item.Id);
-        Refresh();
-    }
-
-    // ---------- puladas na live ----------
-
-    List<int>? _broughtBack; // o que o Trazer todas trouxe, para o Desfazer
-
-    public int SkippedCount => Locked.Count(i => i.IsSkipped);
-    /// <summary>A última que a pessoa pulou e que ainda está bloqueada, ou null.</summary>
-    public AchievementItem? LastSkipped => _settings.SkippedOf(_shownGame).AsEnumerable().Reverse().Select(Find).FirstOrDefault(i => i is { IsSkipped: true });
-    public bool CanUndoBringAll => _broughtBack != null;
-
-    public void ToggleSkip(AchievementItem item)
-    {
-        _broughtBack = null;
-        _settings.ToggleSkip(_shownGame, item.Id);
-        Refresh();
-    }
-
-    /// <summary>Traz de volta todas as puladas do jogo atual.</summary>
-    public void BringAllBack()
-    {
-        _broughtBack = [.. _settings.SkippedOf(_shownGame)];
-        _settings.SetSkipped(_shownGame, []);
-        Refresh();
-    }
-
-    public void UndoBringAll()
-    {
-        if (_broughtBack is not { } skipped) return;
-        _broughtBack = null;
-        _settings.SetSkipped(_shownGame, skipped);
-        Refresh();
-    }
-
     HashSet<int>? _cleared; // o que o Limpar tirou, para o Desfazer
 
     public bool CanClearPins => Pinned.Count > 0;
@@ -245,7 +192,7 @@ public sealed class MainViewModel : Observable
             Comments.Close();
             _items.Clear();
             _fresh.Clear();
-            (_cleared, _broughtBack) = (null, null);
+            _cleared = null;
             _banner = null;
             _settings.Save();
         }
@@ -253,18 +200,16 @@ public sealed class MainViewModel : Observable
         GameIcon.SetPath(game?.Icon ?? "");
 
         var pins = game == null ? [] : _settings.PinsOf(game.Id);
-        var skipped = game == null ? [] : _settings.SkippedOf(game.Id);
         var all = new List<AchievementItem>();
         foreach (var a in (game?.Achievements.Values.ToList() ?? []).OrderBy(a => a.Order).ThenBy(a => a.Id))
         {
             if (!_items.TryGetValue(a.Id, out var item)) _items[a.Id] = item = new(a.Id, _images);
-            item.Update(a, game!.Players, pins.Contains(a.Id), _fresh.Contains(a.Id),
-                hunting: _settings.Data.Hunting.GetValueOrDefault(game.Id) == a.Id, canHunt: _huntEnabled, skipped: skipped.Contains(a.Id));
+            item.Update(a, game!.Players, pins.Contains(a.Id), _fresh.Contains(a.Id));
             all.Add(item);
         }
-        Locked = all.Where(i => !i.Unlocked).ToList();
         var text = _filter.Trim();
-        var shown = all.Where(i => i.Matches(text)).ToList();
+        var shown = all.Where(i => i.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+            || i.Description.Contains(text, StringComparison.CurrentCultureIgnoreCase)).ToList();
         var missable = shown.Where(i => i.Missable).ToList();
         var locked = shown.Where(i => !i.Model.Unlocked && !i.Missable).ToList();
         var unlocked = shown.Where(i => i.Model.Unlocked).OrderByDescending(i => i.Model.EarnedHardcore).ToList();
@@ -286,7 +231,6 @@ public sealed class MainViewModel : Observable
             : text != "" ? Lang.T("noMatch")
             : Lang.T(_showUnlocked ? "noneUnlocked" : "noneLocked");
         Raise(""); // atualiza todas as propriedades calculadas
-        Refreshed?.Invoke();
     }
 
     /// <summary>Ajusta a lista sem recriá-la, para não perder a posição da rolagem.</summary>

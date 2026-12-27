@@ -81,32 +81,13 @@ public static class Palette
                      ("CheckBoxCheckBackgroundFillCheckedPressed", "AccentHover"),
                      ("CheckBoxCheckBackgroundStrokeChecked", "Accent"), ("CheckBoxCheckGlyphForegroundChecked", "OnAccent"),
                      ("TextControlFocusedBorderBrush", "Accent"), ("ListViewItemPillFillBrush", "Accent"),
-                     ("ComboBoxItemPillFillBrush", "Accent"), ("SliderTrackValueFill", "Accent"), ("SliderTrackValueFillPointerOver", "Accent"),
-                     ("SliderTrackValueFillPressed", "Accent"), ("SliderThumbBackground", "Accent"), ("SliderThumbBackgroundPointerOver", "AccentHover"),
-                     ("SliderThumbBackgroundPressed", "AccentHover"),
+                     ("ComboBoxItemPillFillBrush", "Accent"),
                  })
             colors[key] = colors[source];
         return colors;
     }
 
-    /// <summary>Brilho percebido, de 0 (preto) a 1 (branco), como na regra de contraste da WCAG.</summary>
-    public static double Luminance(string color)
-    {
-        double Channel(int i)
-        {
-            var v = Convert.ToInt32(color.Substring(1 + 2 * i, 2), 16) / 255.0;
-            return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-        }
-        return 0.2126 * Channel(0) + 0.7152 * Channel(1) + 0.0722 * Channel(2);
-    }
-
-    public static double Contrast(string a, string b)
-    {
-        var (x, y) = (Luminance(a), Luminance(b));
-        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
-    }
-
-    internal static string Blend(string from, string to, double amount)
+    static string Blend(string from, string to, double amount)
     {
         int Channel(string color, int i) => Convert.ToInt32(color.Substring(1 + 2 * i, 2), 16);
         return "#" + string.Concat(Enumerable.Range(0, 3).Select(i =>
