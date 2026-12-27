@@ -413,7 +413,7 @@ public class UiTests
             }
         }
         Assert.Equal(all["pt"].Count, all["en"].Count);
-        Assert.Equal(17, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
+        Assert.Equal(18, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
         window.Stream.Options.FullMastery = false;
         window.Stream.OptionsChanged();
         Lang.Use("pt");
@@ -710,21 +710,69 @@ public class UiTests
         }
         Shows("game", "SpacePanel"); Shows("chat", "SpacePanel"); Shows("progress", "Look"); Shows("targets", "TargetsPanel", "Look");
         Shows("alert", "AlertPanel"); Shows("mastery", "MasteryPanel"); Shows("webcam", "SpacePanel");
-        Assert.True(Find<UIElement>("CamPanel").IsVisible && Find<UIElement>("SpaceSizes").IsVisible && !Find<UIElement>("OffNote").IsVisible);
+        Assert.True(Find<UIElement>("CamRatio").IsVisible && Find<UIElement>("SpaceSizes").IsVisible && !Find<UIElement>("OffNote").IsVisible);
         Switch("webcam");
         Assert.True(!Saved().Webcam && Find<UIElement>("OffNote").IsVisible && !Find<UIElement>("SpaceSizes").IsVisible);
         Choose("progress");
         Switch("webcam"); // voltar a mostrar já escolhe o item
         Assert.Equal((true, "webcam", "webcam"), (Saved().Webcam, view.Kind, Find<LayoutPreview>("Preview").Selected));
+
+        // tudo tem interruptor, das áreas aos avisos, e a prévia acompanha; dá até para desligar tudo
+        string[] areas = ["game", "webcam", "chat", "progress", "targets", "wall", "recent"], alerts = ["alert", "mastery"];
+        // de cima para baixo, como camadas
+        Assert.Equal(new[] { "targets", "progress", "wall", "recent", "chat", "webcam", "game" }.Concat(alerts).Select(k => "Show_" + k), FindAll<CheckBox>(view).Where(c => c.Name.StartsWith("Show_") && c.IsVisible).Select(c => c.Name));
+        IEnumerable<string> Drawn() => Find<LayoutPreview>("Preview").All.Select(a => a.Kind).Order();
+        var notice = (Canvas)Find<LayoutPreview>("Preview").FindName("Notice");
+        foreach (var kind in areas.Where(settings.Data.Stream.Has).ToList())
+        {
+            Choose(kind);
+            Switch(kind);
+            Assert.True(!Saved().Has(kind) && Find<UIElement>("OffNote").IsVisible, kind);
+            Assert.Equal(areas.Where(Saved().Has).Order(), Drawn());
+        }
+        Assert.Empty(Drawn());
+        foreach (var kind in alerts)
+        {
+            Choose(kind);
+            Assert.NotEmpty(notice.Children);
+            Switch(kind);
+            Assert.Equal((false, 0, "Off"), (Saved().Has(kind), notice.Children.Count, Find<TextBlock>("OffNote").Text));
+        }
+        Assert.False(Find<Button>("Test").IsEnabled || Find<Button>("TestMany").IsEnabled || Find<Button>("TestMastery").IsEnabled);
+        Assert.True(Find<Button>("Open").IsEnabled);
+        Find<RadioButton>("TabObs").IsChecked = true; // sem espaços, não há medidas
+        Pause(20);
+        Assert.Empty(Find<Grid>("SizeTable").Children);
+        Find<RadioButton>("TabLive").IsChecked = true;
+        Pause(20);
+        Assert.True(Find<UIElement>("HuntOff").IsVisible);
+        if (shots != null) { Lang.Use("pt"); Pause(40); Save(window, shots, "tudo_desligado_ao_vivo"); Find<RadioButton>("TabBuild").IsChecked = true; Pause(40); Save(window, shots, "tudo_desligado"); Lang.Use("en"); }
+        Find<RadioButton>("TabBuild").IsChecked = true;
+        Pause(20);
+        foreach (var kind in alerts.Concat(["game", "webcam", "chat", "progress", "targets"])) Switch(kind);
+        Assert.True(Find<Button>("Test").IsEnabled && Find<Button>("TestMastery").IsEnabled);
+        Assert.Equal(new StreamOptions().OldKey, Saved().OldKey);
+        Choose("webcam");
         Press("CamTall");
         Switch("chat"); Switch("wall"); Switch("recent");
-        foreach (var name in new[] { "Tall", "CornerRounder" }) Press(name);
+        Press("CornerRounder");
+        Assert.False(Find<UIElement>("GameRatio").IsVisible); // com a webcam escolhida, só a proporção dela está à vista
+        Choose("game");
+        Assert.False(Find<UIElement>("CamRatio").IsVisible);
+        Press("Tall");
+        Assert.Equal((false, false, 1068), (Saved().Wide, Saved().WebcamWide, StreamLayout.Build(Saved())[0].W));
+        Press("Restore"); // Organizar tudo usa o espaço que o 4:3 pede
+        Assert.Equal(1376, StreamLayout.Build(Saved())[0].W);
         var o = Saved();
         Assert.Equal((false, true, false, false, true, true, "rounder"), (o.Wide, o.Webcam, o.WebcamWide, o.Chat, o.Wall, o.Recent, o.Corners));
         Assert.Equal(StreamLayout.Build(o), Find<LayoutPreview>("Preview").All.Select(a => a.Box));
 
         Choose("mastery");
-        Press("MasteryFull"); Press("CoverGame");
+        double Covered() => ((FrameworkElement)notice.Children[0]).Width; // a prévia muda na hora
+        Press("MasteryFull");
+        Assert.Equal(StreamLayout.Width, Covered());
+        Press("CoverGame");
+        Assert.Equal(1376, Covered());
         Assert.True(Saved().FullMastery && Saved().MasteryOnGame && Find<UIElement>("MasteryCover").IsVisible);
         var crowns = Find<UniformGrid>("CrownList").Children.OfType<RadioButton>().ToList();
         Assert.Equal(["classic", "pixel", "faceted", "coin"], crowns.Select(b => (string)b.Tag));
@@ -824,6 +872,9 @@ public class UiTests
         }
         CheckDrag(window, view, stream, folder, shots);
         CheckStyle(window, view, stream, folder, shots);
+        CheckClicks(view, stream, folder);
+        CheckIndependence(view, stream);
+        CheckLayers(window, view, stream, folder, shots);
         CheckBorders(window, view, stream, folder, shots);
         CheckModels(window, view, stream, folder, shots);
         if (shots != null)
@@ -842,6 +893,148 @@ public class UiTests
         Press("Toggle");
         Assert.False(stream.IsRunning);
         window.ShowStream(false);
+    }
+
+    /// <summary>Clicar numa área só a escolhe. Um clique de verdade sempre vem com um movimento de zero ou de um ou dois pixels, e isso não pode mover nada.</summary>
+    static void CheckClicks(StreamView view, StreamController stream, string folder)
+    {
+        var preview = (LayoutPreview)view.FindName("Preview");
+        var areas = (ItemsControl)preview.FindName("Areas");
+        var (pointer, pixel) = (preview.PointerAt, StreamLayout.Width / preview.ActualWidth);
+        void Send(RoutedEvent routed, double x, double y)
+        {
+            preview.PointerAt = _ => new(x, y);
+            areas.RaiseEvent(routed == Mouse.MouseMoveEvent ? new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = routed } : new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
+        }
+        var problems = new List<string>();
+        foreach (var model in StreamModels.All)
+        {
+            stream.ApplyModel(model);
+            Pause(20);
+            var before = StreamLayout.Build(stream.Options);
+            foreach (var box in before)
+                foreach (var (fx, fy) in new[] { (0.5, 0.5), (0.0, 0.5), (1.0, 1.0), (0.5, 0.0) }) // o meio, uma borda, uma quina
+                    foreach (var shake in new[] { 0, 1, -2 })
+                    {
+                        var (x, y) = (box.X + box.W * fx, box.Y + box.H * fy);
+                        Send(Mouse.MouseDownEvent, x, y);
+                        Send(Mouse.MouseMoveEvent, x, y);
+                        Send(Mouse.MouseMoveEvent, x + shake * pixel, y + shake * pixel);
+                        Send(Mouse.MouseUpEvent, x + shake * pixel, y + shake * pixel);
+                        var moved = StreamLayout.Build(stream.Options).Where(b => !before.Contains(b)).ToList();
+                        if (moved.Count == 0) continue;
+                        problems.Add($"{model}: clicar em {box.Kind} ({fx}, {fy}) tremendo {shake} px levou {string.Join(" ", moved)}");
+                        stream.ApplyModel(model);
+                    }
+        }
+        preview.PointerAt = pointer;
+        Assert.True(problems.Count == 0, $"{problems.Count} casos\n" + string.Join("\n", problems.Take(12)));
+        StreamLayout.Reset(stream.Options);
+    }
+
+    /// <summary>Cada botão muda só o que é dele: aperta todos em ordem aleatória, como um clique de verdade, e confere o resto.</summary>
+    static void CheckIndependence(StreamView view, StreamController stream)
+    {
+        var click = typeof(ButtonBase).GetMethod("OnClick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var random = new Random(11);
+        // o que cada um pode mudar, além da posição da própria área
+        var owns = new Dictionary<string, string>
+        {
+            ["Wide"] = "Wide", ["Tall"] = "Wide", ["CamWide"] = "WebcamWide", ["CamTall"] = "WebcamWide", ["CornerSquare"] = "Corners", ["CornerRound"] = "Corners", ["CornerRounder"] = "Corners",
+            ["Turn3"] = "Turn", ["Turn10"] = "Turn", ["MasteryFrame"] = "FullMastery", ["MasteryFull"] = "FullMastery", ["CoverAll"] = "MasteryOnGame", ["CoverGame"] = "MasteryOnGame", ["Forward"] = "", ["Backward"] = "",
+            ["Show_game"] = "Game", ["Show_webcam"] = "Webcam", ["Show_chat"] = "Chat", ["Show_progress"] = "Progress", ["Show_targets"] = "Targets", ["Show_wall"] = "Wall", ["Show_recent"] = "Recent",
+            ["Show_alert"] = "UnlockAlert", ["Show_mastery"] = "MasteryAlert",
+        };
+        var options = typeof(StreamOptions).GetProperties().Where(p => p.CanWrite && (p.PropertyType == typeof(bool) || p.PropertyType == typeof(bool?) || p.PropertyType == typeof(string) || p.PropertyType == typeof(int))).ToList();
+        Dictionary<string, object?> Now() => options.ToDictionary(p => p.Name, p => p.GetValue(stream.Options));
+        var history = new List<string>();
+        for (var i = 0; i < 500; i++)
+        {
+            foreach (var model in random.Next(40) == 0 ? new[] { StreamModels.All[random.Next(4)] } : []) { stream.ApplyModel(model); history.Add("modelo " + model); }
+            Item(view, new[] { "game", "webcam", "chat", "progress", "targets", "wall", "recent", "alert", "mastery" }[random.Next(9)]).IsChecked = true;
+            if (i % 5 == 0) Pause(5);
+            var buttons = FindAll<ButtonBase>((DependencyObject)view.FindName("Build")).Where(b => owns.ContainsKey(b.Name) && b.IsVisible && b.IsEnabled).ToList();
+            var button = buttons[random.Next(buttons.Count)];
+            var (before, boxes) = (Now(), StreamLayout.Build(stream.Options));
+            history.Add($"{view.Kind}: {button.Name}");
+            click.Invoke(button, null);
+            var changed = Now().Where(p => !Equals(p.Value, before[p.Key])).Select(p => p.Key).ToList();
+            var recently = string.Join(", ", history.TakeLast(8));
+            Assert.True(changed.All(c => c == owns[button.Name]), $"{button.Name} mudou {string.Join(" e ", changed)} depois de {recently}");
+            var own = button.Name.StartsWith("Show_") ? button.Name["Show_".Length..] : button.Name.StartsWith("Cam") ? "webcam" : button.Name is "Wide" or "Tall" ? "game" : "";
+            foreach (var box in StreamLayout.Build(stream.Options).Where(b => b.Kind != own))
+                Assert.True(boxes.Contains(box), $"{button.Name} moveu {box} depois de {recently}");
+            // e o que a tela mostra é o que está salvo
+            Assert.Equal((stream.Options.Wide, !stream.Options.Wide), (((RadioButton)view.FindName("Wide")).IsChecked == true, ((RadioButton)view.FindName("Tall")).IsChecked == true));
+            Assert.Equal((stream.Options.WebcamWide, !stream.Options.WebcamWide), (((RadioButton)view.FindName("CamWide")).IsChecked == true, ((RadioButton)view.FindName("CamTall")).IsChecked == true));
+        }
+        foreach (var kind in new[] { "game", "webcam", "chat", "progress", "targets", "alert", "mastery" }) stream.Options.Set(kind, true);
+        var o = stream.Options;
+        (o.Wall, o.Recent, o.Wide, o.WebcamWide, o.Corners, o.Turn, o.FullMastery, o.MasteryOnGame) = (false, false, true, true, "round", 5, false, false);
+        StreamLayout.Reset(o);
+        foreach (var kind in CardStyles.Formats.Keys) o.Styles[kind] = CardStyles.Default(kind);
+        stream.OptionsChanged();
+        Item(view, "targets").IsChecked = true;
+        Pause(20);
+    }
+
+    /// <summary>Ligar uma área não mexe nas outras, e as setas escolhem quem fica por cima, na lista e na prévia.</summary>
+    static void CheckLayers(MainWindow window, StreamView view, StreamController stream, string folder, string? shots)
+    {
+        var preview = (LayoutPreview)view.FindName("Preview");
+        var (front, back, arrange, previous) = ((Button)view.FindName("Forward"), (Button)view.FindName("Backward"), (Button)view.FindName("Restore"), (Button)view.FindName("Previous"));
+        void Press(ButtonBase button) { Assert.True(button.IsVisible && button.IsEnabled, button.Name); button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(20); }
+        void Switch(string kind) { var box = FindAll<CheckBox>(view).Single(c => c.Name == "Show_" + kind); box.IsChecked = box.IsChecked != true; Press(box); }
+        string[] List() => FindAll<RadioButton>((DependencyObject)view.FindName("Items")).Select(r => r.Name["Item_".Length..]).ToArray();
+        Geometry? Cut(string kind) => preview.All.Single(a => a.Kind == kind).Cut;
+
+        var before = preview.All.Select(a => a.Box).ToList();
+        Switch("wall");
+        Assert.Equal(before, preview.All.Where(a => a.Kind != "wall").Select(a => a.Box));
+        Switch("wall");
+        Switch("progress");
+        Switch("progress");
+        Assert.Equal(before, preview.All.Select(a => a.Box));
+
+        // a webcam por cima do card de conquistas: o card abre um buraco para ela
+        StreamLayout.Keep(stream.Options, new("webcam", 1000, 780, 424, 238));
+        stream.OptionsChanged();
+        Item(view, "webcam").IsChecked = true;
+        Pause(20);
+        Assert.NotNull(Cut("game")); // já fica por cima do jogo
+        Assert.Null(Cut("targets"));
+        for (var i = 0; i < 3; i++) Press(front);
+        Assert.False(front.IsEnabled);
+        Assert.Equal("webcam", List()[0]);
+        Assert.Equal("webcam", StreamLayout.Build(new Settings(folder).Data.Stream)[^1].Kind);
+        var hole = Cut("targets")!;
+        var card = preview.All.Single(a => a.Kind == "targets").Box;
+        Assert.False(hole.FillContains(new Point(1200 - card.X, 900 - card.Y)));
+        Assert.True(hole.FillContains(new Point(600 - card.X, 900 - card.Y)));
+        if (shots != null) { Lang.Use("pt"); Pause(60); Save(window, shots, "camadas"); Lang.Use("en"); }
+        // arrastar a webcam leva o buraco junto
+        preview.Hold(new(1200, 900));
+        preview.DragTo(new(1200, 500));
+        Assert.Null(Cut("targets"));
+        preview.DragTo(new(1200, 900));
+        Assert.NotNull(Cut("targets"));
+        preview.Release();
+        Press(back);
+        Assert.True(front.IsEnabled);
+        Item(view, "alert").IsChecked = true; // avisos ficam sempre por cima de tudo
+        Pause(20);
+        Assert.False(front.IsVisible);
+
+        // organizar tudo, e voltar
+        var mine = StreamLayout.Build(stream.Options);
+        Press(arrange);
+        Assert.Equal((before.Count, false), (preview.All.Count, arrange.IsVisible));
+        Assert.Equal(before, preview.All.Select(a => a.Box));
+        Press(previous);
+        Assert.Equal(mine, StreamLayout.Build(stream.Options));
+        Press(arrange);
+        Item(view, "targets").IsChecked = true;
+        Pause(20);
     }
 
     /// <summary>A borda de cada área: tirar, engrossar, trocar a cor e copiar para todas.</summary>
@@ -927,7 +1120,6 @@ public class UiTests
         void Pick(string id) { FindAll<Button>(view).Single(b => b.Name == "Model_" + id).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(30); }
         void Back() { previous.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(30); }
         string Now() => System.Text.Json.JsonSerializer.Serialize(new Settings(folder).Data.Stream);
-        Assert.False(previous.IsVisible);
         var o = stream.Options;
         StreamLayout.Keep(o, new("game", 200, 100, 960, 540));
         o.StyleOf("targets").SetScheme("neon");
@@ -997,9 +1189,17 @@ public class UiTests
                 : new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
         }
         Send(Mouse.MouseMoveEvent, card.X + 5, middle.Y);
-        Assert.Equal((true, Cursors.SizeWE), (Area("targets").Active, preview.Cursor));
+        Assert.Equal(Cursors.SizeWE, preview.Cursor);
+        // oito alças do mesmo tamanho na tela; a que está sob o ponteiro cresce, para mostrar onde o clique estica
+        var pixel = StreamLayout.Width / panel.ActualWidth;
+        var grips = ((Grid)panel.FindName("Handles")).Children.OfType<System.Windows.Shapes.Rectangle>().Where(r => r.Tag is Edges).ToDictionary(r => (Edges)r.Tag);
+        Assert.Equal((8, 13.0, 9.0), (grips.Count, Math.Round(grips[Edges.Left].Width / pixel, 1), Math.Round(grips[Edges.Right | Edges.Top].Width / pixel, 1)));
+        // a alça pega dos dois lados da borda, até no vão entre duas áreas
+        Assert.Equal((Edges.Left, Edges.Left), (panel.At(new(card.X - 5 * pixel, middle.Y)).Edges, panel.At(new(card.X + 5 * pixel, middle.Y)).Edges));
+        Assert.Equal("targets", panel.At(new(card.X - 5 * pixel, middle.Y)).Area!.Kind);
         Send(Mouse.MouseMoveEvent, middle.X, middle.Y);
         Assert.Equal(Cursors.SizeAll, preview.Cursor);
+        Assert.Equal(9, grips[Edges.Left].Width / pixel, 0.01);
         Send(Mouse.MouseDownEvent, middle.X, middle.Y);
         Send(Mouse.MouseMoveEvent, middle.X, middle.Y - 300);
         Assert.Equal((card.Y - 300, card.Y), (Area("targets").Box.Y, Box("targets").Y));
@@ -1271,6 +1471,21 @@ public class UiTests
         o.StyleOf("targets").Format = "pill";
         Set(true, true); Shot("cantos_rounder_selo");
         o.StyleOf("targets").Format = "panel";
+        // camadas: a webcam por cima dos cards, e o jogo por cima de tudo
+        void Layer(params string[] order) { StreamLayout.Move(o, "game", true); o.Layout!.Order = [.. order]; }
+        Set(true, true); Put("webcam", 1000, 780, 424, 238); Layer("game", "chat", "progress", "targets", "webcam"); Set(true, true); Shot("camada_webcam"); Shot("camada_webcam_aviso", alert: true);
+        Put("chat", 1200, 700, 500, 330); Layer("game", "progress", "targets", "webcam", "chat"); Set(true, true); Shot("camada_dois_buracos");
+        Put("targets", 200, 600, 900, 300); Layer("progress", "targets", "game", "webcam", "chat"); Set(true, true); Shot("camada_jogo");
+        Put("progress", 500, 560, 500, 160); Layer("game", "targets", "progress", "webcam", "chat"); Set(true, true); Shot("camada_cards");
+        StreamLayout.Reset(o);
+        // modular: qualquer área pode sair
+        void Without(params string[] kinds) { foreach (var kind in new[] { "game", "webcam", "chat", "progress", "targets" }) o.Set(kind, !kinds.Contains(kind)); }
+        Without("progress"); Set(true, true); Shot("sem_progresso"); Shot("sem_progresso_aviso", alert: true);
+        Without("targets"); Set(true, true); Shot("sem_conquistas"); Set(false, true); Shot("sem_conquistas_43_aviso", alert: true);
+        Without("progress", "targets"); Set(true, true); Shot("sem_cards_aviso", alert: true); Set(false, true); Shot("sem_cards_43_aviso", alert: true);
+        Without("game"); Set(true, true); Shot("sem_jogo"); o.FullMastery = o.MasteryOnGame = true; Shot("sem_jogo_masterizacao", wait: 2600, steps: [() => stream.TestMastery()]); o.FullMastery = o.MasteryOnGame = false;
+        Without("game", "webcam", "progress", "targets"); Set(true, false); Shot("sem_nada"); Shot("sem_nada_masterizacao", wait: 1200, steps: [() => stream.TestMastery()]);
+        Without();
         // bordas: sem, grossa e colorida em tudo, e só no jogo
         (o.SpaceOf("webcam").Border, o.SpaceOf("chat").Border) = (false, false);
         Set(true, true); Shot("borda_sem");

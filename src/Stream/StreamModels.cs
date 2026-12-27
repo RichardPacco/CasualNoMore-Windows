@@ -10,6 +10,7 @@ public static class StreamModels
     public static void Apply(string id, StreamOptions o)
     {
         (o.Wide, o.Webcam, o.WebcamWide, o.Chat, o.Wall, o.Recent, o.Opacity, o.Corners) = (true, true, true, true, false, false, 100, StreamOptions.DefaultCorners);
+        (o.Game, o.Progress, o.Targets) = (true, true, true);
         void Look(string kind, string format, int opacity)
         {
             var style = o.StyleOf(kind);

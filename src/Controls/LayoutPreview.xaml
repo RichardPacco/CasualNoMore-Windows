@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- As mesmas posições e o mesmo conteúdo da página do OBS -->
   <Viewbox>
-    <Grid Width="1920" Height="1080" ClipToBounds="True">
+    <Grid Width="1920" Height="1080">
+    <Grid ClipToBounds="True">
       <Grid.Background>
         <!-- quadriculado: o que está transparente na moldura -->
         <DrawingBrush TileMode="Tile" Viewport="0,0,48,48" ViewportUnits="Absolute">
@@ -29,30 +30,23 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Grid Width="{Binding Box.W}" Height="{Binding Box.H}">
-              <ContentControl Content="{Binding Drawing}" IsHitTestVisible="False" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-              <!-- por fora da área, com um vão: não esconde a borda que está sendo escolhida -->
-              <Border x:Name="Edge" Margin="-12" CornerRadius="18" BorderBrush="{DynamicResource Accent}" BorderThickness="0" />
-              <Grid x:Name="Corners" Visibility="Hidden" Margin="-14">
-                <Grid.Resources>
-                  <Style TargetType="Rectangle">
-                    <Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" /><Setter Property="RadiusX" Value="8" /><Setter Property="RadiusY" Value="8" />
-                    <Setter Property="Fill" Value="{DynamicResource Accent}" /><Setter Property="Stroke" Value="{DynamicResource Ground}" /><Setter Property="StrokeThickness" Value="3" />
-                  </Style>
-                </Grid.Resources>
-                <Rectangle HorizontalAlignment="Left" VerticalAlignment="Top" /><Rectangle HorizontalAlignment="Right" VerticalAlignment="Top" />
-                <Rectangle HorizontalAlignment="Left" VerticalAlignment="Bottom" /><Rectangle HorizontalAlignment="Right" VerticalAlignment="Bottom" />
-              </Grid>
+              <ContentControl Content="{Binding Drawing}" Clip="{Binding Cut}" IsHitTestVisible="False" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+              <Border x:Name="Edge" Margin="-6" CornerRadius="16" BorderBrush="{DynamicResource Accent}" BorderThickness="0" />
             </Grid>
             <DataTemplate.Triggers>
               <DataTrigger Binding="{Binding Active}" Value="True"><Setter TargetName="Edge" Property="BorderThickness" Value="5" /></DataTrigger>
-              <DataTrigger Binding="{Binding Selected}" Value="True">
-                <Setter TargetName="Edge" Property="BorderThickness" Value="8" /><Setter TargetName="Corners" Property="Visibility" Value="Visible" />
-              </DataTrigger>
             </DataTemplate.Triggers>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <Canvas x:Name="Notice" IsHitTestVisible="False" />
+      <!-- o limite da tela, para ver a moldura mesmo da cor do app -->
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="3" IsHitTestVisible="False" />
+    </Grid>
+      <!-- A área escolhida: contorno e oito alças, sempre à vista e do mesmo tamanho na tela, seja qual for o zoom -->
+      <Canvas IsHitTestVisible="False">
+        <Grid x:Name="Handles" Visibility="Collapsed"><Rectangle x:Name="Outline" Stroke="{DynamicResource Accent}" /></Grid>
+      </Canvas>
     </Grid>
   </Viewbox>
 </UserControl>

@@ -76,7 +76,7 @@ public sealed class StreamController : Observable, IDisposable
     {
         _later.Stop();
         _settings.Save();
-        _model.EnableHunt(IsRunning && Options.ShowHunting); // também publica
+        _model.EnableHunt(IsRunning && Options.Targets && Options.ShowHunting); // também publica
         Publish();
     }
 
@@ -98,11 +98,26 @@ public sealed class StreamController : Observable, IDisposable
     public void ApplyModel(string id)
     {
         Flush();
-        if (_settings.Data.StreamBefore == null || Print(Options) != _fromModel) _settings.Data.StreamBefore = StreamModels.Copy(Options);
+        Remember();
         var next = StreamModels.Copy(_settings.Data.StreamBefore!);
         StreamModels.Apply(id, next);
         Replace(next);
         _fromModel = Print(next);
+    }
+
+    void Remember()
+    {
+        if (_settings.Data.StreamBefore == null || Print(Options) != _fromModel) _settings.Data.StreamBefore = StreamModels.Copy(Options);
+    }
+
+    /// <summary>Põe tudo o que está ligado nas posições originais, sem sobrepor. Dá para voltar, como depois de um modelo.</summary>
+    public void Arrange()
+    {
+        Flush();
+        Remember();
+        StreamLayout.Reset(Options);
+        _fromModel = Print(Options);
+        OptionsChanged();
     }
 
     /// <summary>Troca as opções de agora pelas de antes do modelo. De novo, desfaz a troca.</summary>
@@ -141,7 +156,7 @@ public sealed class StreamController : Observable, IDisposable
 
     void OnMastered(Mastery mastery)
     {
-        if (IsRunning) Server.Alert(Serialize(Celebration(_watcher.Game, test: false)));
+        if (IsRunning && Options.MasteryAlert) Server.Alert(Serialize(Celebration(_watcher.Game, test: false)));
     }
 
     internal static string Count(int total) => total == 1 ? Lang.T("masteryOne") : Lang.T("masteryCount", total);
@@ -152,7 +167,7 @@ public sealed class StreamController : Observable, IDisposable
         var total = all.Count > 0 ? all.Count : 40;
         return new
         {
-            Mastery = true, Test = test, Reset = test, Full = Options.FullMastery, OnGame = Options.MasteryOnGame,
+            Mastery = true, Test = test, Reset = test, Full = Options.FullMastery, OnGame = Options.MasteryOnGame && Options.Game,
             Heading = Lang.T("masteryHeading"), Shout = Lang.T("masteryShout"), Title = all.Count > 0 ? game!.Title : Lang.T("masterySample"),
             Text = Count(total), Points = Lang.T("points", all.Count > 0 ? game!.PointsTotal : 400),
             Icon = string.IsNullOrEmpty(game?.Icon) ? "" : "/img" + game.Icon,
@@ -163,7 +178,7 @@ public sealed class StreamController : Observable, IDisposable
     void Start()
     {
         _failed = !Server.Start(Options.Port);
-        _model.EnableHunt(IsRunning && Options.ShowHunting);
+        _model.EnableHunt(IsRunning && Options.Targets && Options.ShowHunting);
         Publish();
         Raise("");
     }
@@ -184,7 +199,7 @@ public sealed class StreamController : Observable, IDisposable
         {
             _recent.RemoveAll(r => r.Achievement.Id == a.Id);
             if (a.Unlocked) _recent.Insert(0, (a, DateTime.UtcNow)); // só hardcore conta
-            Server.Alert(Serialize(Describe(a, _watcher.Game?.Players ?? 0, Lang.T(a.Unlocked ? "streamUnlocked" : "streamSoftcore"), unlocked: true)));
+            if (Options.UnlockAlert) Server.Alert(Serialize(Describe(a, _watcher.Game?.Players ?? 0, Lang.T(a.Unlocked ? "streamUnlocked" : "streamSoftcore"), unlocked: true)));
         }
         Publish();
         Raise(nameof(Recent));

@@ -53,10 +53,11 @@ A moldura não mostra seu nome de usuário, só é acessível neste computador e
 
 ### Áreas
 
-- **Modelos:** Clássico, Tela cheia, Retrô 4:3 e Essencial, para não começar do zero. **Voltar ao anterior** traz de volta o que você tinha antes de escolher um deles.
-- **Tamanho livre:** arraste as bordas para esticar ou diminuir e o meio para mover. O texto acompanha o tamanho, e o jogo e a webcam mantêm a proporção. Cada combinação de opções guarda as próprias posições, e **Restaurar posições** volta ao original.
-- **Cards opcionais:** a **grade de ícones**, com todas as conquistas do jogo e as suas acesas, e os **desbloqueios da live**, com as últimas desde que você ligou o modo streamer.
-- **Webcam:** 16:9 ou 4:3.
+- **Modelos:** Clássico, Tela cheia, Retrô 4:3 e Essencial, para não começar do zero. **Voltar ao anterior** traz de volta o que você tinha antes de escolher um deles ou de organizar tudo.
+- **Tamanho livre:** clique em uma área e arraste as alças em volta dela para esticar ou diminuir, ou o meio para mover. O texto acompanha o tamanho, e o jogo e a webcam mantêm a proporção. Cada área guarda a própria posição: ligar ou desligar uma não mexe nas outras. **Organizar tudo** volta às posições originais, sem sobrepor.
+- **Camadas:** a lista funciona como a de fontes do OBS. Quem está mais acima fica por cima, e as setas de **Camada** mudam a ordem.
+- **Tudo liga e desliga:** jogo, webcam, chat, progresso, conquistas, **grade de ícones** (todas as conquistas do jogo, com as suas acesas) e **desbloqueios** (os últimos desde que você ligou o modo streamer). Os avisos de desbloqueio e de masterização também.
+- **Proporção:** 16:9 ou 4:3, uma para o jogo e outra para a webcam. Mudar uma não mexe em mais nada.
 - **Cantos:** retos, normais ou redondos, iguais em todas as áreas.
 
 ### Visual

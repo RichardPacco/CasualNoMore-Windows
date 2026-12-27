@@ -68,7 +68,6 @@ public sealed class Settings
     /// <summary>Completa o que falta nas opções da moldura e corrige valores inválidos.</summary>
     static void Fix(StreamOptions o)
     {
-        o.Custom ??= [];
         if (!Crowns.All.ContainsKey(o.Crown ?? "")) o.Crown = Crowns.Default;
         o.Recent ??= o.Wide && !o.Chat;
         if (!StreamOptions.CornerRadius.ContainsKey(o.Corners ?? "")) o.Corners = StreamOptions.DefaultCorners;
@@ -78,6 +77,7 @@ public sealed class Settings
         o.Opacity = Math.Clamp(o.Opacity, 0, 100);
         o.Styles = CardStyles.Normalize(o.Styles, o.Opacity);
         o.Spaces = CardStyles.NormalizeSpaces(o.Spaces);
+        StreamLayout.Migrate(o);
     }
 
     public void Save() => Write(_file, Data);

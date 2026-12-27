@@ -114,13 +114,11 @@
         <Border x:Name="ListArea" Style="{StaticResource Area}" Padding="12,14,2,14">
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,10,0">
             <StackPanel>
-              <TextBlock Text="{DynamicResource T_streamInFrame}" Style="{StaticResource Head}" Margin="2,0,0,6" />
+              <StackPanel Orientation="Horizontal" Margin="2,0,0,6"><TextBlock Text="{DynamicResource T_streamInFrame}" Style="{StaticResource Head}" /><local:HelpTip Text="{DynamicResource T_layerHelp}" /></StackPanel>
               <StackPanel x:Name="Items" />
               <TextBlock Text="{DynamicResource T_streamAlerts}" Style="{StaticResource Head}" Margin="2,12,0,6" />
               <StackPanel x:Name="Alerts" />
               <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,0" />
-              <TextBlock Text="{DynamicResource T_streamFormat}" Style="{StaticResource Label}" />
-              <UniformGrid Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="Wide" Content="16:9" /><RadioButton x:Name="Tall" Content="4:3" /></UniformGrid>
               <StackPanel Style="{StaticResource Row}"><TextBlock Text="{DynamicResource T_streamCorners}" Style="{StaticResource RowLabel}" /><local:HelpTip x:Name="CornerHelp" Text="{DynamicResource T_cornerHelp}" /></StackPanel>
               <UniformGrid Rows="1" Margin="0,0,-6,0">
                 <RadioButton x:Name="CornerSquare" Tag="square" Content="{DynamicResource T_corner_square}" /><RadioButton x:Name="CornerRound" Tag="round" Content="{DynamicResource T_corner_round}" />
@@ -139,7 +137,7 @@
         <Grid x:Name="Center" Grid.Column="1" Margin="16,0" SizeChanged="Center_SizeChanged">
           <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition x:Name="PreviewRow" Height="1000*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
           <DockPanel MinHeight="36" Margin="0,0,0,8">
-            <Button x:Name="Restore" DockPanel.Dock="Right" Content="{DynamicResource T_streamRestore}" Click="Restore_Click" VerticalAlignment="Center" Margin="10,0,0,0" />
+            <Button x:Name="Restore" DockPanel.Dock="Right" Content="{DynamicResource T_streamRestore}" ToolTip="{DynamicResource T_streamRestoreTip}" Click="Restore_Click" VerticalAlignment="Center" Margin="10,0,0,0" />
             <TextBlock Text="{DynamicResource T_previewTitle}" Style="{StaticResource RowLabel}" />
             <local:HelpTip Text="{DynamicResource T_previewHelp}" />
             <TextBlock x:Name="DragHint" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="12,0,0,0" />
@@ -171,12 +169,24 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,2"><TextBlock x:Name="ItemTitle" Style="{StaticResource Head}" /><local:HelpTip x:Name="ItemHelp" /></StackPanel>
             <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="0,0,14,0">
               <StackPanel>
-                <TextBlock x:Name="OffNote" Text="{DynamicResource T_spaceOff}" Style="{StaticResource Small}" Margin="0,8,0,0" />
+                <TextBlock x:Name="OffNote" Style="{StaticResource Small}" Margin="0,8,0,0" />
+                <!-- quem fica por cima -->
+                <DockPanel x:Name="LayerPanel" Margin="0,10,0,0" LastChildFill="False">
+                  <TextBlock Text="{DynamicResource T_layer}" Style="{StaticResource RowLabel}" />
+                  <Button x:Name="Backward" DockPanel.Dock="Right" Width="40" Height="32" Padding="0" Margin="6,0,0,0" Click="Layer_Click" ToolTip="{DynamicResource T_layerBack}" AutomationProperties.Name="{DynamicResource T_layerBack}">
+                    <Path Style="{StaticResource Icon}" Data="M5,9 L12,16 19,9" Stroke="{DynamicResource Ink}" Width="13" Height="8" />
+                  </Button>
+                  <Button x:Name="Forward" DockPanel.Dock="Right" Width="40" Height="32" Padding="0" Click="Layer_Click" ToolTip="{DynamicResource T_layerFront}" AutomationProperties.Name="{DynamicResource T_layerFront}">
+                    <Path Style="{StaticResource Icon}" Data="M5,15 L12,8 19,15" Stroke="{DynamicResource Ink}" Width="13" Height="8" />
+                  </Button>
+                </DockPanel>
                 <!-- jogo, webcam e chat -->
                 <StackPanel x:Name="SpacePanel">
-                  <StackPanel x:Name="CamPanel">
+                  <!-- só a da área escolhida: duas à vista confundiam -->
+                  <StackPanel x:Name="RatioPanel">
                     <TextBlock Text="{DynamicResource T_ratio}" Style="{StaticResource Label}" />
-                    <UniformGrid Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="CamWide" Content="16:9" /><RadioButton x:Name="CamTall" Content="4:3" /></UniformGrid>
+                    <UniformGrid x:Name="GameRatio" Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="Wide" Content="16:9" /><RadioButton x:Name="Tall" Content="4:3" /></UniformGrid>
+                    <UniformGrid x:Name="CamRatio" Rows="1" Margin="0,0,-6,0"><RadioButton x:Name="CamWide" Content="16:9" /><RadioButton x:Name="CamTall" Content="4:3" /></UniformGrid>
                   </StackPanel>
                   <StackPanel x:Name="SpaceSizes">
                     <StackPanel Style="{StaticResource Row}"><TextBlock Text="{DynamicResource T_spaceTitle}" Style="{StaticResource RowLabel}" /><local:HelpTip Text="{DynamicResource T_spaceHelp}" /></StackPanel>
@@ -266,6 +276,7 @@
                 <local:HelpTip Text="{DynamicResource T_huntHelp}" />
               </StackPanel>
             </DockPanel>
+            <TextBlock x:Name="HuntOff" DockPanel.Dock="Top" Text="{DynamicResource T_huntOffCard}" Style="{StaticResource Small}" Foreground="{DynamicResource Gold}" Margin="0,0,14,8" />
             <TextBlock x:Name="NoHunt" DockPanel.Dock="Top" Style="{StaticResource Small}" Margin="0,6,0,0" />
             <ItemsControl x:Name="HuntList" Style="{StaticResource CardList}">
               <ItemsControl.ItemTemplate>

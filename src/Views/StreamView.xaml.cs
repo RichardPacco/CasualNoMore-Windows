@@ -12,13 +12,14 @@ namespace CasualNoMore;
 /// <summary>O modo streamer, na janela toda: montar a moldura, acompanhar a live e conectar ao OBS. Tudo vale na hora no OBS.</summary>
 public partial class StreamView : UserControl
 {
-    /// <summary>O que dá para escolher na lista, com o ícone. Os três com interruptor podem ficar fora da moldura.</summary>
-    static readonly (string Kind, string Icon, string Text, bool Optional)[] Kinds =
+    /// <summary>O que dá para escolher, ligar e desligar na lista, com o ícone.</summary>
+    static readonly (string Kind, string Icon, string Text)[] Kinds =
     [
-        ("game", "GameIcon", "area_game", false), ("webcam", "CameraIcon", "area_webcam", true), ("chat", "ChatIcon", "area_chat", true),
-        ("progress", "BarIcon", "area_progress", false), ("targets", "TrophyIcon", "area_targets", false), ("wall", "GridIcon", "area_wall", true), ("recent", "ListIcon", "item_recent", true),
-        ("alert", "BellIcon", "item_alert", false), ("mastery", "CrownIcon", "item_mastery", false),
+        ("game", "GameIcon", "area_game"), ("webcam", "CameraIcon", "area_webcam"), ("chat", "ChatIcon", "area_chat"),
+        ("progress", "BarIcon", "area_progress"), ("targets", "TrophyIcon", "area_targets"), ("wall", "GridIcon", "area_wall"), ("recent", "ListIcon", "item_recent"),
+        ("alert", "BellIcon", "item_alert"), ("mastery", "CrownIcon", "item_mastery"),
     ];
+    static bool IsAlert(string kind) => kind is "alert" or "mastery";
 
     /// <summary>Uma conquista ganha nesta live.</summary>
     public sealed record Unlock(int Id, string Title, LazyImage Badge, string When);
@@ -28,6 +29,7 @@ public partial class StreamView : UserControl
     ImageCache _images = null!;
     readonly Dictionary<string, RadioButton> _items = [];
     readonly Dictionary<string, CheckBox> _switches = [];
+    readonly Dictionary<string, Grid> _rows = [];
     readonly ObservableCollection<AchievementItem> _hunts = [];
     string _kind = "targets", _minute = "";
     int _clients = -1;
@@ -78,20 +80,16 @@ public partial class StreamView : UserControl
 
     void FillItems()
     {
-        foreach (var (kind, icon, text, optional) in Kinds)
+        foreach (var (kind, icon, text) in Kinds)
         {
             var item = new RadioButton { Name = "Item_" + kind, Tag = FindResource(icon), Style = (Style)FindResource("Item"), Height = 36 };
             item.SetResourceReference(ContentProperty, "T_" + text);
             item.DataContext = kind;
             _items[kind] = item;
-            var row = new Grid { Margin = new(0, 1, 0, 1), Children = { item } };
-            if (optional)
-            {
-                var toggle = _switches[kind] = new CheckBox { Name = "Show_" + kind, DataContext = kind, Style = (Style)FindResource("Switch"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                toggle.Click += Switch_Click;
-                row.Children.Add(toggle);
-            }
-            (kind is "alert" or "mastery" ? Alerts : Items).Children.Add(row);
+            var toggle = _switches[kind] = new CheckBox { Name = "Show_" + kind, DataContext = kind, Style = (Style)FindResource("Switch"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            toggle.Click += Switch_Click;
+            var row = _rows[kind] = new Grid { Margin = new(0, 1, 0, 1), Children = { item, toggle } };
+            if (IsAlert(kind)) Alerts.Children.Add(row); // as áreas entram na ordem delas: ver ShowOrder
         }
     }
 
@@ -160,23 +158,32 @@ public partial class StreamView : UserControl
         ProblemText.Text = _stream.Failed ? Lang.T("streamBusy", _stream.Options.Port) : "";
         foreach (var button in new[] { Test, TestMany, TestMastery, LiveTest, LiveTestMany, LiveTestMastery, Open })
         {
-            button.IsEnabled = running;
-            button.ToolTip = running ? null : Lang.T("tryOff");
+            var kind = button == TestMastery || button == LiveTestMastery ? "mastery" : button == Open ? "" : "alert";
+            var on = kind == "" || _stream.Options.Has(kind);
+            button.IsEnabled = running && on;
+            button.ToolTip = !running ? Lang.T("tryOff") : on ? null : Lang.T("tryAlertOff");
         }
     }
 
-    bool InFrame(string kind) => kind switch
+    /// <summary>A lista mostra as áreas como camadas: quem está mais acima fica por cima.</summary>
+    void ShowOrder()
     {
-        "webcam" => _stream.Options.Webcam, "chat" => _stream.Options.Chat, "wall" => _stream.Options.Wall, "recent" => _stream.Options.Recent == true, _ => true,
-    };
+        var order = StreamLayout.Order(_stream.Options);
+        order.Reverse();
+        var rows = order.Select(kind => _rows[kind]).ToList();
+        if (Items.Children.Cast<Grid>().SequenceEqual(rows)) return;
+        Items.Children.Clear();
+        foreach (var row in rows) Items.Children.Add(row);
+    }
 
     void ShowBuild()
     {
         var o = _stream.Options;
+        ShowOrder();
         foreach (var (kind, toggle) in _switches)
         {
-            toggle.IsChecked = InFrame(kind);
-            AutomationProperties.SetName(toggle, Lang.T("streamToggle", _items[kind].Content));
+            toggle.IsChecked = o.Has(kind);
+            AutomationProperties.SetName(toggle, Lang.T(IsAlert(kind) ? "streamToggleAlert" : "streamToggle", _items[kind].Content));
         }
         (Wide.IsChecked, Tall.IsChecked) = (o.Wide, !o.Wide);
         (CamWide.IsChecked, CamTall.IsChecked) = (o.WebcamWide, !o.WebcamWide);
@@ -187,7 +194,7 @@ public partial class StreamView : UserControl
         OpacityText.Text = $"{o.Opacity}%";
         CornerHelp.Attention = o.Opacity < 50 && o.Radius > 0; // com estas opções, o canto não sai como na prévia
         (MasteryFrame.IsChecked, MasteryFull.IsChecked) = (!o.FullMastery, o.FullMastery);
-        MasteryCover.Visibility = Show(o.FullMastery);
+        MasteryCover.Visibility = Show(o.FullMastery && o.Game); // sem o jogo na moldura, só dá para cobrir tudo
         (CoverAll.IsChecked, CoverGame.IsChecked) = (!o.MasteryOnGame, o.MasteryOnGame);
         foreach (RadioButton button in CrownList.Children) button.IsChecked = (string)button.Tag == o.Crown;
         Restore.Visibility = Show(StreamLayout.IsCustom(o));
@@ -197,10 +204,15 @@ public partial class StreamView : UserControl
         var (space, card) = (_kind is "game" or "webcam" or "chat", CardStyles.Formats.ContainsKey(_kind));
         ItemTitle.Text = (string)_items[_kind].Content;
         ItemHelp.Text = _kind == "targets" ? Lang.T("targetsHelp") : _kind == "alert" ? Lang.T("alertHelp") : "";
-        OffNote.Visibility = Show(!InFrame(_kind));
+        OffNote.Visibility = Show(!o.Has(_kind));
+        OffNote.Text = Lang.T(IsAlert(_kind) ? "stateOff" : "spaceOff");
+        LayerPanel.Visibility = Show(!IsAlert(_kind) && o.Has(_kind));
+        (Forward.IsEnabled, Backward.IsEnabled) = IsAlert(_kind) ? (false, false) : (StreamLayout.CanMove(o, _kind, forward: true), StreamLayout.CanMove(o, _kind, forward: false));
         SpacePanel.Visibility = Show(space);
-        CamPanel.Visibility = Show(_kind == "webcam");
-        SpaceSizes.Visibility = Show(space && InFrame(_kind));
+        RatioPanel.Visibility = Show(_kind is "game" or "webcam");
+        GameRatio.Visibility = Show(_kind == "game");
+        CamRatio.Visibility = Show(_kind == "webcam");
+        SpaceSizes.Visibility = Show(space && o.Has(_kind));
         TargetsPanel.Visibility = Show(_kind == "targets");
         Look.Visibility = Show(card);
         AlertPanel.Visibility = Show(_kind == "alert");
@@ -237,6 +249,7 @@ public partial class StreamView : UserControl
         var text = HuntFilter.Text.Trim();
         HuntFilterHint.Visibility = Show(HuntFilter.Text == "");
         MainViewModel.Sync(_hunts, _model.Locked.Where(a => a.Matches(text)).ToList());
+        HuntOff.Visibility = Show(!_stream.Options.Targets);
         NoHunt.Visibility = Show(_hunts.Count == 0);
         NoHunt.Text = Lang.T(_stream.Game == null ? "pickGame" : _stream.Game.Achievements.Count == 0 ? "noAchievements" : _model.Locked.Count == 0 ? "noneLocked" : "noMatch");
 
@@ -281,8 +294,10 @@ public partial class StreamView : UserControl
                 SizeTable.Children.Add(cell);
             }
         }
+        var holes = StreamLayout.Build(_stream.Options).Where(b => b.IsHole).Select(b => Scaled(b, height)).ToList();
+        if (holes.Count == 0) return;
         Line("Soft", Lang.T("obsSource"), Lang.T("obsSize"), Lang.T("obsPlace"));
-        foreach (var b in StreamLayout.Build(_stream.Options).Where(b => b.IsHole).Select(b => Scaled(b, height)))
+        foreach (var b in holes)
             Line("Ink", Lang.T("area_" + b.Kind), $"{b.W} × {b.H}", $"{b.X}, {b.Y}");
     }
 
@@ -338,10 +353,7 @@ public partial class StreamView : UserControl
     void Switch_Click(object sender, RoutedEventArgs e)
     {
         var (o, kind, on) = (_stream.Options, (string)((FrameworkElement)sender).DataContext, ((CheckBox)sender).IsChecked == true);
-        if (kind == "webcam") o.Webcam = on;
-        else if (kind == "chat") o.Chat = on;
-        else if (kind == "wall") o.Wall = on;
-        else o.Recent = on;
+        StreamLayout.Toggle(o, kind, on);
         if (on) Choose(kind); // o que acabou de entrar é o que se quer ajustar
         _stream.OptionsChanged();
     }
@@ -350,8 +362,8 @@ public partial class StreamView : UserControl
     {
         if (sender == Size1080 || sender == Size1440) { Refresh(); return; }
         var (o, tag) = (_stream.Options, ((FrameworkElement)sender).Tag as string);
-        if (sender == Wide || sender == Tall) o.Wide = sender == Wide;
-        else if (sender == CamWide || sender == CamTall) o.WebcamWide = sender == CamWide;
+        if (sender == Wide || sender == Tall) StreamLayout.SetRatio(o, "game", sender == Wide);
+        else if (sender == CamWide || sender == CamTall) StreamLayout.SetRatio(o, "webcam", sender == CamWide);
         else if (sender == Turn3 || sender == Turn5 || sender == Turn10) o.Turn = int.Parse(tag!);
         else if (sender == MasteryFrame || sender == MasteryFull) o.FullMastery = sender == MasteryFull;
         else if (sender == CoverAll || sender == CoverGame) o.MasteryOnGame = sender == CoverGame;
@@ -377,9 +389,11 @@ public partial class StreamView : UserControl
         _stream.OptionsChanged();
     }
 
-    void Restore_Click(object sender, RoutedEventArgs e)
+    void Restore_Click(object sender, RoutedEventArgs e) => _stream.Arrange();
+
+    void Layer_Click(object sender, RoutedEventArgs e)
     {
-        StreamLayout.Reset(_stream.Options);
+        StreamLayout.Move(_stream.Options, _kind, forward: sender == Forward);
         _stream.OptionsChanged();
     }
 

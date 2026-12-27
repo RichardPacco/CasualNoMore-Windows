@@ -160,7 +160,7 @@ sealed class CardPainter(StreamController stream, ImageCache images)
     {
         element.HorizontalAlignment = HorizontalAlignment.Center;
         if (element is OutlinedText text) text.Align = TextAlignment.Center;
-        if (element is Panel panel) foreach (FrameworkElement child in panel.Children) Center(child);
+        if (element is Panel panel and not WrapPanel) foreach (FrameworkElement child in panel.Children) Center(child);
         return element;
     }
 
@@ -372,8 +372,8 @@ sealed class CardPainter(StreamController stream, ImageCache images)
         {
             var percent = AchievementItem.Percent(Math.Max(sample.NumAwarded, sample.NumAwardedHardcore), game.Players);
             var rate = Text(Lang.T("streamRarity", AchievementItem.Format(percent)), textSize - 2, p.Tint("Rarity" + AchievementItem.TierOf(percent)), FontWeights.SemiBold, font, single: true);
-            rate.Margin = new(narrow ? 12 : 20, 0, 0, 0);
-            points = new StackPanel { Orientation = Orientation.Horizontal, Children = { points, rate } };
+            points.Margin = new(0, 0, narrow ? 12 : 20, 0);
+            points = new WrapPanel { Children = { points, rate } };
         }
         FrameworkElement icon = mastery ? Crown(narrow ? 112 : 156) : Badge($"/Badge/{sample?.Badge ?? "00000"}.png", iconSize, gold, p.Pixelated ? 0 : 0.16);
         var body = Column(p.Compact ? 0 : 5, head, title, text, points);
@@ -395,14 +395,15 @@ sealed class CardPainter(StreamController stream, ImageCache images)
             frame.Children.Add(alert); // por cima, como na live
             return frame;
         }
-        var area = o.MasteryOnGame ? StreamLayout.Build(o).First(b => b.Kind == "game") : new("game", 0, 0, StreamLayout.Width, StreamLayout.Height);
+        var inside = o.MasteryOnGame && o.Game;
+        var area = inside ? StreamLayout.Build(o).First(b => b.Kind == "game") : new("game", 0, 0, StreamLayout.Width, StreamLayout.Height);
         var center = Column(14, Center(Crown(200)), Center(Text(Lang.T("masteryShout"), 84, Theme.Brush("#F5B120"), FontWeights.Bold, Display, 1, 1.05)),
             Center(Text(stream.Game?.Title ?? Lang.T("masterySample"), 38, Brushes.White, FontWeights.Bold, Display)), Center(Text(StreamController.Count(stream.Game?.Achievements.Count ?? 40), 25, Theme.Brush("#FFE3A1"))));
         (center.Width, center.VerticalAlignment) = (1200, VerticalAlignment.Center);
         return new Border
         {
             Width = area.W, Height = area.H, Margin = new(area.X, area.Y, 0, 0), Background = Theme.Brush("#DB050608"),
-            CornerRadius = new(o.MasteryOnGame ? o.Radius : 0), Child = new Viewbox { Child = new Grid { Width = 1920, Height = 1080, Children = { center } }, Stretch = Stretch.Uniform },
+            CornerRadius = new(inside ? o.Radius : 0), Child = new Viewbox { Child = new Grid { Width = 1920, Height = 1080, Children = { center } }, Stretch = Stretch.Uniform },
         };
     }
 

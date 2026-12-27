@@ -14,7 +14,7 @@ html, body { background: transparent; overflow: hidden; }
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font: 400 20px/1.35 Inter, 'Segoe UI', sans-serif; color: var(--ink); }
 #frame { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: visible; }
 .box { transition: opacity .3s; position: absolute; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
-.panel, #alert { isolation: isolate; color: var(--ink); }
+.cut { position: absolute; inset: 0; } .panel, #alert { isolation: isolate; color: var(--ink); }
 .in { position: absolute; inset: 0; overflow: hidden; } /* o conteúdo, com o zoom que o tamanho da área pede */
 .panel .in { padding: 16px 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .panel::before, #alert::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--panel); opacity: var(--opacity); } /* só o fundo: o texto fica firme */
@@ -166,10 +166,21 @@ function dress(e, s, b, alert) {
 // Com um card translúcido ou transparente por baixo, o aviso ficaria misturado: o que ele cobre some enquanto ele está na tela.
 function cover() {
   const a = state.alert, see = alerting && !alerted.mastery && state.styles.targets.opacity < 100;
-  for (const p of $('boxes').children) {
+  for (const p of areas()) {
     const b = state.boxes.find(x => x.kind === p.dataset.kind);
     p.style.opacity = see && draw[b.kind] && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h ? 0 : '';
   }
+}
+
+const areas = () => document.querySelectorAll('#boxes [data-kind]');
+const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// Um espaço por cima de um card precisa ficar aberto: recorta o card ali, senão a webcam não apareceria.
+function under(p, b, above) {
+  return above.filter(h => !draw[h.kind] && hit(b, h)).reduce((inside, h) => {
+    const cut = el('cut', inside);
+    cut.style.clipPath = `path(evenodd, "M-4000 -4000h9000v9000h-9000z${round(h, corner(h))}")`;
+    return cut;
+  }, p);
 }
 
 // Retângulo de cantos redondos, como caminho de SVG.
@@ -320,9 +331,9 @@ function render() {
     if (state.styles[b.kind]) dress(p, state.styles[b.kind], b);
     else { const edge = state.borders[b.kind]; Object.assign(p.style, { borderWidth: edge.on ? edge.width + 'px' : 0, borderColor: edge.color }); }
     if (state.mastery && b.kind === 'progress') p.classList.add('mastered');
-    return p;
+    return under(p, b, state.boxes.slice(state.boxes.indexOf(b) + 1));
   }));
-  for (const p of $('boxes').children) { // já na página, para poder medir
+  for (const p of areas()) { // já na página, para poder medir
     const kind = p.dataset.kind;
     if (draw[kind]) fill(p, within(state.boxes.find(b => b.kind === kind), state.styles[kind].width), (inner, w, h) => draw[kind](inner, w, h, state.styles[kind]), kind === 'recent' ? 2 : 1);
   }

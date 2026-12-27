@@ -85,7 +85,7 @@ Set masterizado: comemoração ao obter todas as conquistas em hardcore.
 | Uma conquista por vez | Mais de uma ao mesmo tempo não funcionou no card |
 | Mesmo cálculo de posições na prévia e no OBS | O que se vê no app é o que aparece na live |
 | Sem opções de posição da webcam, lado da coluna e resolução | Tudo se move na prévia, e a página se ajusta ao tamanho da fonte |
-| Posições salvas por combinação de opções | Tirar o chat ou a webcam não apaga o arranjo anterior |
+| Uma posição por área, e nada mais | Antes era uma por combinação de opções, e ligar uma área ou mudar uma proporção mexia nas outras |
 | Mesmo canto em todas as áreas | O jogo tinha canto reto ao lado de cards arredondados |
 | Texto usa todas as linhas que couberem | O card cortava o nome mesmo com espaço sobrando |
 | Dourado fixo na masterização, qualquer que seja o estilo dos cards | Para ser sempre reconhecida |
@@ -114,7 +114,7 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> janela principal
 
 ## Testes
 
-- `dotnet test` roda **145 testes**, com um site falso: sem internet e sem os dados do usuário.
+- `dotnet test` roda **160 testes**, com um site falso: sem internet e sem os dados do usuário.
 - Um deles abre as telas reais fora da área visível e confere textos cortados e áreas sobrepostas em 720p, 1080p e na janela mínima.
 - Com `CNM_SHOTS=<pasta>`, esse teste também salva capturas das telas.
 - Com `CNM_PARTE=janela`, `estudio_pt`, `estudio_en` ou `moldura`, ele roda só um grupo, para dividir em processos ao mesmo tempo.
@@ -143,6 +143,13 @@ O painel lateral tinha mais de dez grupos de opções numa coluna só: a prévia
 - **Escolher uma caçada na aba Ao vivo** já faz ela aparecer no card. A mira nos cartões da tela de conquistas continua.
 - **Borda por área:** liga e desliga, espessura e cor, no mesmo controle (`BorderEditor`) para cards, jogo, webcam e chat. O jogo começa sem borda. Os **cantos** continuam iguais em todas as áreas, por decisão anterior.
 - **O aviso** usa a borda do card de conquistas. Sem cor escolhida, fica dourada.
+- **Tudo tem interruptor:** as sete áreas e os dois avisos. Ligar ou desligar nunca mexe nas outras. A que aparece pela primeira vez usa o espaço livre mais perto do lugar original dela.
+- **Proporção de cada uma no lugar dela:** a do jogo fica nas opções do Jogo e a da webcam, nas da Webcam. As duas à vista ao mesmo tempo confundiam.
+- **Alças da prévia:** oito, do mesmo tamanho na tela em qualquer zoom, centradas na borda. A que está sob o ponteiro cresce, e o alcance do clique é o desenho dela.
+- **Organizar tudo** é o único comando que rearranja, além dos modelos: refaz as posições originais com o que está ligado, sem sobrepor. **Voltar ao anterior** desfaz.
+- **Camadas:** a lista mostra a ordem, com a de cima na frente. Jogo, webcam e chat são buracos: quando ficam por cima de um card, a página e a prévia recortam o card ali.
+- **Posições antigas** são juntadas ao abrir (`StreamLayout.Migrate`): o que está na tela não muda, e o que estava desligado vem da combinação mais parecida.
+- **Aviso sem nenhum card:** no 16:9 usa a faixa embaixo do jogo. No 4:3 com chat não há lugar livre, e ele aparece no alto do chat, o único caso em que cobre um espaço.
 - **Dicas atrás do "?"** (`HelpTip`): explicações e tutoriais não ficam mais na tela. Aparecem com o mouse em cima, e um clique as mantém abertas, inclusive com o OBS na frente. Fica visível só o que é estado ou erro: porta ocupada, lista vazia, falha de login e pouco contraste.
 - **Os avisos do programa** (desbloqueio e masterização) aparecem na tela que estiver aberta.
 - **Nada mudou no OBS:** mesma página, mesmo endereço, mesmas configurações salvas.
