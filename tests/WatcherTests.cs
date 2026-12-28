@@ -23,7 +23,7 @@ public class WatcherTests
     }
 
     int Count(string name) => _site.Calls.Count(c => c == name);
-    const string Recent = "GetUserRecentAchievements", Full = "GetGameInfoAndUserProgress", ProfileCall = "GetUserProfile";
+    const string Recent = "GetUserRecentAchievements", Full = "GetGameInfoAndUserProgress", ProfileCall = "GetUserSummary";
 
     [Fact]
     public async Task Segue_o_jogo_atual_e_so_conta_hardcore()
@@ -33,6 +33,50 @@ public class WatcherTests
         Assert.Equal(1, _watcher.Game.NumUnlocked); // a 4 é só softcore
         Assert.Equal(AchievementType.Missable, _watcher.Game.Achievements[3].Type);
         Assert.Empty(_unlocked);
+    }
+
+    [Fact]
+    public async Task Troca_de_usuario_com_a_mesma_chave_sem_misturar_nem_comemorar()
+    {
+        (_site.Friend, _data.Username) = ("Fulana", "jogador");
+        _site.FriendEarned.UnionWith([2, 3]);
+        await _watcher.TickAsync();
+        Assert.Equal("Jogador", _watcher.Profile!.User);
+        var switched = 0;
+        _watcher.Switched += () => { switched++; Assert.Null(_watcher.Game); };
+
+        // uma resposta do anterior ainda está a caminho
+        var late = _site.Gates[1] = new();
+        var old = _watcher.RefreshAsync();
+        _site.Gates.Clear();
+        await _watcher.SwitchAsync(_watcher.Api.For("fulana"));
+        Assert.Equal((1, "Fulana", 77, 2), (switched, _watcher.Profile!.User, _watcher.Profile.Points, _watcher.Game!.NumUnlocked));
+        late.SetResult();
+        await old;
+        Assert.Equal(("Fulana", 2), (_watcher.Profile.User, _watcher.Game.NumUnlocked)); // a atrasada não vale
+        Assert.Empty(_unlocked); // o que ela já tinha não é novidade
+        Assert.Empty(_errors);
+
+        _site.UsersAsked.Clear();
+        _time.Advance(1000);
+        await _watcher.TickAsync();
+        Assert.All(_site.UsersAsked, u => Assert.Equal("fulana", u));
+    }
+
+    [Fact]
+    public async Task Trocar_de_usuario_respeita_a_espera_pedida_pelo_site()
+    {
+        _site.Friend = "Fulana";
+        await _watcher.TickAsync();
+        _site.Status = HttpStatusCode.TooManyRequests;
+        await _watcher.RefreshAsync();
+        _site.Status = HttpStatusCode.OK;
+        var calls = _site.Calls.Count;
+        await _watcher.SwitchAsync(_watcher.Api.For("Fulana"));
+        Assert.Equal((calls, (Profile?)null), (_site.Calls.Count, _watcher.Profile));
+        _time.Advance(80);
+        await _watcher.TickAsync();
+        Assert.Equal("Fulana", _watcher.Profile!.User);
     }
 
     [Fact]
@@ -224,7 +268,7 @@ public class WatcherTests
         gate.SetResult();
         await refresh;
         Assert.Equal(fullLast ? [2, 3] : [3, 2], _unlocked);
-        Assert.Equal([Full, ProfileCall, Recent], _site.Calls.Order());
+        Assert.Equal([Full, Recent, ProfileCall], _site.Calls.Order());
         Assert.Equal([2, 3], _unlocked.Order()); // um só veio nos recentes, o outro só na lista; cada um avisado uma vez
         await _watcher.TickAsync();
         Assert.Equal(3, _site.Calls.Count);

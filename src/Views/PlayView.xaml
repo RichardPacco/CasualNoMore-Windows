@@ -1,0 +1,347 @@
+<UserControl x:Class="CasualNoMore.PlayView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CasualNoMore">
+  <!-- As medidas são as do tamanho GG; PlayView.xaml.cs amplia ou reduz tudo junto, conforme o tamanho escolhido -->
+  <UserControl.Resources>
+    <Style x:Key="Area" TargetType="Border"><Setter Property="CornerRadius" Value="24" /><Setter Property="Background" Value="{DynamicResource Panel}" /><Setter Property="Padding" Value="32" /></Style>
+    <Style x:Key="Big" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Display}" /><Setter Property="FontWeight" Value="Bold" /></Style>
+    <Style x:Key="Head" TargetType="TextBlock" BasedOn="{StaticResource Big}"><Setter Property="FontSize" Value="28" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style x:Key="Wide" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Height" Value="64" /><Setter Property="Padding" Value="28,0" /><Setter Property="FontSize" Value="24" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Margin" Value="0,0,16,0" />
+    </Style>
+    <Style x:Key="WidePrimary" TargetType="Button" BasedOn="{StaticResource Primary}">
+      <Setter Property="Height" Value="64" /><Setter Property="Padding" Value="28,0" /><Setter Property="FontSize" Value="24" /><Setter Property="Margin" Value="0,0,16,0" />
+    </Style>
+    <Style x:Key="Glyph" TargetType="Button" BasedOn="{StaticResource Tool}"><Setter Property="Width" Value="60" /><Setter Property="Height" Value="60" /><Setter Property="Padding" Value="0" /></Style>
+    <!-- etiqueta: perdível, taxa e pontos -->
+    <Style x:Key="Chip" TargetType="Border"><Setter Property="CornerRadius" Value="11" /><Setter Property="Background" Value="{DynamicResource Card}" /><Setter Property="Padding" Value="15,7" /><Setter Property="Margin" Value="0,0,14,12" /></Style>
+    <Style x:Key="ChipText" TargetType="TextBlock"><Setter Property="FontSize" Value="25" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <!-- contorno do ícone na cor da raridade -->
+    <Style x:Key="Rare" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource RarityPearlescent}" />
+      <Setter Property="Background" Value="{DynamicResource Card}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Common"><Setter Property="BorderBrush" Value="{DynamicResource RarityCommon}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Uncommon"><Setter Property="BorderBrush" Value="{DynamicResource RarityUncommon}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Rare"><Setter Property="BorderBrush" Value="{DynamicResource RarityRare}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Epic"><Setter Property="BorderBrush" Value="{DynamicResource RarityEpic}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Legendary"><Setter Property="BorderBrush" Value="{DynamicResource RarityLegendary}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Number" TargetType="TextBlock" BasedOn="{StaticResource Big}"><Setter Property="FontSize" Value="44" /></Style>
+    <Style x:Key="Unit" TargetType="TextBlock"><Setter Property="FontSize" Value="21" /><Setter Property="Foreground" Value="{DynamicResource Soft}" /><Setter Property="Margin" Value="0,2,0,0" /></Style>
+    <Style x:Key="Option" TargetType="DockPanel"><Setter Property="MinHeight" Value="56" /></Style>
+    <Style x:Key="OptionText" TargetType="TextBlock"><Setter Property="FontSize" Value="21" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style x:Key="OptionSwitch" TargetType="CheckBox" BasedOn="{StaticResource Switch}">
+      <Setter Property="DockPanel.Dock" Value="Right" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="16,0,0,0" />
+      <Setter Property="LayoutTransform"><Setter.Value><ScaleTransform ScaleX="1.4" ScaleY="1.4" /></Setter.Value></Setter>
+      <EventSetter Event="Click" Handler="Option_Click" />
+    </Style>
+    <Style x:Key="OptionChoice" TargetType="RadioButton" BasedOn="{StaticResource Choice}"><Setter Property="FontSize" Value="20" /><Setter Property="MinHeight" Value="58" /><EventSetter Event="Click" Handler="Choice_Click" /></Style>
+  </UserControl.Resources>
+  <Grid x:Name="Room" Background="{DynamicResource Ground}" SizeChanged="Room_SizeChanged">
+    <Grid x:Name="Stage" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Grid.LayoutTransform><ScaleTransform x:Name="Zoom" /></Grid.LayoutTransform>
+      <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+      <!-- numa janela pequena, a barra do app não cabe: o essencial aparece sobre a conquista, com o mouse em cima -->
+      <Border x:Name="Top" Grid.RowSpan="4" Panel.ZIndex="1" VerticalAlignment="Top" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="28,14">
+        <DockPanel LastChildFill="False">
+          <Button x:Name="GameButton" Style="{StaticResource Tool}" Height="64" Padding="4,0" Margin="-10,0,10,0" Click="Choose_Click" ToolTip="{Binding GameTitle}">
+            <Border Width="60" Height="60" CornerRadius="12" Background="{DynamicResource Card}">
+              <Border CornerRadius="12" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding GameIcon.Source}" /></Border.Background></Border>
+            </Border>
+          </Button>
+          <Border CornerRadius="14" Background="{DynamicResource Ground}" Padding="5" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="TabPlay" GroupName="PlayTabs" Style="{StaticResource Tab}" Content="{DynamicResource T_tabPlay}" IsChecked="True" FontSize="21" Margin="0" Click="Tab_Click" />
+              <RadioButton x:Name="TabList" GroupName="PlayTabs" Style="{StaticResource Tab}" Content="{DynamicResource T_tabList}" FontSize="21" Margin="0" Click="Tab_Click" />
+            </StackPanel>
+          </Border>
+          <Button x:Name="SmallFull" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="48" Click="Full_Click">
+            <Path x:Name="SmallFullGlyph" Style="{StaticResource Icon}" Data="{StaticResource FullIcon}" Stroke="{DynamicResource Ink}" Width="22" Height="22" />
+          </Button>
+          <Button x:Name="SmallSettings" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="48" Click="Settings_Click" ToolTip="{DynamicResource T_settings}" AutomationProperties.Name="{DynamicResource T_settings}">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource SettingsIcon}" Stroke="{DynamicResource Ink}" Width="24" Height="20" />
+          </Button>
+          <Button x:Name="SmallOptions" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="48" Click="Options_Click" ToolTip="{DynamicResource T_playOptions}" AutomationProperties.Name="{DynamicResource T_playOptions}">
+            <Path Style="{StaticResource Icon}" Data="{StaticResource EyeIcon}" Stroke="{DynamicResource Ink}" Width="28" Height="20" />
+          </Button>
+          <Button x:Name="SmallSkip" DockPanel.Dock="Right" Style="{StaticResource Wide}" Height="50" Padding="18,0" FontSize="20" Margin="8,0" Content="{DynamicResource T_skip}" ToolTip="{DynamicResource T_skipTip}" Click="Skip_Click" />
+          <Button x:Name="SmallUndo" DockPanel.Dock="Right" Style="{StaticResource Wide}" Height="50" Padding="12,0" FontSize="20" Margin="0" Background="Transparent" Content="{DynamicResource T_undo}" ToolTip="{DynamicResource T_undoSkipTip}" Click="Undo_Click" />
+        </DockPanel>
+      </Border>
+
+      <!-- uma perdível está perto de passar -->
+      <Border x:Name="WarnBar" Grid.Row="1" Background="{DynamicResource Danger}" Padding="44,20" Visibility="Collapsed">
+        <DockPanel>
+          <Path Style="{StaticResource Icon}" Data="{StaticResource WarnIcon}" Stroke="{DynamicResource Ground}" Width="38" Height="36" StrokeThickness="2.6" />
+          <WrapPanel Margin="22,0,0,0" VerticalAlignment="Center">
+            <TextBlock Style="{StaticResource Big}" FontSize="36" Foreground="{DynamicResource Ground}" Text="{DynamicResource T_warnTitle}" Margin="0,0,24,0" />
+            <TextBlock x:Name="WarnText" FontSize="28" FontWeight="Medium" Foreground="{DynamicResource Ground}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+          </WrapPanel>
+        </DockPanel>
+      </Border>
+
+      <Grid x:Name="Body" Grid.Row="2" Margin="28">
+        <Grid.ColumnDefinitions><ColumnDefinition x:Name="FocusColumn" /><ColumnDefinition x:Name="SideColumn" Width="Auto" /></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition x:Name="FocusRow" /><RowDefinition x:Name="SideRow" Height="Auto" /><RowDefinition x:Name="LastRow" Height="Auto" /></Grid.RowDefinitions>
+
+        <!-- a conquista de agora e, embaixo, os comentários dela -->
+        <Grid x:Name="Main">
+          <Grid.RowDefinitions><RowDefinition x:Name="NowRow" /><RowDefinition x:Name="TalkRow" Height="Auto" /></Grid.RowDefinitions>
+          <!-- em foco -->
+          <Border x:Name="FocusArea" Style="{StaticResource Area}" Padding="0" BorderThickness="0" BorderBrush="{DynamicResource Danger}">
+            <Grid>
+              <Border x:Name="ArtBack" Margin="1" CornerRadius="24" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush x:Name="ArtBrush" Stretch="UniformToFill" /></Border.Background></Border>
+              <Border x:Name="ArtShade" CornerRadius="24" Background="{DynamicResource Panel}" />
+              <Grid x:Name="FocusBody" Margin="44,40">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <DockPanel x:Name="FocusTop" LastChildFill="False" MinHeight="64">
+                  <Path x:Name="FocusGlyph" Style="{StaticResource Icon}" Data="{StaticResource PinIcon}" Width="22" Height="26" />
+                  <TextBlock x:Name="FocusLabel" Style="{StaticResource Head}" Margin="12,0,0,0" />
+                  <Button x:Name="SkipButton" DockPanel.Dock="Right" Style="{StaticResource Wide}" Margin="16,0,0,0" Click="Skip_Click" ToolTip="{DynamicResource T_skipTip}">
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource T_skip}" /><Path Style="{StaticResource Icon}" Data="M9,5 L16,12 9,19" Stroke="{DynamicResource Ink}" Width="10" Height="17" Margin="14,2,0,0" /></StackPanel>
+                  </Button>
+                  <Button x:Name="UndoButton" DockPanel.Dock="Right" Style="{StaticResource Wide}" Margin="16,0,0,0" Background="Transparent" Content="{DynamicResource T_undo}" ToolTip="{DynamicResource T_undoSkipTip}" Click="Undo_Click" />
+                </DockPanel>
+                <Grid x:Name="Subject" Grid.Row="1" VerticalAlignment="Center" Margin="0,20">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                  <Border x:Name="Badge" Style="{StaticResource Rare}" Tag="{Binding Tier}" Width="208" Height="208" CornerRadius="34" BorderThickness="6" VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <Border x:Name="BadgeInner" CornerRadius="27" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Badge.Source}" Stretch="UniformToFill" /></Border.Background></Border>
+                  </Border>
+                  <StackPanel x:Name="Words" Grid.Column="1" VerticalAlignment="Center" Margin="44,0,0,0">
+                    <TextBlock x:Name="FocusTitle" Style="{StaticResource Big}" FontSize="68" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="FocusText" FontSize="34" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,14,0,0" Text="{Binding Description}" />
+                    <WrapPanel x:Name="Chips" Margin="0,24,0,-12">
+                      <Border x:Name="MissableChip" Style="{StaticResource Chip}" Background="{DynamicResource DangerTag}">
+                        <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="{StaticResource WarnIcon}" Stroke="{DynamicResource Danger}" Width="22" Height="21" Margin="0,0,10,0" /><TextBlock Style="{StaticResource ChipText}" Foreground="{DynamicResource Danger}" Text="{DynamicResource T_missable}" /></StackPanel>
+                      </Border>
+                      <Border Style="{StaticResource Chip}"><TextBlock x:Name="RateText" Style="{StaticResource ChipText}" /></Border>
+                      <Border Style="{StaticResource Chip}"><TextBlock x:Name="PointsText" Style="{StaticResource ChipText}" Foreground="{DynamicResource Gold}" /></Border>
+                    </WrapPanel>
+                  </StackPanel>
+                </Grid>
+                <!-- com quanto tempo de jogo ela costuma sair, e onde a pessoa está -->
+                <StackPanel x:Name="Timing" Grid.Row="2" Margin="0,0,0,8">
+                  <TextBlock x:Name="TimingText" FontSize="26" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+                  <Grid x:Name="Track" Height="28" Margin="0,16,0,0" SizeChanged="Track_SizeChanged">
+                    <Border Height="12" CornerRadius="6" Background="{DynamicResource Line}" />
+                    <Border x:Name="PlayedBar" Height="12" CornerRadius="6" Background="{DynamicResource Soft}" HorizontalAlignment="Left" />
+                    <Ellipse x:Name="TypicalMark" Width="28" Height="28" StrokeThickness="6" Fill="{DynamicResource Panel}" HorizontalAlignment="Left" />
+                  </Grid>
+                </StackPanel>
+                <WrapPanel x:Name="WarnButtons" Grid.Row="3" Margin="0,24,0,0">
+                  <Button x:Name="AcceptButton" Style="{StaticResource WidePrimary}" Content="{DynamicResource T_warnAccept}" Click="Accept_Click" />
+                  <Button x:Name="SnoozeButton" Style="{StaticResource Wide}" Content="{DynamicResource T_warnSnooze}" Click="Snooze_Click" />
+                  <Button x:Name="WarnSkip" Style="{StaticResource Wide}" Content="{DynamicResource T_skip}" ToolTip="{DynamicResource T_skipTip}" Click="Skip_Click" />
+                </WrapPanel>
+              </Grid>
+              <!-- sem conquista para mostrar: diz por quê -->
+              <StackPanel x:Name="Nothing" VerticalAlignment="Center" Margin="60" Visibility="Collapsed">
+                <Image x:Name="NothingCrown" Width="200" Height="200" Margin="0,0,0,24" />
+                <TextBlock x:Name="NothingTitle" Style="{StaticResource Big}" FontSize="56" TextWrapping="Wrap" TextAlignment="Center" />
+                <TextBlock x:Name="NothingText" FontSize="30" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" />
+                <Button x:Name="NothingButton" Style="{StaticResource WidePrimary}" HorizontalAlignment="Center" Margin="0,32,0,0" Click="Nothing_Click" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Border x:Name="CommentsArea" Grid.Row="1" Style="{StaticResource Area}" Padding="36,26,36,20">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" MinHeight="44" Margin="0,0,0,8">
+                <Path Style="{StaticResource Icon}" Data="{StaticResource CommentIcon}" Stroke="{DynamicResource Soft}" Width="26" Height="24" Margin="0,2,14,0" />
+                <Button x:Name="AllComments" DockPanel.Dock="Right" Style="{StaticResource Tool}" Height="44" Padding="14,0" Margin="16,0,-14,0" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Soft}" Content="{DynamicResource T_allComments}" ToolTip="{DynamicResource T_openComments}" Click="Comments_Click" />
+                <TextBlock x:Name="CommentsTitle" Style="{StaticResource Head}" TextWrapping="Wrap" />
+              </DockPanel>
+              <Grid x:Name="CommentsRoom" ClipToBounds="True" SizeChanged="Queue_SizeChanged">
+                <ItemsControl x:Name="Comments" Focusable="False">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:ColumnsPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <!-- as alturas entram na conta de FitComments -->
+                    <DataTemplate>
+                      <StackPanel Margin="0,8,0,12">
+                        <TextBlock FontSize="22" LineHeight="30" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Foreground="{DynamicResource Dim}"><Run Text="{Binding User, Mode=OneTime}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />  <Run Text="{Binding Date, Mode=OneTime}" /></TextBlock>
+                        <TextBlock Text="{Binding Text}" FontSize="26" LineHeight="35" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="{Binding MaxHeight}" Foreground="{DynamicResource Soft}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="CommentsHint" FontSize="24" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              </Grid>
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- ao lado, ou embaixo com o monitor em pé -->
+        <Grid x:Name="Side">
+          <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+          <Border x:Name="QueueArea" Style="{StaticResource Area}">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" LastChildFill="False" MinHeight="44" Margin="0,-6,0,4">
+                <TextBlock x:Name="QueueTitle" Style="{StaticResource Head}" />
+                <local:HelpTip x:Name="QueueHelp"><local:HelpTip.LayoutTransform><ScaleTransform ScaleX="1.8" ScaleY="1.8" /></local:HelpTip.LayoutTransform></local:HelpTip>
+                <Button x:Name="SkippedButton" DockPanel.Dock="Right" Style="{StaticResource Tool}" Height="44" Padding="14,0" Margin="0,0,-14,0" ToolTip="{DynamicResource T_skippedTip}" Click="Skipped_Click">
+                  <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource Icon}" Data="M9,7 L4,11.5 9,16 M4,11.5 L15,11.5 A5,5 0 0 1 15,21" Stroke="{DynamicResource Soft}" Width="20" Height="18" Margin="0,0,10,0" />
+                    <TextBlock x:Name="SkippedText" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+              <Grid x:Name="QueueRoom" ClipToBounds="True" SizeChanged="Queue_SizeChanged">
+                <ItemsControl x:Name="Queue" Focusable="False">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:ColumnsPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel Margin="0,12">
+                        <Border Style="{StaticResource Rare}" Tag="{Binding Item.Tier}" Width="88" Height="88" CornerRadius="15" BorderThickness="3" VerticalAlignment="Center">
+                          <Border CornerRadius="12" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Item.Badge.Source}" Stretch="UniformToFill" /></Border.Background></Border>
+                        </Border>
+                        <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Item.Title}" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock x:Name="Note" Text="{Binding Note}" FontSize="24" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
+                      </DockPanel>
+                      <DataTemplate.Triggers><DataTrigger Binding="{Binding Missable}" Value="True"><Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger></DataTemplate.Triggers>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="QueueEmpty" FontSize="24" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Text="{DynamicResource T_queueEmpty}" />
+              </Grid>
+            </DockPanel>
+          </Border>
+          <Border x:Name="LatestArea" Grid.Row="1" Style="{StaticResource Area}" Margin="0,28,0,0">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Head}" FontSize="26" Text="{DynamicResource T_latest}" Margin="0,0,0,8" />
+              <ItemsControl x:Name="Latest" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,8">
+                      <Border Style="{StaticResource Rare}" Tag="{Binding Item.Tier}" Width="64" Height="64" CornerRadius="11" BorderThickness="2" VerticalAlignment="Center">
+                        <Border CornerRadius="9" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Item.Badge.Source}" Stretch="UniformToFill" /></Border.Background></Border>
+                      </Border>
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Gold}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                      <TextBlock Text="{Binding Item.Title}" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="18,0,0,0" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- numa janela alta, embaixo da conquista: a fila fica com a altura toda -->
+        <Border x:Name="SessionArea" Style="{StaticResource Area}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Head}" FontSize="26" Text="{DynamicResource T_session}" Margin="0,0,0,12" />
+            <UniformGrid Rows="1">
+              <StackPanel><TextBlock x:Name="SessionTime" Style="{StaticResource Number}" /><TextBlock x:Name="SessionTimeUnit" Style="{StaticResource Unit}" Text="{DynamicResource T_playing}" /></StackPanel>
+              <StackPanel Margin="12,0,0,0"><TextBlock x:Name="SessionCount" Style="{StaticResource Number}" /><TextBlock x:Name="SessionCountUnit" Style="{StaticResource Unit}" /></StackPanel>
+              <StackPanel Margin="12,0,0,0"><TextBlock x:Name="SessionPoints" Style="{StaticResource Number}" /><TextBlock x:Name="SessionPointsUnit" Style="{StaticResource Unit}" /></StackPanel>
+            </UniformGrid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- o jogo todo, na janela pequena: nas outras, está na barra do alto -->
+      <Border x:Name="Bottom" Grid.Row="3" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="30,14">
+        <DockPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="DoneText" Style="{StaticResource Big}" FontSize="26" />
+            <TextBlock x:Name="TotalText" FontSize="18" Foreground="{DynamicResource Soft}" VerticalAlignment="Bottom" Margin="10,0,0,5" />
+          </StackPanel>
+          <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Style="{StaticResource Big}" FontSize="24" VerticalAlignment="Center" />
+          <Grid x:Name="GameTrack" Height="14" Margin="18,0" SizeChanged="GameTrack_SizeChanged">
+            <Border CornerRadius="7" Background="{DynamicResource Line}" />
+            <Border x:Name="GameBar" CornerRadius="7" Background="{DynamicResource Accent}" HorizontalAlignment="Left" />
+          </Grid>
+        </DockPanel>
+      </Border>
+
+      <!-- parou de jogar: o que fez na sessão. Um clique em qualquer lugar volta -->
+      <Button x:Name="Over" Grid.RowSpan="4" Height="NaN" Padding="0" HorizontalAlignment="Stretch" FontWeight="Normal" Visibility="Collapsed" Click="Over_Click" FocusVisualStyle="{x:Null}" Foreground="{DynamicResource Ink}">
+        <Button.LayoutTransform><ScaleTransform x:Name="OverZoom" /></Button.LayoutTransform>
+        <Button.Template><ControlTemplate TargetType="Button"><Border Background="{DynamicResource Ground}"><ContentPresenter /></Border></ControlTemplate></Button.Template>
+        <Grid>
+          <Border><Border.Background><ImageBrush x:Name="OverBrush" Stretch="UniformToFill" /></Border.Background></Border>
+          <Border Background="{DynamicResource Ground}" Opacity="0.9" />
+          <Grid x:Name="OverBody" Margin="120,96">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <StackPanel>
+              <TextBlock x:Name="OverIdle" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" />
+              <TextBlock x:Name="OverTitle" Style="{StaticResource Big}" FontSize="88" Text="{DynamicResource T_overTitle}" TextWrapping="Wrap" Margin="0,14,0,0" />
+              <TextBlock x:Name="OverText" FontSize="36" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,14,0,0" />
+            </StackPanel>
+            <UniformGrid x:Name="OverNumbers" Grid.Row="1" Rows="1" VerticalAlignment="Center" Margin="0,30,-40,30" />
+            <DockPanel x:Name="OverFoot" Grid.Row="2" MinHeight="120">
+              <TextBlock x:Name="OverHint" DockPanel.Dock="Right" FontSize="28" Foreground="{DynamicResource Soft}" Text="{DynamicResource T_overBack}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560" Margin="30,0,0,0" />
+              <WrapPanel x:Name="OverBadges" VerticalAlignment="Center" />
+            </DockPanel>
+          </Grid>
+          <Border x:Name="Dimmer" Background="#000000" Opacity="0.35" IsHitTestVisible="False" />
+        </Grid>
+      </Button>
+
+      <!-- acabou de ganhar: ocupa a tela por alguns segundos -->
+      <Button x:Name="Moment" Grid.RowSpan="4" Height="NaN" Padding="0" HorizontalAlignment="Stretch" FontWeight="Normal" Visibility="Collapsed" Click="Moment_Click" FocusVisualStyle="{x:Null}" Foreground="{DynamicResource Ink}">
+        <Button.LayoutTransform><ScaleTransform x:Name="MomentZoom" /></Button.LayoutTransform>
+        <Button.Template><ControlTemplate TargetType="Button"><Border Background="{DynamicResource Ground}"><ContentPresenter /></Border></ControlTemplate></Button.Template>
+        <Grid>
+          <Border><Border.Background><ImageBrush x:Name="MomentBrush" Stretch="UniformToFill" /></Border.Background></Border>
+          <Border Background="{DynamicResource Panel}" Opacity="0.82" />
+          <Border x:Name="MomentFrame" BorderBrush="{DynamicResource Gold}" BorderThickness="14" />
+          <Grid x:Name="MomentBody" Margin="110,80,110,64">
+            <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Grid x:Name="MomentSubject" VerticalAlignment="Center">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+              <Border x:Name="MomentBadge" Style="{StaticResource Rare}" Width="380" Height="380" CornerRadius="60" BorderThickness="11" HorizontalAlignment="Left">
+                <Border x:Name="MomentPicture" CornerRadius="48" RenderOptions.BitmapScalingMode="HighQuality" />
+              </Border>
+              <Image x:Name="MomentCrown" Width="380" Height="380" HorizontalAlignment="Left" />
+              <StackPanel x:Name="MomentWords" Grid.Column="1" VerticalAlignment="Center" Margin="76,0,0,0">
+                <DockPanel LastChildFill="False">
+                  <Path Style="{StaticResource Icon}" Data="{StaticResource TrophyIcon}" Stroke="{DynamicResource Gold}" Width="44" Height="42" StrokeThickness="2.4" />
+                  <TextBlock x:Name="MomentHeading" FontSize="40" FontWeight="SemiBold" Foreground="{DynamicResource Gold}" Margin="18,0,0,0" />
+                  <TextBlock x:Name="MomentTurn" FontSize="32" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="28,4,0,0" />
+                </DockPanel>
+                <TextBlock x:Name="MomentTitle" Style="{StaticResource Big}" FontSize="120" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Margin="0,18,0,0" AutomationProperties.LiveSetting="Assertive" />
+                <TextBlock x:Name="MomentText" FontSize="46" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,20,0,0" />
+                <WrapPanel x:Name="MomentChips" Margin="0,32,0,0">
+                  <Border Style="{StaticResource Chip}" Padding="20,10"><TextBlock x:Name="MomentPoints" FontSize="34" FontWeight="SemiBold" Foreground="{DynamicResource Gold}" /></Border>
+                  <Border Style="{StaticResource Chip}" Padding="20,10"><TextBlock x:Name="MomentRate" FontSize="34" FontWeight="SemiBold" /></Border>
+                </WrapPanel>
+              </StackPanel>
+            </Grid>
+            <Border x:Name="MomentNext" Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,2,0,0" Padding="0,32,0,0">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="30,0,0,0"><TextBlock x:Name="MomentDone" Style="{StaticResource Big}" FontSize="50" /><TextBlock x:Name="MomentTotal" FontSize="30" Foreground="{DynamicResource Soft}" VerticalAlignment="Bottom" Margin="12,0,0,7" /></StackPanel>
+                <Border x:Name="NextBadge" Style="{StaticResource Rare}" Width="92" Height="92" CornerRadius="15" BorderThickness="3"><Border x:Name="NextPicture" CornerRadius="12" RenderOptions.BitmapScalingMode="HighQuality" /></Border>
+                <StackPanel Margin="28,0,0,0" VerticalAlignment="Center"><TextBlock FontSize="26" Foreground="{DynamicResource Soft}" Text="{DynamicResource T_momentNext}" /><TextBlock x:Name="NextTitle" Style="{StaticResource Big}" FontSize="42" TextWrapping="Wrap" /></StackPanel>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </Button>
+
+      <!-- opções, dentro da própria janela -->
+      <Grid x:Name="Drawer" Grid.RowSpan="4" Visibility="Collapsed">
+        <Border Background="#99000000" MouseLeftButtonDown="Shade_Click" />
+        <Border x:Name="DrawerPanel" HorizontalAlignment="Right" Width="760" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+          <Border.LayoutTransform><ScaleTransform x:Name="DrawerZoom" /></Border.LayoutTransform>
+          <DockPanel Margin="32,26,18,20">
+            <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,8">
+              <TextBlock Style="{StaticResource Head}" FontSize="30" Text="{DynamicResource T_playOptions}" />
+              <Button x:Name="CloseOptions" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Click="CloseOptions_Click" ToolTip="{DynamicResource T_close}" AutomationProperties.Name="{DynamicResource T_close}">
+                <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Ink}" Width="20" Height="20" />
+              </Button>
+            </DockPanel>
+            <ScrollViewer x:Name="OptionsScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+              <StackPanel x:Name="OptionList" Margin="0,0,24,0" />
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -14,6 +14,10 @@ public sealed partial class ImageCache(string folder, HttpMessageHandler? handle
     };
     readonly SemaphoreSlim _slots = new(6);
     readonly Dictionary<string, Task<ImageSource?>> _images = [];
+    bool _closed;
+
+    /// <summary>Não grava mais nada: a pasta vai ser apagada, e uma imagem a caminho a criaria de novo.</summary>
+    public void Close() => _closed = true;
 
     [GeneratedRegex(@"^/(Badge|Images|UserPic)/[\w.\-]+$")]
     private static partial Regex ValidPath();
@@ -39,7 +43,7 @@ public sealed partial class ImageCache(string folder, HttpMessageHandler? handle
             if (valid && Decode(await File.ReadAllBytesAsync(file)) is { } cached) return cached;
             var bytes = await _http.GetByteArrayAsync("https://media.retroachievements.org" + path);
             var image = Decode(bytes);
-            if (image != null)
+            if (image != null && !_closed)
             {
                 Directory.CreateDirectory(folder);
                 await File.WriteAllBytesAsync(file, bytes);

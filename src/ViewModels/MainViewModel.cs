@@ -21,6 +21,7 @@ public sealed class MainViewModel : Observable
         Avatar = new(images);
         GameIcon = new(images);
         Comments = new(watcher, images);
+        watcher.Switched += () => { _shownGame = 0; Avatar.SetPath(""); }; // o jogo pode ser o mesmo, mas é tudo de outro
         watcher.Changed += Refresh;
         watcher.Unlocked += OnUnlocked;
         watcher.Updated += () => SetStatus(() => ""); // o rodapé só fala quando há algo errado
@@ -30,10 +31,18 @@ public sealed class MainViewModel : Observable
     }
 
     public event Action? Celebrate;
+    /// <summary>Jogo, fixadas ou idioma mudaram.</summary>
+    public event Action? Refreshed;
 
     public ObservableCollection<AchievementItem> Pinned { get; } = [];
     public ObservableCollection<AchievementItem> Missable { get; } = [];
     public ObservableCollection<AchievementItem> Rows { get; } = [];
+    /// <summary>Todas as que faltam, na ordem do site e sem o filtro da lista.</summary>
+    public IReadOnlyList<AchievementItem> Locked { get; private set; } = [];
+    /// <summary>As obtidas em hardcore, da mais nova para a mais antiga.</summary>
+    public IReadOnlyList<AchievementItem> Earned { get; private set; } = [];
+    /// <summary>A conquista do jogo atual, ou null.</summary>
+    public AchievementItem? Find(int id) => _items.GetValueOrDefault(id);
     public LazyImage Avatar { get; }
     public LazyImage GameIcon { get; }
     public CommentsViewModel Comments { get; }
@@ -207,6 +216,8 @@ public sealed class MainViewModel : Observable
             item.Update(a, game!.Players, pins.Contains(a.Id), _fresh.Contains(a.Id));
             all.Add(item);
         }
+        Locked = all.Where(i => !i.Unlocked).ToList();
+        Earned = all.Where(i => i.Unlocked).OrderByDescending(i => i.Model.EarnedHardcore).ToList();
         var text = _filter.Trim();
         var shown = all.Where(i => i.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase)
             || i.Description.Contains(text, StringComparison.CurrentCultureIgnoreCase)).ToList();
@@ -231,6 +242,7 @@ public sealed class MainViewModel : Observable
             : text != "" ? Lang.T("noMatch")
             : Lang.T(_showUnlocked ? "noneUnlocked" : "noneLocked");
         Raise(""); // atualiza todas as propriedades calculadas
+        Refreshed?.Invoke();
     }
 
     /// <summary>Ajusta a lista sem recriá-la, para não perder a posição da rolagem.</summary>

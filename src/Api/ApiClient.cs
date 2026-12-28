@@ -21,13 +21,13 @@ public sealed class ApiClient : IDisposable
     public static readonly string UserAgent = $"CasualNoMore-Windows/{typeof(ApiClient).Assembly.GetName().Version!.ToString(3)}";
     readonly HttpClient _http;
     readonly string _key;
+    readonly HttpMessageHandler? _handler;
 
     public string Username { get; }
 
     public ApiClient(string username, string key, HttpMessageHandler? handler = null)
     {
-        Username = username;
-        _key = key;
+        (Username, _key, _handler) = (username, key, handler);
         _http = new HttpClient(handler ?? new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
@@ -36,7 +36,20 @@ public sealed class ApiClient : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
     }
 
+    /// <summary>A mesma chave, para ver outro usuário: a chave diz quem pergunta, e não de quem são as conquistas.</summary>
+    public ApiClient For(string username) => new(username, _key, _handler);
+
     public Task<Profile> ProfileAsync() => ReadAsync(Profile.Parse, "GetUserProfile", ("u", Username));
+
+    /// <summary>O perfil, com a hora da última atividade informada pelo emulador.</summary>
+    public Task<Profile> ActivityAsync() => ReadAsync(Profile.Parse, "GetUserSummary", ("u", Username), ("g", 0), ("a", 0));
+
+    /// <summary>Com quanto tempo de jogo cada conquista costuma sair.</summary>
+    public Task<List<TypicalTime>> TypicalTimesAsync(int game) => ReadAsync(TypicalTime.ParseList, "GetGameProgression", ("i", game), ("h", 1));
+
+    /// <summary>Os comentários mais novos de uma conquista, sem buscar todos.</summary>
+    public Task<List<Comment>> LatestCommentsAsync(int achievement) => ReadAsync(e => e.Get("Results")?.Items().Select(Comment.Parse).ToList()
+        ?? throw new FormatException("Sem Results."), "GetComments", ("t", 2), ("i", achievement), ("c", 25), ("o", 0), ("sort", "-submitted"));
 
     public Task<Game> GameAsync(int id) =>
         ReadAsync(Game.Parse, "GetGameInfoAndUserProgress", ("u", Username), ("g", id));
@@ -57,6 +70,38 @@ public sealed class ApiClient : IDisposable
             all.AddRange(items);
             if (items.Count < page || all.Count >= total) return all;
         }
+    }
+
+    /// <summary>Todos os jogos em que o usuário ganhou alguma conquista, do mais recente para o mais antigo.</summary>
+    public async Task<List<GameProgress>> GamesProgressAsync()
+    {
+        const int page = 500; // máximo aceito pelo site
+        var all = new List<GameProgress>();
+        while (true)
+        {
+            var (items, total) = await ReadAsync(e => (e.Get("Results")?.Items().Select(GameProgress.Parse).ToList()
+                    ?? throw new FormatException("Sem Results."), e.Int("Total")),
+                "GetUserCompletionProgress", ("u", Username), ("c", page), ("o", all.Count));
+            all.AddRange(items);
+            if (items.Count < page || all.Count >= total) return all;
+        }
+    }
+
+    /// <summary>O que o usuário ganhou em hardcore nesse período, do mais novo para o mais antigo.</summary>
+    public async Task<List<EarnedUnlock>> EarnedSinceAsync(DateTime from, DateTime to)
+    {
+        // o site devolve no máximo 500 linhas, das mais antigas para as mais novas: se vier cheio, continua de onde parou
+        const int page = 500, pages = 10;
+        var all = new Dictionary<int, EarnedUnlock>();
+        for (var i = 0; i < pages; i++)
+        {
+            var (rows, last) = await ReadAsync(e => (e.Items().ToList(), e.Items().Select(r => r.Date("Date")).Max()),
+                "GetAchievementsEarnedBetween", ("u", Username), ("f", new DateTimeOffset(from).ToUnixTimeSeconds()), ("t", new DateTimeOffset(to).ToUnixTimeSeconds()));
+            foreach (var row in rows) if (EarnedUnlock.Parse(row) is { } one) all[one.Id] = one;
+            if (rows.Count < page || last is not { } next || next <= from) break;
+            from = next;
+        }
+        return all.Values.OrderByDescending(u => u.At).ToList();
     }
 
     public Task<List<GameEntry>> RecentGamesAsync() => ReadAsync(e => e.Items()

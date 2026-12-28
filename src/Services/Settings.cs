@@ -11,6 +11,7 @@ public sealed class SettingsData
     public string Background { get; set; } = Palette.DefaultBackground;
     /// <summary>"pt" ou "en"; null = o idioma do Windows.</summary>
     public string? Language { get; set; }
+    /// <summary>De quem são as conquistas na tela.</summary>
     public string Username { get; set; } = "";
     /// <summary>Web API Key cifrada pelo Windows (DPAPI) para o usuário atual.</summary>
     public string? ProtectedKey { get; set; }
@@ -28,8 +29,57 @@ public sealed class SettingsData
     public double CommentsWidth { get; set; } = Settings.DefaultComments;
     public double[]? Bounds { get; set; }
     public bool Maximized { get; set; }
+    public PlayOptions Play { get; set; } = new();
+    public ProfileOptions Profile { get; set; } = new();
     /// <summary>O que uma versão anterior gravou e esta não usa, como a moldura do modo streamer: fica como estava, em vez de se perder ao salvar.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Unused { get; set; }
+}
+
+/// <summary>O que aparece no perfil.</summary>
+public sealed class ProfileOptions
+{
+    public bool Numbers { get; set; } = true;
+    public bool Near { get; set; } = true;
+    public bool Mastered { get; set; } = true;
+    public bool Activity { get; set; } = true;
+    public bool Latest { get; set; } = true;
+}
+
+/// <summary>A tela Jogando, para a segunda tela.</summary>
+public sealed class PlayOptions
+{
+    /// <summary>A tela aberta por último: Jogando ou a lista.</summary>
+    public bool Open { get; set; } = true;
+    // o que aparece
+    public bool Focus { get; set; } = true;
+    public bool Queue { get; set; } = true;
+    public bool Session { get; set; } = true;
+    public bool Progress { get; set; } = true;
+    public bool Comments { get; set; } = true;
+    /// <summary>O tempo de jogo da pessoa. Vem junto com a lista do jogo: desligar não economiza consulta.</summary>
+    public bool PlayTime { get; set; } = true;
+    /// <summary>Com quanto tempo de jogo cada conquista costuma sair. Desligado, nem consulta.</summary>
+    public bool Typical { get; set; } = true;
+    public bool Art { get; set; } = true;
+    public bool Latest { get; set; }
+    /// <summary>Uma de <see cref="PlayOrder.All"/>.</summary>
+    public string Order { get; set; } = PlayOrder.ByTime;
+    /// <summary>Um dos <see cref="Sizes"/>. É o mesmo em qualquer janela: numa maior, aparecem mais conquistas, e não letras maiores.</summary>
+    public string TextSize { get; set; } = "l";
+    /// <summary>Quanto cada tamanho amplia as medidas da tela.</summary>
+    public static readonly IReadOnlyDictionary<string, double> Sizes = new Dictionary<string, double> { ["s"] = 0.5, ["m"] = 0.65, ["l"] = 0.8, ["xl"] = 1, ["xxl"] = 1.3 };
+    // na segunda tela
+    public bool Warn { get; set; } = true;
+    public bool AutoOpen { get; set; } = true;
+    public bool KeepAwake { get; set; } = true;
+    public bool Dim { get; set; } = true;
+    /// <summary>Um clique em Jogando não tira o foco do emulador.</summary>
+    public bool KeepFocus { get; set; } = true;
+    public bool FullScreen { get; set; }
+    /// <summary>A perdível do aviso que a pessoa disse que vai tentar, em cada jogo: fica na frente.</summary>
+    public Dictionary<int, int> Trying { get; set; } = [];
+    /// <summary>As puladas em cada jogo, da primeira à última.</summary>
+    public Dictionary<int, List<int>> Skipped { get; set; } = [];
 }
 
 public sealed class Settings
@@ -55,11 +105,65 @@ public sealed class Settings
         Data.ListSplit = Math.Clamp(Data.ListSplit, 0.1, 0.9);
         Data.CommentsWidth = Math.Clamp(Data.CommentsWidth, 200, 2000);
         Data.Pins ??= [];
+        Data.Play ??= new();
+        Data.Profile ??= new();
+        Data.Play.Trying ??= [];
+        Data.Play.Skipped ??= [];
+        if (!PlayOrder.All.Contains(Data.Play.Order)) Data.Play.Order = PlayOrder.ByTime;
+        if (!PlayOptions.Sizes.ContainsKey(Data.Play.TextSize ?? "")) Data.Play.TextSize = "l";
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
+        ForgetUsers();
     }
 
-    public void Save() => Write(_file, Data);
+    /// <summary>
+    /// Uma versão de teste guardava os usuários já acompanhados, com as fixadas e as puladas de cada um. Elas voltam para a lista, que é uma só,
+    /// e os nomes são apagados do arquivo.
+    /// </summary>
+    void ForgetUsers()
+    {
+        if (Data.Unused is not { } unused) return;
+        var had = unused.Remove("Others", out var others) | unused.Remove("Account");
+        if (!had) return;
+        List<PastUser?> past = [];
+        try { past = others.ValueKind == JsonValueKind.Array ? others.Deserialize<List<PastUser?>>() ?? [] : []; }
+        catch (JsonException) { }
+        foreach (var user in past.OfType<PastUser>())
+        {
+            foreach (var (game, pins) in user.Pins ?? []) Data.Pins[game] = [.. PinsOf(game), .. pins ?? []];
+            foreach (var (game, skipped) in user.Skipped ?? []) Data.Play.Skipped[game] = [.. (Data.Play.Skipped.GetValueOrDefault(game) ?? []).Union(skipped ?? [])];
+            foreach (var (game, trying) in user.Trying ?? []) Data.Play.Trying.TryAdd(game, trying);
+        }
+        Save();
+    }
+
+    sealed record PastUser(Dictionary<int, HashSet<int>?>? Pins, Dictionary<int, List<int>?>? Skipped, Dictionary<int, int>? Trying);
+
+    public void Save() { if (!_erased) Write(_file, Data); }
+
+    bool _erased;
+
+    /// <summary>
+    /// Apaga tudo o que o app guardou, inclusive o que versões anteriores deixaram, e nada além disso: com --dados, a pasta pode ter outras coisas.
+    /// Depois, este objeto não grava mais nada. Falso se algo continuou lá, por estar em uso.
+    /// </summary>
+    public async Task<bool> EraseAsync()
+    {
+        _erased = true;
+        IEnumerable<string> Left() => !Directory.Exists(Folder) ? [] :
+            new[] { "desktop.json", "desktop.json.tmp", "desktop_images", "desktop_sounds", "painel.html" }.Select(name => Path.Combine(Folder, name)).Where(Path.Exists)
+                .Concat(Directory.GetFiles(Folder, "desktop_*.json")).Concat(Directory.GetFiles(Folder, "desktop_*.json.tmp"));
+        // uma imagem pode estar terminando de ser gravada: tenta por até 2 segundos
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            foreach (var path in Left().ToList())
+                try { if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (!Left().Any()) return true;
+            await Task.Delay(200);
+        }
+        return false;
+    }
 
     public string? Key
     {
@@ -87,7 +191,13 @@ public sealed class Settings
     public void TogglePin(int game, int achievement)
     {
         var pins = PinsOf(game);
-        if (!pins.Remove(achievement)) pins.Add(achievement);
+        if (!pins.Remove(achievement))
+        {
+            pins.Add(achievement);
+            // fixar é pedir para vê-la: volta à tela Jogando, se estava pulada, e passa à frente
+            if (Data.Play.Skipped.GetValueOrDefault(game)?.Remove(achievement) == true && Data.Play.Skipped[game].Count == 0) Data.Play.Skipped.Remove(game);
+            Data.Play.Trying.Remove(game);
+        }
         SetPins(game, pins);
     }
 
@@ -104,7 +214,7 @@ public sealed class Settings
         if (File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < ListMaxAge
             && Read<List<T>>(path) is { } cached) return cached;
         var data = await fetch();
-        Write(path, data);
+        if (!_erased) Write(path, data);
         return data;
     }
 

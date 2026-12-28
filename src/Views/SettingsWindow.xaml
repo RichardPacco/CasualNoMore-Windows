@@ -118,10 +118,17 @@
         <Button x:Name="RestoreTimes" Content="{DynamicResource T_restoreTimes}" Click="RestoreTimes_Click" Margin="0,10,0,0" />
       </StackPanel>
     </Grid>
-    <Border Height="1" Background="{DynamicResource Line}" Margin="0,20" />
-    <DockPanel LastChildFill="False">
+    <Border Height="1" Background="{DynamicResource Line}" Margin="0,18" />
+    <DockPanel x:Name="Actions" LastChildFill="False">
       <Button Content="{DynamicResource T_logout}" Click="Logout_Click" />
+      <Button x:Name="ResetButton" Content="{DynamicResource T_reset}" Margin="8,0,0,0" Click="Reset_Click" />
       <Button DockPanel.Dock="Right" Content="{DynamicResource T_close}" IsCancel="True" IsDefault="True" MinWidth="110" Style="{StaticResource Primary}" />
+    </DockPanel>
+    <!-- a pergunta do Limpar o app -->
+    <DockPanel x:Name="Sure" Visibility="Collapsed">
+      <Button x:Name="ResetNow" DockPanel.Dock="Right" Content="{DynamicResource T_resetNow}" MinWidth="110" VerticalAlignment="Center" Margin="8,0,0,0" FontWeight="SemiBold" Background="{DynamicResource Danger}" Tag="{DynamicResource Danger}" Foreground="{DynamicResource Ground}" Click="ResetNow_Click" />
+      <Button x:Name="ResetCancel" DockPanel.Dock="Right" Content="{DynamicResource T_cancel}" MinWidth="110" VerticalAlignment="Center" Margin="24,0,0,0" Click="ResetCancel_Click" />
+      <TextBlock Text="{DynamicResource T_resetSure}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
     </DockPanel>
   </StackPanel>
   </ScrollViewer>

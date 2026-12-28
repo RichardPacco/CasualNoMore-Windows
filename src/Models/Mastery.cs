@@ -11,7 +11,7 @@ public sealed record Mastery(Achievement Rarest, double Percent, DateTime First,
     {
         if (game is not { Mastered: true }) return null;
         var all = game.Achievements.Values;
-        double Share(Achievement a) => AchievementItem.Percent(Math.Max(a.NumAwarded, a.NumAwardedHardcore), game.Players);
+        double Share(Achievement a) => AchievementItem.Share(Math.Max(a.NumAwarded, a.NumAwardedHardcore), game.Players);
         var rarest = all.OrderBy(Share).ThenBy(a => a.Order).First();
         return new(rarest, Share(rarest), all.Min(a => a.EarnedHardcore!.Value).ToLocalTime(), all.Max(a => a.EarnedHardcore!.Value).ToLocalTime(), all.Count);
     }

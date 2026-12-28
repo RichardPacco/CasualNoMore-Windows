@@ -10,7 +10,7 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
     List<RecentUnlock> _recent = [];
     long? _profileAt, _fullAt, _recentAt, _errorAt;
     TimeSpan _wait;
-    int _errors;
+    int _errors, _turn; // a vez do usuário atual: o que foi pedido para outro não vale mais
     ApiException? _lastError;
     bool _stopped;
 
@@ -19,6 +19,8 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
     public Profile? Profile { get; private set; }
 
     public event Action? Changed;
+    /// <summary>Trocou de usuário: nada do anterior vale. Vem antes de Changed.</summary>
+    public event Action? Switched;
     public event Action<IReadOnlyList<Achievement>>? Unlocked;
     /// <summary>A última conquista que faltava acabou de sair. Vem logo depois do aviso dela.</summary>
     public event Action<Mastery>? Mastered;
@@ -71,6 +73,18 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
         return TickAsync(true);
     }
 
+    /// <summary>Passa a acompanhar outro usuário. Se o site tiver pedido para esperar, a espera continua valendo.</summary>
+    public Task SwitchAsync(ApiClient other)
+    {
+        api = other;
+        _turn++;
+        (Game, Profile, _recent) = (null, null, []);
+        _profileAt = _fullAt = _recentAt = null;
+        Switched?.Invoke();
+        Changed?.Invoke();
+        return TickAsync();
+    }
+
     public Task WatchAsync(int gameId)
     {
         if (gameId == settings.GameId && Game != null) return Task.CompletedTask;
@@ -104,14 +118,16 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
 
     async Task RunAsync(string name, Func<Task> work)
     {
-        if (!_busy.Add(name)) return;
+        var turn = _turn;
+        if (!_busy.Add(name = $"{turn} {name}")) return;
         try
         {
             await work();
-            if (_stopped) return;
+            if (_stopped || turn != _turn) return;
             _errors = 0;
             Updated?.Invoke();
         }
+        catch (ApiException e) when (turn != _turn && e.Kind != ApiErrorKind.RateLimit) { }
         catch (ApiException e) { OnError(e); }
         finally { _busy.Remove(name); }
     }
@@ -136,8 +152,9 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
 
     async Task LoadProfileAsync()
     {
-        var profile = await api.ProfileAsync();
-        if (_stopped) return;
+        var turn = _turn;
+        var profile = await api.ActivityAsync();
+        if (_stopped || turn != _turn) return;
         Profile = profile;
         _profileAt = _time.GetTimestamp();
         Changed?.Invoke();
@@ -146,8 +163,9 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
 
     async Task LoadGameAsync(int id)
     {
+        var turn = _turn;
         var game = await api.GameAsync(id);
-        if (_stopped || id != settings.GameId) return; // o usuário já trocou de jogo
+        if (_stopped || turn != _turn || id != settings.GameId) return; // o usuário já trocou de jogo
         game.ApplyRecent(_recent);
         var before = Game?.States();
         Game = game;
@@ -159,9 +177,9 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
     async Task LoadRecentAsync()
     {
         // Conta desde o pedido, não desde a resposta: senão 1 segundo viraria 1 segundo + a demora do site.
-        var asked = _time.GetTimestamp();
+        var (asked, turn) = (_time.GetTimestamp(), _turn);
         var recent = await api.RecentUnlocksAsync(LookbackMinutes);
-        if (_stopped) return;
+        if (_stopped || turn != _turn) return;
         _recent = recent;
         _recentAt = asked;
         if (Game is not { } game) return;

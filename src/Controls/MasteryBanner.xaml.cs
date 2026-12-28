@@ -44,8 +44,7 @@ public partial class MasteryBanner : UserControl
     public void Relabel()
     {
         if (_mastery is not { } m) return;
-        Summary.Text = Lang.T("masterySummary", m.Total, m.DaysText.ToLower(Lang.Culture))
-            + (m.Percent > 0 ? " " + Lang.T("masteryRarest", m.Rarest.Title, AchievementItem.Format(m.Percent)) : "");
+        Summary.Text = PlayViewModel.MasteryText(m);
     }
 
     void Close_Click(object sender, RoutedEventArgs e) => Hide();

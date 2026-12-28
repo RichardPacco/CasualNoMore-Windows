@@ -32,12 +32,32 @@ public partial class App : Application
             folder = Path.Combine(roaming, "CasualNoMore");
             Settings.MoveOldFolder(Path.Combine(roaming, "RAWatcher"), folder);
         }
-        _settings = new(folder);
-        Lang.Use(_settings.Data.Language);
-        Theme.Use(_settings.Data);
-        _images = new(Path.Combine(folder, "desktop_images"));
+        (_settings, _images) = Load(folder);
         if (_settings.Key is { } key) OpenMain(_settings.Data.Username, key);
         else AskLogin();
+    }
+
+    static (Settings, ImageCache) Load(string folder)
+    {
+        var settings = new Settings(folder);
+        Lang.Use(settings.Data.Language ?? Lang.OfWindows);
+        Theme.Use(settings.Data);
+        return (settings, new(Path.Combine(folder, "desktop_images")));
+    }
+
+    /// <summary>Limpar o app: apaga o que estava salvo e carrega tudo de novo, como na primeira vez.</summary>
+    internal static async Task<(Settings Settings, ImageCache Images, bool Clean)> StartOverAsync(Settings settings, ImageCache images)
+    {
+        images.Close();
+        var clean = await settings.EraseAsync();
+        var (fresh, empty) = Load(settings.Folder);
+        return (fresh, empty, clean);
+    }
+
+    async void StartOver()
+    {
+        (_settings, _images, var clean) = await StartOverAsync(_settings, _images);
+        AskLogin(clean ? null : "resetFailed");
     }
 
     void AskLogin(string? message = null)
@@ -50,8 +70,9 @@ public partial class App : Application
     void OpenMain(string username, string key)
     {
         var api = new ApiClient(username, key);
-        var window = new MainWindow(new Watcher(api, _settings.Data), _settings, _images);
-        var relogin = false;
+        var watcher = new Watcher(api, _settings.Data);
+        var window = new MainWindow(watcher, _settings, _images);
+        var (relogin, reset) = (false, false);
         string? reason = null;
         window.LogoutRequested += message =>
         {
@@ -60,10 +81,17 @@ public partial class App : Application
             _settings.Save();
             window.Close();
         };
+        window.ResetRequested += () =>
+        {
+            reset = true;
+            window.Close();
+        };
         window.Closed += (_, _) =>
         {
             api.Dispose();
-            if (!relogin) Shutdown();
+            watcher.Api.Dispose(); // outro, se trocou de usuário
+            if (reset) Dispatcher.BeginInvoke(StartOver); // só depois de fechar: a janela ainda salva ao sair
+            else if (!relogin) Shutdown();
             else Dispatcher.BeginInvoke(() => AskLogin(reason));
         };
         window.Show();

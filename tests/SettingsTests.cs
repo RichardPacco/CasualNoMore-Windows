@@ -66,6 +66,78 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Historico_de_usuarios_da_versao_de_teste_e_apagado_sem_perder_fixadas()
+    {
+        using var folder = new TempFolder();
+        var file = Path.Combine(folder.Path, "desktop.json");
+        File.WriteAllText(file, """
+            {"Username":"jogador","Account":"antigo","Stream":{"Wide":true},"Pins":{"7":[1]},"Play":{"Skipped":{"7":[2]},"Trying":{"7":3}},
+             "Others":[null,{"Name":"fulana","Pins":{"7":[1,4],"8":[5]},"Skipped":{"7":[2,6]},"Trying":{"7":9,"8":5}},{"Name":"beltrano","Pins":null}]}
+            """);
+        var data = new Settings(folder.Path).Data;
+        Assert.Equal(("jogador", "1 4", "5"), (data.Username, string.Join(" ", data.Pins[7].Order()), string.Join(" ", data.Pins[8])));
+        Assert.Equal(("2 6", 3, 5), (string.Join(" ", data.Play.Skipped[7]), data.Play.Trying[7], data.Play.Trying[8]));
+        var saved = File.ReadAllText(file); // já no arquivo, sem esperar outra mudança
+        Assert.All(["fulana", "beltrano", "antigo", "Others", "Account"], name => Assert.DoesNotContain(name, saved));
+        Assert.Contains("Stream", saved); // o resto que este app não usa continua lá
+        File.WriteAllText(file, """{"Username":"jogador","Others":"x"}""");
+        Assert.Equal("jogador", new Settings(folder.Path).Data.Username);
+    }
+
+    [Fact]
+    public async Task Limpar_o_app_apaga_tudo_o_que_ele_salvou_e_nada_mais()
+    {
+        using var folder = new TempFolder();
+        string At(string name) => Path.Combine(folder.Path, name);
+        var settings = new Settings(folder.Path) { Data = { Username = "jogador" }, Key = FakeSite.Key };
+        settings.TogglePin(7, 1);
+        await settings.CachedAsync("times_7", () => Task.FromResult(new List<TypicalTime> { new(1, 60, 9) }));
+        foreach (var sub in new[] { "desktop_images", "desktop_sounds", "minhas fotos" }) Directory.CreateDirectory(At(sub));
+        foreach (var name in new[] { "desktop_images/Badge_1.png", "desktop_sounds/a.wav", "desktop_lives.json", "desktop_games_5.json.tmp", "desktop.json.tmp", "painel.html" }) File.WriteAllText(At(name), "x");
+        string[] others = ["desktop.ini", "desktop_foto.png", "notas.json", "minhas fotos/eu.png"]; // com --dados, a pasta pode ser de outra coisa
+        foreach (var name in others) File.WriteAllText(At(name), "x");
+
+        // uma consulta que ainda estava a caminho não traz a pasta de volta
+        var late = new TaskCompletionSource<List<TypicalTime>>();
+        var asking = settings.CachedAsync("times_8", () => late.Task);
+        Assert.True(await settings.EraseAsync());
+        late.SetResult([new(1, 60, 9)]);
+        await asking;
+        settings.Save();
+        Assert.Equal(others.Select(o => o.Replace('/', Path.DirectorySeparatorChar)).Order(), Directory.GetFiles(folder.Path, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder.Path, f)).Order());
+
+        var fresh = new Settings(folder.Path);
+        Assert.Equal(("", (string?)null, 0, Settings.DefaultUnlock), (fresh.Data.Username, fresh.Key, fresh.Data.Pins.Count, fresh.Data.UnlockSeconds));
+        fresh.Data.GameId = 3;
+        fresh.Save();
+        Assert.Equal(3, new Settings(folder.Path).Data.GameId); // o novo volta a salvar
+    }
+
+    [Fact]
+    public async Task Limpar_espera_um_arquivo_em_uso_e_avisa_se_ele_nao_soltar()
+    {
+        using var folder = new TempFolder();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "desktop_images"));
+        var image = Path.Combine(folder.Path, "desktop_images", "a.png");
+        var busy = new FileStream(image, FileMode.Create, FileAccess.Write, FileShare.None);
+        var erasing = new Settings(folder.Path).EraseAsync();
+        Assert.False(erasing.IsCompleted);
+        busy.Dispose();
+        Assert.True(await erasing);
+        Assert.False(File.Exists(image));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(image)!);
+        using (new FileStream(image, FileMode.Create, FileAccess.Write, FileShare.None)) Assert.False(await new Settings(folder.Path).EraseAsync());
+    }
+
+    [Theory]
+    [InlineData(100, 300, 100)] // já cabe
+    [InlineData(-50, 150, 0)]
+    [InlineData(900, 1100, 800)]
+    [InlineData(200, 1500, 0)] // maior do que a tela: começa do começo
+    public void Janela_aberta_num_canto_fica_inteira_na_tela(int start, int end, int at) => Assert.Equal(at, OnScreen.Into(start, end, 0, 1000));
+
+    [Fact]
     public void Larguras_absurdas_voltam_a_um_limite()
     {
         using var folder = new TempFolder();

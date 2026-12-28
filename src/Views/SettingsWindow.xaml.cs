@@ -13,6 +13,7 @@ public partial class SettingsWindow : Window
     bool _filling;
 
     public bool LogoutRequested { get; private set; }
+    public bool ResetRequested { get; private set; }
 
     /// <summary>Miniatura de um fundo.</summary>
     public sealed class Tile(string id) : Observable
@@ -51,6 +52,7 @@ public partial class SettingsWindow : Window
         _settings = settings;
         InitializeComponent();
         Theme.Attach(this);
+        OnScreen.Keep(this);
         MaxHeight = SystemParameters.WorkArea.Height;
         Languages.Settings = settings;
         Tiles.ItemsSource = _tiles = Palette.Backgrounds.Select(b => b.Id).Prepend(Palette.DefaultBackground).Select(id => new Tile(id)).ToList();
@@ -150,6 +152,7 @@ public partial class SettingsWindow : Window
 
     static void Fill(ComboBox box, int value, params int[] presets)
     {
+        box.ItemsSource = null; // o mesmo tempo em outro idioma é igual para a caixa, e ela manteria o texto antigo
         box.ItemsSource = Interval.Options(value, presets);
         box.SelectedItem = new Interval(value);
     }
@@ -170,6 +173,33 @@ public partial class SettingsWindow : Window
             (Settings.DefaultUnlock, Settings.DefaultProfile, Settings.DefaultFull);
         _settings.Save();
         ShowIntervals();
+    }
+
+    // ---------- limpar o app ----------
+
+    /// <summary>Não dá para desfazer: o primeiro clique só pergunta, no lugar dos outros botões.</summary>
+    void Reset_Click(object sender, RoutedEventArgs e) => AskReset(true);
+    void ResetCancel_Click(object sender, RoutedEventArgs e) => AskReset(false);
+
+    void AskReset(bool ask)
+    {
+        (Actions.Visibility, Sure.Visibility) = ask ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
+        UpdateLayout();
+        (ask ? ResetCancel : ResetButton).Focus(); // um Enter sem querer não apaga nada
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Key != Key.Escape || !Sure.IsVisible) return;
+        e.Handled = true; // Esc desiste da pergunta, e não fecha a janela
+        AskReset(false);
+    }
+
+    void ResetNow_Click(object sender, RoutedEventArgs e)
+    {
+        ResetRequested = true;
+        Close();
     }
 
     void Logout_Click(object sender, RoutedEventArgs e)

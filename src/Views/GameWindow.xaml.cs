@@ -34,6 +34,7 @@ public partial class GameWindow : Window
         (_api, _settings, _images) = (api, settings, images);
         InitializeComponent();
         Theme.Attach(this);
+        OnScreen.Keep(this);
         SourceBox.ItemsSource = new[] { _recent };
         SourceBox.SelectedIndex = 0; // dispara a primeira carga
         Loaded += async (_, _) => await LoadConsolesAsync();

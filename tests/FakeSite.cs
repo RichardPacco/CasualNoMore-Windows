@@ -14,6 +14,34 @@ sealed class FakeSite : HttpMessageHandler
     public bool Offline { get; set; }
     public Action<string>? OnCall { get; set; }
     public int LastGame { get; set; } = 1;
+    /// <summary>A atividade informada pelo emulador, e quando; sem data, o site não diz.</summary>
+    public string Presence { get; set; } = "Capítulo 2, explorando a torre";
+    public DateTime? Seen { get; set; }
+    public int Playtime { get; set; }
+    public string Art { get; set; } = "";
+    /// <summary>O nome dos jogos, se um teste quiser outro.</summary>
+    public string Title { get; set; } = "";
+    /// <summary>Outro usuário que o site conhece, com o que ele já ganhou em qualquer jogo.</summary>
+    public string Friend { get; set; } = "";
+    public HashSet<int> FriendEarned { get; } = [];
+    public List<string> UsersAsked { get; } = [];
+    public int? Rank { get; set; } = 4210;
+    /// <summary>Os jogos do perfil, com Progressed.</summary>
+    public List<object> Progress { get; set; } = [];
+    /// <summary>O que o usuário ganhou, em qualquer jogo.</summary>
+    public List<(string Date, int Id, bool Hardcore)> Won { get; } = [];
+    /// <summary>Uma consulta que dá erro, com as outras funcionando.</summary>
+    public string Failing { get; set; } = "";
+
+    public static object Progressed(int id, string title, int earned, int total, string? award = null, string? awardDate = null, string console = "PlayStation 2") => new
+    {
+        GameID = id, Title = title, ImageIcon = "/Images/085573.png", ConsoleName = console, MaxPossible = total, NumAwarded = Math.Max(1, earned), NumAwardedHardcore = earned,
+        MostRecentAwardedDate = "2026-12-01T02:52:34+00:00", HighestAwardKind = award, HighestAwardDate = awardDate,
+    };
+    /// <summary>Segura a resposta dos tempos típicos.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+    /// <summary>Conquista, segundos até ela sair e quantos entraram na conta.</summary>
+    public List<(int Id, int Seconds, int Samples)> Times { get; set; } = [];
     public List<object> Recent { get; } = [];
     public Dictionary<int, List<object>> Comments { get; } = [];
     public List<string> CommentQueries { get; } = [];
@@ -50,30 +78,51 @@ sealed class FakeSite : HttpMessageHandler
         lock (Calls) Calls.Add(name);
         OnCall?.Invoke(name);
         if (query["y"] != Key) return new(HttpStatusCode.Unauthorized);
+        if (name == Failing) return new(HttpStatusCode.ServiceUnavailable);
         if (Status != HttpStatusCode.OK)
         {
             var error = new HttpResponseMessage(Status);
             if (Status == HttpStatusCode.TooManyRequests) error.Headers.RetryAfter = new(TimeSpan.FromSeconds(77));
             return error;
         }
+        var asked = query["u"] ?? "";
+        if (asked != "") lock (UsersAsked) UsersAsked.Add(asked);
+        var friend = Friend != "" && asked.Equals(Friend, StringComparison.OrdinalIgnoreCase);
+        if (asked != "" && !friend && !asked.Equals("jogador", StringComparison.OrdinalIgnoreCase)) return new(HttpStatusCode.NotFound);
         object body;
         switch (name)
         {
-            case "GetUserProfile":
-                body = new { User = "Jogador", UserPic = "", LastGameID = LastGame, RichPresenceMsg = "Capítulo 2, explorando a torre", TotalPoints = "1240", TotalSoftcorePoints = 0 };
+            case "GetUserProfile" or "GetUserSummary":
+                body = new { User = friend ? Friend : "Jogador", UserPic = "", LastGameID = LastGame, RichPresenceMsg = Presence, RichPresenceMsgDate = name == "GetUserSummary" ? Seen?.ToString("yyyy-MM-dd HH:mm:ss") : null, TotalPoints = friend ? "77" : "1240", TotalSoftcorePoints = 0,
+                    Rank, TotalRanked = 98300, MemberSince = "2019-03-05 12:00:00", Motto = friend ? "" : "Termino tudo o que começo" };
                 break;
             case "GetGameInfoAndUserProgress":
                 var id = int.Parse(query["g"]!);
                 if (Gates.TryGetValue(id, out var gate)) await gate.Task;
-                object items = Games[id].Count == 0 ? Array.Empty<int>() : Games[id].ToDictionary(a => a["ID"]!.ToString()!);
-                body = new { ID = id, Title = $"Jogo de exemplo {id}", ConsoleName = "PlayStation 2", ImageIcon = "", NumDistinctPlayers = 100, Achievements = items };
+                var set = !friend ? Games[id] : Games[id].Select(a => new Dictionary<string, object?>(a) { ["DateEarned"] = null, ["DateEarnedHardcore"] = FriendEarned.Contains((int)a["ID"]!) ? "2025-01-01 10:00:00" : null }).ToList();
+                object items = set.Count == 0 ? Array.Empty<int>() : set.ToDictionary(a => a["ID"]!.ToString()!);
+                body = new { ID = id, Title = Title != "" ? Title : $"Jogo de exemplo {id}", ConsoleName = "PlayStation 2", ImageIcon = "", ImageIngame = Art, NumDistinctPlayers = 100, UserTotalPlaytime = Playtime, Achievements = items };
                 break;
-            case "GetUserRecentAchievements": body = Recent; break;
+            case "GetUserRecentAchievements": body = friend ? [] : Recent; break;
             case "GetComments":
                 CommentQueries.Add(request.RequestUri.Query.Split("&y=")[0]);
                 var all = Comments.GetValueOrDefault(int.Parse(query["i"]!)) ?? [];
                 var slice = all.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).ToList();
                 body = new { Count = slice.Count, Total = all.Count, Results = slice };
+                break;
+            case "GetUserCompletionProgress":
+                var part = Progress.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).ToList();
+                body = new { Count = part.Count, Total = Progress.Count, Results = part };
+                break;
+            case "GetAchievementsEarnedBetween":
+                // como o site: no máximo 500, das mais antigas para as mais novas
+                string When(string key) => DateTimeOffset.FromUnixTimeSeconds(long.Parse(query[key]!)).ToString("yyyy-MM-dd HH:mm:ss");
+                body = Won.Where(w => string.CompareOrdinal(w.Date, When("f")) >= 0 && string.CompareOrdinal(w.Date, When("t")) <= 0).OrderBy(w => w.Date, StringComparer.Ordinal).Take(500)
+                    .Select(w => new { w.Date, HardcoreMode = w.Hardcore ? 1 : 0, AchievementID = w.Id, Title = $"Conquista {w.Id}", BadgeName = "00136", Points = 10, GameTitle = "Jogo de exemplo", GameID = 1 });
+                break;
+            case "GetGameProgression":
+                if (Gate != null) await Gate.Task;
+                body = new { ID = int.Parse(query["i"]!), Achievements = Times.Select(t => new { ID = t.Id, MedianTimeToUnlockHardcore = t.Seconds, TimesUsedInHardcoreUnlockMedian = t.Samples }) };
                 break;
             case "GetUserRecentlyPlayedGames":
                 body = new[] { new { GameID = 2, Title = "Jogo 2", ConsoleName = "GameCube", ImageIcon = "", NumAchieved = 3, NumPossibleAchievements = 10 } };

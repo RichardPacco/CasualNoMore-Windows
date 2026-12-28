@@ -18,6 +18,8 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
     public string Status { get; private set; } = "";
     public string Rarity { get; private set; } = "";
     public string RarityHardcore { get; private set; } = "";
+    /// <summary>A mesma taxa de <see cref="Rarity"/>, em número.</summary>
+    public double Percent { get; private set; }
     public RarityTier Tier { get; private set; }
     public bool Missable => Model.Type == AchievementType.Missable && !Model.Unlocked;
     public bool CanPin => IsPinned || !Model.Unlocked;
@@ -34,7 +36,17 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
 
     public bool IsFresh { get => _fresh; private set => Set(ref _fresh, value); }
 
-    internal static double Percent(int count, int players) => players > 0 ? Math.Min(100, 100.0 * count / players) : 0;
+    internal static RarityTier TierOf(double percent) => percent switch
+    {
+        > 50 => RarityTier.Common,
+        > 25 => RarityTier.Uncommon,
+        > 10 => RarityTier.Rare,
+        > 5 => RarityTier.Epic,
+        > 1 => RarityTier.Legendary,
+        _ => RarityTier.Pearlescent,
+    };
+
+    internal static double Share(int count, int players) => players > 0 ? Math.Min(100, 100.0 * count / players) : 0;
     internal static string Format(double percent) => percent.ToString("0.0", Lang.Culture) + "%";
 
     public void Update(Achievement model, int players, bool pinned, bool fresh)
@@ -44,18 +56,10 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
         IsFresh = fresh;
         Badge.SetPath(model.BadgePath);
         // Raridade como no site: todos os desbloqueios ÷ total de jogadores.
-        var percent = Percent(Math.Max(model.NumAwarded, model.NumAwardedHardcore), players);
+        var percent = Percent = Share(Math.Max(model.NumAwarded, model.NumAwardedHardcore), players);
         Rarity = Format(percent);
-        RarityHardcore = Format(Percent(model.NumAwardedHardcore, players));
-        Tier = percent switch
-        {
-            > 50 => RarityTier.Common,
-            > 25 => RarityTier.Uncommon,
-            > 10 => RarityTier.Rare,
-            > 5 => RarityTier.Epic,
-            > 1 => RarityTier.Legendary,
-            _ => RarityTier.Pearlescent,
-        };
+        RarityHardcore = Format(Share(model.NumAwardedHardcore, players));
+        Tier = TierOf(percent);
         Status = model.EarnedHardcore is { } at
             ? Lang.T("unlockedAt", at.ToLocalTime())
             : Lang.T(model.Earned != null ? "softcoreOnly" : "locked");

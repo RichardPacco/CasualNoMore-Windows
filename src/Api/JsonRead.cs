@@ -31,7 +31,7 @@ static class JsonRead
 
     /// <summary>A API devolve datas em UTC, sem indicar o fuso.</summary>
     public static DateTime? Date(this JsonElement e, string name) =>
-        DateTime.TryParseExact(e.Text(name), "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
+        DateTime.TryParseExact(e.Text(name), ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-ddTHH:mm:ssK"], CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var d) ? d : null;
 
     public static IEnumerable<JsonElement> Items(this JsonElement e) => e.ValueKind switch
