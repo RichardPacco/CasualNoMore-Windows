@@ -15,6 +15,8 @@
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />
     <InternalsVisibleTo Include="CasualNoMore.Tests" />
+    <!-- lê OGG, que o tocador do Windows não conhece. Licença MIT, em docs/licencas.md -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
     <Resource Include="Assets\app.ico;Assets\Fonts\*.ttf;Assets\Flags\*.png" />
   </ItemGroup>
 </Project>

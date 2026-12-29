@@ -57,12 +57,14 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
     /// </summary>
     public bool MustWait()
     {
-        if (_lastError?.Kind != ApiErrorKind.RateLimit || _errorAt is not { } at) return false;
-        var left = _wait - _time.GetElapsedTime(at);
+        var left = LimitLeft;
         if (left <= TimeSpan.Zero) return false;
-        Failed?.Invoke(_lastError, (int)Math.Ceiling(left.TotalSeconds));
+        Failed?.Invoke(_lastError!, (int)Math.Ceiling(left.TotalSeconds));
         return true;
     }
+
+    /// <summary>Quanto falta da espera que o site pediu, ou zero.</summary>
+    public TimeSpan LimitLeft => _lastError?.Kind == ApiErrorKind.RateLimit && _errorAt is { } at && _wait - _time.GetElapsedTime(at) is { Ticks: > 0 } left ? left : TimeSpan.Zero;
 
     /// <summary>Consulta tudo agora: perfil, lista completa do jogo e desbloqueios recentes.</summary>
     public Task RefreshAsync()

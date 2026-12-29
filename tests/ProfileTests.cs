@@ -157,7 +157,7 @@ public sealed class ProfileTests : IDisposable
     public async Task Acompanhar_um_jogo_o_poe_nas_outras_abas()
     {
         await _watcher.TickAsync();
-        await _profile.FollowAsync(2);
+        await _model.TrackAsync(2);
         Assert.Equal((2, 2, false), (_watcher.Game!.Id, _profile.CurrentGame, _settings.Data.FollowCurrent));
     }
 

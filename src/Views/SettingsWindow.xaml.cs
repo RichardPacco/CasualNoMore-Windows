@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Win32;
 
 namespace CasualNoMore;
 
@@ -9,6 +10,7 @@ namespace CasualNoMore;
 public partial class SettingsWindow : Window
 {
     readonly Settings _settings;
+    readonly UnlockSound _sound;
     readonly List<Tile> _tiles;
     bool _filling;
 
@@ -47,9 +49,9 @@ public partial class SettingsWindow : Window
         }
     }
 
-    public SettingsWindow(Settings settings)
+    public SettingsWindow(Settings settings, UnlockSound sound)
     {
-        _settings = settings;
+        (_settings, _sound) = (settings, sound);
         InitializeComponent();
         Theme.Attach(this);
         OnScreen.Keep(this);
@@ -58,10 +60,14 @@ public partial class SettingsWindow : Window
         Tiles.ItemsSource = _tiles = Palette.Backgrounds.Select(b => b.Id).Prepend(Palette.DefaultBackground).Select(id => new Tile(id)).ToList();
         ShowScheme();
         ShowIntervals();
+        ShowSound();
+        sound.Changed += ShowSound;
         Theme.Changed += ShowScheme;
         Lang.Changed += OnLanguageChanged;
         Closed += (_, _) =>
         {
+            sound.Changed -= ShowSound;
+            if (sound.Trying) sound.Stop(); // o botão de parar sumiu da vista; o de uma conquista continua
             Theme.Changed -= ShowScheme;
             Lang.Changed -= OnLanguageChanged;
             _settings.Save();
@@ -72,6 +78,7 @@ public partial class SettingsWindow : Window
     {
         ShowScheme();
         ShowIntervals();
+        ShowSound();
     }
 
     // ---------- aparência ----------
@@ -173,6 +180,46 @@ public partial class SettingsWindow : Window
             (Settings.DefaultUnlock, Settings.DefaultProfile, Settings.DefaultFull);
         _settings.Save();
         ShowIntervals();
+    }
+
+    // ---------- som da conquista ----------
+
+    void ShowSound()
+    {
+        _filling = true;
+        static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        SoundName.Text = _sound.Has ? _sound.Name : Lang.T("windowsSound");
+        SoundName.ToolTip = _sound.Has ? _sound.Name : null;
+        SoundLevel.Visibility = SoundPlay.Visibility = SoundRemove.Visibility = Show(_sound.Has);
+        SoundPlay.Content = Lang.T(_sound.Playing ? "stop" : "listen");
+        SoundPick.Content = Lang.T(_sound.Has ? "change" : "soundPick");
+        SoundBar.Value = _sound.Volume;
+        SoundPercent.Text = $"{_sound.Volume}%";
+        SoundNote.Text = _sound.Problem != "" ? Lang.T(_sound.Problem) : _sound.Has && !_settings.Data.Sound ? Lang.T("soundIsOff") : "";
+        SoundNote.SetResourceReference(ForegroundProperty, _sound.Problem != "" ? "Danger" : "Soft");
+        SoundNote.Visibility = Show(SoundNote.Text != "");
+        _filling = false;
+    }
+
+    void SoundPick_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog { Title = Lang.T("unlockSound"), Filter = $"{Lang.T("soundFiles")}|{string.Join(";", UnlockSound.Types.Select(t => "*." + t))}" };
+        if (picker.ShowDialog(this) == true) _ = _sound.UseAsync(picker.FileName);
+    }
+
+    void SoundPlay_Click(object sender, RoutedEventArgs e) { if (_sound.Playing) _sound.Stop(); else _sound.Play(trying: true); }
+
+    void SoundRemove_Click(object sender, RoutedEventArgs e)
+    {
+        _ = _sound.ClearAsync();
+        SoundPick.Focus(); // este botão sumiu
+    }
+
+    void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_filling || SoundPercent == null) return; // a janela ainda está sendo montada
+        _sound.Volume = (int)Math.Round(e.NewValue);
+        SoundPercent.Text = $"{_sound.Volume}%";
     }
 
     // ---------- limpar o app ----------

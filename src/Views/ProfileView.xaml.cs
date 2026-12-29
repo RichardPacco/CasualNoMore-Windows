@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -223,7 +222,7 @@ public partial class ProfileView : UserControl
 
     // ---------- botões ----------
 
-    async void Follow_Click(object sender, RoutedEventArgs e) => await _profile.FollowAsync(((GameRow)((FrameworkElement)sender).DataContext).Id);
+    async void Follow_Click(object sender, RoutedEventArgs e) => await _model.TrackAsync(((GameRow)((FrameworkElement)sender).DataContext).Id);
     async void Retry_Click(object sender, RoutedEventArgs e) => await _profile.LoadAsync();
     void Choose_Click(object sender, RoutedEventArgs e) => ChooseRequested?.Invoke();
     void ShelfAll_Click(object sender, RoutedEventArgs e) { _everyMastered = !_everyMastered; Refresh(); }
@@ -236,9 +235,10 @@ public partial class ProfileView : UserControl
 
     internal bool IsTyping => SwitchArea.IsVisible;
 
-    void SwitchOpen_Click(object sender, RoutedEventArgs e)
+    void SwitchOpen_Click(object sender, RoutedEventArgs e) { if (IsTyping) CloseSwitch(); else OpenSwitch(); }
+
+    internal void OpenSwitch()
     {
-        if (IsTyping) { CloseSwitch(); return; }
         _profile.ClearMessage();
         UserBox.Text = _settings.Data.Username;
         SwitchArea.Visibility = Visibility.Visible;
@@ -288,17 +288,7 @@ public partial class ProfileView : UserControl
     void ShowOptions()
     {
         OptionList.Children.Clear();
-        foreach (var option in Appears)
-        {
-            var toggle = new CheckBox { Name = "Set_" + option.Text, Style = (Style)FindResource("Switch"), IsChecked = option.Get(), VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(toggle, Lang.T(option.Text));
-            toggle.Click += (_, _) => { option.Set(toggle.IsChecked == true); _profile.Save(); };
-            DockPanel.SetDock(toggle, Dock.Right);
-            var words = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = Lang.T(option.Text), FontSize = 15, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 250 }, new HelpTip { Text = Lang.T(option.Help) } } };
-            var line = new Border { BorderThickness = new(0, 0, 0, 1), MinHeight = 50, Child = new DockPanel { Children = { toggle, words } } };
-            line.SetResourceReference(Border.BorderBrushProperty, "Line");
-            OptionList.Children.Add(line);
-        }
+        foreach (var option in Appears) OptionList.Children.Add(OptionLine.Switch(option.Text, option.Help, option.Get(), on => { option.Set(on); _profile.Save(); }));
     }
 
     internal void ToggleOptions()

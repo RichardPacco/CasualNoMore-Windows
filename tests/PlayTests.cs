@@ -354,13 +354,16 @@ public sealed class PlayViewModelTests : IDisposable
         await _watcher.TickAsync();
         _site.Games[1][1]["DateEarnedHardcore"] = _site.Games[1][4]["DateEarnedHardcore"] = "2026-12-27 20:00:00";
         await RefreshAsync();
-        Assert.Equal([("Conquista 2", "+5 pontos", "1 de 2"), ("Conquista 5", "+5 pontos", "2 de 2")], moments.Select(m => (m.Title, m.Points, m.Turn)));
+        Assert.Equal([("Conquista 2", "1 de 2"), ("Conquista 5", "2 de 2")], moments.Select(m => (m.Item!.Title, m.Turn)));
+        Assert.All(moments, m => Assert.False(m.Ahead || m.Heading != "Conquista desbloqueada")); // em foco estava a 1, e ela continua
         Assert.Equal((2, 10), (_play.Session.Unlocks.Count, _play.Session.Points));
         moments.Clear();
         foreach (var i in new[] { 2, 3, 5, 6 }) _site.Games[1][i]["DateEarnedHardcore"] = "2026-12-27 20:01:00";
         await RefreshAsync();
-        Assert.Equal((5, "Você desbloqueou tudo!", PlayState.Mastered), (moments.Count, moments[^1].Title, _play.State));
-        Assert.Null(moments[^1].Badge);
+        Assert.Equal((2, null, PlayState.Mastered), (moments.Count(m => m.Ahead || m.Item == null), moments[^1].Item, _play.State));
+        Assert.True(moments[0].Ahead); // a que estava em foco é a primeira a passar
+        Assert.Equal((5, _site.Games[1].Count), (moments.Count, _play.Mastered!.Badges.Count));
+        Assert.Same(_play.Mastered, _play.Mastered); // não baixa os ícones de novo a cada atualização
     }
 
     [Fact]
@@ -467,13 +470,33 @@ public sealed class PlayViewModelTests : IDisposable
     [InlineData(6005, "100 h 05")]
     public void Tempos_por_extenso(int minutes, string text) => Assert.Equal(text, PlayViewModel.Span(TimeSpan.FromMinutes(minutes)));
 
+    [Theory]
+    [InlineData("""{"Play":{"TextSize":"s"}}""", 65)]
+    [InlineData("""{"Play":{"TextSize":"m"}}""", 80)]
+    [InlineData("""{"Play":{"TextSize":"l"}}""", 100)]
+    [InlineData("""{"Play":{"TextSize":"xxl"}}""", 160)]
+    [InlineData("""{"Play":{"TextSize":"x"}}""", 100)]
+    [InlineData("""{"Play":{"Zoom":135}}""", 135)]
+    [InlineData("""{"Play":{"Zoom":9000}}""", 200)]
+    [InlineData("""{"Play":{"Zoom":-1}}""", 60)]
+    public void O_tamanho_escolhido_numa_versao_anterior_continua_valendo(string file, int zoom)
+    {
+        using var folder = new TempFolder();
+        File.WriteAllText(Path.Combine(folder.Path, "desktop.json"), file);
+        var settings = new Settings(folder.Path);
+        Assert.Equal(zoom, settings.Data.Play.Zoom);
+        settings.Save();
+        Assert.DoesNotContain("TextSize", File.ReadAllText(Path.Combine(folder.Path, "desktop.json"))); // senão, a cada vez que abrisse, voltaria ao antigo
+        Assert.Equal((zoom, 100), (new Settings(folder.Path).Data.Play.Zoom, settings.Data.Want.Zoom));
+    }
+
     [Fact]
     public void Opcoes_estragadas_no_arquivo_voltam_ao_padrao()
     {
         using var folder = new TempFolder();
         File.WriteAllText(Path.Combine(folder.Path, "desktop.json"), """{"Play":{"Order":"x","Size":7,"TextSize":null,"Trying":null,"Skipped":null}}""");
         var play = new Settings(folder.Path).Data.Play;
-        Assert.Equal((PlayOrder.ByTime, "l", 0, 0, true), (play.Order, play.TextSize, play.Trying.Count, play.Skipped.Count, play.Open));
+        Assert.Equal((PlayOrder.ByTime, 100, 0, 0, true), (play.Order, play.Zoom, play.Trying.Count, play.Skipped.Count, play.Open));
         File.WriteAllText(Path.Combine(folder.Path, "desktop.json"), """{"Play":null}""");
         Assert.True(new Settings(folder.Path).Data.Play.Focus);
     }

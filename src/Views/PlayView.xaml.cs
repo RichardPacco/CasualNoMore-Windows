@@ -7,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -25,8 +26,15 @@ public partial class PlayView : UserControl
     Settings _settings = null!;
     readonly DispatcherTimer _momentTimer = new();
     readonly Queue<PlayViewModel.Moment> _moments = new();
+    PlayViewModel.Moment? _held; // a que acabou de sair, enquanto está no lugar principal
+    bool _ahead, _leaving; // a que estava em foco abriu esta leva; a do quadro está saindo dele
+    int _heldGame, _step;
+    /// <summary>Os testes olham com calma.</summary>
+    internal static double Pace = 1;
     ImageSource? _art;
     string _queued = "", _fitted = "", _talked = "";
+    readonly SizeSlider _size = new() { Name = "SizeOption", Least = PlayOptions.LeastZoom, Margin = new(0, 0, 0, 4) }; // o mesmo sempre: refeito, soltaria o mouse de quem arrasta
+    int _fits; // até quantos por cento cabem na janela
     bool _full;
     int _columns = 1; // da fila
     double _page = 1; // quanto ampliar o que ocupa a tela toda
@@ -55,8 +63,9 @@ public partial class PlayView : UserControl
         play.Art.PropertyChanged += Art_Changed;
         Theme.Changed += Refresh;
         _momentTimer.Tick += (_, _) => NextMoment();
-        IsVisibleChanged += (_, _) => { if (IsVisible) Refresh(); else { CloseMoments(); ShadeRequested?.Invoke(false); } };
-        NothingCrown.Source = MomentCrown.Source = Crown.Image;
+        _size.LayoutTransform = new ScaleTransform(1.4, 1.4); // como os outros controles deste painel
+        _size.Picked += Resize;
+        IsVisibleChanged += (_, _) => { if (IsVisible) Refresh(); else { DropMoments(); ShadeRequested?.Invoke(false); } };
         ShowFull(false);
     }
 
@@ -135,16 +144,14 @@ public partial class PlayView : UserControl
         if (w < 1 || h < 1) return;
         Form = Small ? Shape.Small : IsTall(w, h) ? Shape.Tall : Shape.Wide;
         _page = Small ? Math.Min(w / 760, h / 430) : PageOf(w, h);
-        var size = PlayOptions.Sizes[Options.TextSize];
-        var zoom = Form switch
-        {
-            Shape.Small => Math.Min(size * 1.6, _page), // as medidas deste formato são menores
-            Shape.Tall => Math.Min(size, Math.Min(w / 1000, h / 1400)),
-            _ => Math.Min(size, Math.Min(w / 1600, h / 772)),
-        };
+        var size = Form == Shape.Small ? Options.Scale * 1.6 : Options.Scale; // as medidas do formato pequeno são menores
+        var most = Form switch { Shape.Small => _page, Shape.Tall => Math.Min(w / 1000, h / 1400), _ => Math.Min(w / 1600, h / 772) };
+        var zoom = Math.Min(size, most);
+        _fits = (int)(Options.Zoom * most / size);
         (Zoom.ScaleX, Zoom.ScaleY) = (zoom, zoom);
         (Stage.Width, Stage.Height) = (w / zoom, h / zoom);
-        OverZoom.ScaleX = OverZoom.ScaleY = MomentZoom.ScaleX = MomentZoom.ScaleY = _page / zoom;
+        OverZoom.ScaleX = OverZoom.ScaleY = _page / zoom;
+        MomentZoom.ScaleX = MomentZoom.ScaleY = RestZoom.ScaleX = RestZoom.ScaleY = 1 / zoom; // a tela do set se mede pelo espaço que tem
         // as opções não mudam de lugar enquanto a pessoa experimenta os tamanhos
         var drawer = Math.Min(w / 760, Math.Clamp(h / 1330, 0.65, 0.85));
         DrawerZoom.ScaleX = DrawerZoom.ScaleY = drawer / zoom;
@@ -155,13 +162,7 @@ public partial class PlayView : UserControl
         foreach (var border in new[] { FocusArea, ArtBack, ArtShade }) border.CornerRadius = new(small ? 0 : 24);
         WarnBar.Padding = small ? new(30, 10, 30, 10) : new(44, 20, 44, 20);
 
-        // o ícone e os textos: lado a lado ou, em pé, um embaixo do outro
         var stacked = Form == Shape.Tall;
-        Grid.SetColumn(MomentWords, stacked ? 0 : 1);
-        Grid.SetRow(MomentWords, stacked ? 1 : 0);
-        Grid.SetColumnSpan(MomentWords, stacked ? 2 : 1);
-        MomentWords.Margin = stacked ? new(0, 60, 0, 0) : new(76, 0, 0, 0);
-        MomentBody.Margin = small ? new(40, 34, 40, 30) : stacked ? new(80, 110, 80, 80) : new(110, 80, 110, 64);
         OverBody.Margin = small ? new(34, 26, 34, 26) : stacked ? new(80, 110, 80, 80) : new(120, 96, 120, 96);
         _queued = _fitted = _talked = "";
     }
@@ -179,8 +180,9 @@ public partial class PlayView : UserControl
         var (height, size, side, gap) = small ? (46, 19, 18, 10) : _talk ? (52, 21, 22, 14) : (64, 24, 28, 16);
         foreach (var button in WarnButtons.Children.OfType<Button>()) (button.Height, button.FontSize, button.Padding, button.Margin) = (height, size, new(side, 0, side, 0), new(0, 0, gap, 0));
         foreach (var button in new[] { SkipButton, UndoButton }) (button.Height, button.FontSize, button.Padding) = (height, size, new(side, 0, side, 0));
-        FocusTop.MinHeight = height;
-        FocusLabel.FontSize = _talk ? 25 : 28;
+        FocusTop.MinHeight = small ? 0 : height;
+        FocusLabel.FontSize = small ? 21 : _talk ? 25 : 28;
+        FocusTurn.FontSize = small ? 18 : 22;
         WarnButtons.Margin = new(0, small ? 12 : _talk ? 16 : 24, 0, 0);
     }
 
@@ -191,7 +193,7 @@ public partial class PlayView : UserControl
     {
         var focus = _now || _talk;
         var (wide, tall) = (Form == Shape.Wide, Form == Shape.Tall);
-        var queue = Form != Shape.Small && Options.Queue && _play.State == PlayState.Focus;
+        var queue = Form != Shape.Small && Options.Queue && Going;
         var latest = Form != Shape.Small && Options.Latest && Latest.HasItems && (wide || Stage.Height >= 1980);
         var session = Form != Shape.Small && Options.Session && _play.Session.Start != null;
         var (side, under) = (queue || latest, wide && focus && Stage.Height >= Roomy);
@@ -235,23 +237,25 @@ public partial class PlayView : UserControl
         if (!IsVisible || _play == null) return; // ao abrir, atualiza tudo
         if (double.IsNaN(Stage.Width)) Arrange();
         if (double.IsNaN(Stage.Width)) return; // a janela ainda não tem tamanho: quando tiver, chama de novo
-        var (state, focus, small) = (_play.State, _play.Focus, Form == Shape.Small);
-        var about = state is PlayState.Focus or PlayState.Over ? focus : null;
+        if ((_held != null || _moments.Count > 0 || Moment.IsVisible) && _play.Game?.Id != _heldGame) DropMoments(); // já é outro jogo
+        var (state, small) = (_play.State, Form == Shape.Small);
+        var about = Card;
         ShowTop();
         ShowArt();
         Over.Visibility = Show(state == PlayState.Over);
         if (state == PlayState.Over) ShowOver();
         ShadeRequested?.Invoke(state == PlayState.Over && Options.Dim);
-        if (Moment.IsVisible) FitMoment();
 
-        Latest.ItemsSource = _model.Earned.Take(3).Select(i => new PlayViewModel.Row(i, "+" + i.Model.Points, false)).ToList();
-        var warn = _play.IsWarning && about != null;
-        (_now, _talk) = (Options.Focus || warn || about == null || small, Options.Comments && state == PlayState.Focus && !small);
+        // as que ainda vão aparecer no quadro só entram aqui depois dele
+        var latest = _model.Earned.Where(i => i != _held?.Item && _moments.All(m => m.Item != i)).Take(3).Select(i => new PlayViewModel.Row(i, "+" + i.Model.Points, false)).ToList();
+        if (Latest.ItemsSource is not List<PlayViewModel.Row> shown || !shown.SequenceEqual(latest)) Latest.ItemsSource = latest;
+        var warn = _play.IsWarning && about != null && _held == null;
+        (_now, _talk) = (Options.Focus || warn || about == null || _held != null || small, Options.Comments && Going && !small);
         Divide();
         Compose();
         WarnBar.Visibility = WarnButtons.Visibility = Show(warn);
         FocusArea.BorderThickness = new(warn && !small ? 4 : 0);
-        (FocusBody.Visibility, Nothing.Visibility) = (Show(about != null), Show(about == null));
+        (FocusBody.Visibility, Nothing.Visibility, Rest.Visibility) = (Show(about != null), Show(about == null), Visibility.Collapsed);
         if (about != null) ShowFocus(about, warn); else ShowNothing(state);
 
         CommentsTitle.Text = _now || about == null ? Lang.T("comments") : Lang.T("commentsOf", about.Title); // sem a conquista à vista, diz de qual são
@@ -274,29 +278,36 @@ public partial class PlayView : UserControl
     {
         Top.Visibility = Show(Small && IsMouseOver);
         SmallSkip.Visibility = Show(CanSkip);
-        SmallUndo.Visibility = Show(_play.CanUndo);
+        SmallUndo.Visibility = Show(_play.CanUndo && _held == null);
         AutomationProperties.SetName(GameButton, $"{_model.GameTitle}. {Lang.T("chooseGame")}");
     }
 
+    /// <summary>A conquista no lugar principal: a que acabou de sair ou a em foco.</summary>
+    AchievementItem? Card => _held?.Item ?? (_play.State is PlayState.Focus or PlayState.Over ? _play.Focus : null);
+    /// <summary>Há uma conquista no lugar principal, com a fila e os comentários em volta.</summary>
+    bool Going => _held != null || _play.State == PlayState.Focus;
+
     /// <summary>Com o aviso, o botão é o de lá.</summary>
-    bool CanSkip => _play.State == PlayState.Focus && !_play.IsWarning;
+    bool CanSkip => _held == null && _play.State == PlayState.Focus && !_play.IsWarning;
 
     void ShowFocus(AchievementItem focus, bool warn)
     {
         var small = Form == Shape.Small;
         if (FocusBody.DataContext != focus) FocusBody.DataContext = focus;
-        FocusTop.Visibility = Show(!small && !warn);
-        FocusLabel.Text = Lang.T(_play.IsChosen ? "tryingNow" : "nearby");
-        FocusLabel.SetResourceReference(ForegroundProperty, _play.IsChosen ? "Gold" : "Ink");
-        FocusGlyph.Data = (Geometry)FindResource(_play.IsChosen ? "PinIcon" : "FlagIcon");
-        FocusGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, _play.IsChosen ? "Gold" : "Soft");
+        var (won, chosen) = (_held != null, _held == null && _play.IsChosen);
+        FocusTop.Visibility = Show(won || !small && !warn);
+        FocusLabel.Text = _held?.Heading ?? Lang.T(chosen ? "tryingNow" : "nearby");
+        FocusLabel.SetResourceReference(ForegroundProperty, won || chosen ? "Gold" : "Ink");
+        (FocusTurn.Text, FocusTurn.Visibility) = (_held?.Turn ?? "", Show(_held is { Turn: not "" }));
+        FocusGlyph.Data = (Geometry)FindResource(won ? "TrophyIcon" : chosen ? "PinIcon" : "FlagIcon");
+        FocusGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, won || chosen ? "Gold" : "Soft");
         SkipButton.Visibility = Show(CanSkip);
-        UndoButton.Visibility = Show(_play.CanUndo);
+        UndoButton.Visibility = Show(_play.CanUndo && !won);
         MissableChip.Visibility = Show(focus.Missable);
         Chips.Visibility = Show(!(small && warn)); // o aviso já diz o principal
         RateText.Text = small ? focus.Rarity : Lang.T("unlockRate", focus.Rarity);
         RateText.SetResourceReference(ForegroundProperty, "Rarity" + focus.Tier);
-        PointsText.Text = Lang.T(focus.Model.Points == 1 ? "point" : "points", focus.Model.Points);
+        PointsText.Text = won && focus.Unlocked ? Lang.T("pointsWon", focus.Model.Points) : Lang.T(focus.Model.Points == 1 ? "point" : "points", focus.Model.Points);
 
         var time = _play.TimeOf(focus);
         Timing.Visibility = Show(time != null && !(small && warn));
@@ -330,7 +341,7 @@ public partial class PlayView : UserControl
 
     void PlaceMark()
     {
-        if (_play.Focus is not { } focus || _play.TimeOf(focus) is not { } time) return;
+        if (Card is not { } focus || _play.TimeOf(focus) is not { } time) return;
         var most = Math.Max(1, Math.Max(time.Seconds, _play.Played.TotalSeconds) * 1.5);
         var width = Track.ActualWidth;
         PlayedBar.Width = Math.Max(12, width * _play.Played.TotalSeconds / most);
@@ -340,11 +351,13 @@ public partial class PlayView : UserControl
     void ShowNothing(PlayState state)
     {
         var game = _play.Game;
+        var feat = state == PlayState.Mastered ? _play.Mastered : null;
+        (Rest.Visibility, Nothing.Visibility) = (Show(feat != null), Show(feat == null));
+        if (feat != null) { Rest.Show(feat, PlayViewModel.MasteryText(Mastery.From(game)!)); return; }
         var (title, text, button) = state switch
         {
             PlayState.NoGame => (Lang.T("noGame"), Lang.T("playPick"), "chooseGame"),
             PlayState.Loading => (Lang.T("loadingGame"), "", ""),
-            PlayState.Mastered when Mastery.From(game) is { } mastery => (Lang.T("masteryHeading"), PlayViewModel.MasteryText(mastery), ""),
             _ when game is { Achievements.Count: 0 } => (Lang.T("noAchievements"), "", "chooseGame"),
             _ => (Lang.T("allSkipped"), "", "bringSkipped"),
         };
@@ -353,9 +366,8 @@ public partial class PlayView : UserControl
         NothingButton.Visibility = Show(button != "");
         if (button != "") NothingButton.Content = Lang.T(button);
         NothingButton.Tag = button;
-        NothingCrown.Visibility = Show(state == PlayState.Mastered);
         var small = Form == Shape.Small;
-        (NothingTitle.FontSize, NothingText.FontSize, NothingCrown.Width, NothingCrown.Height) = small ? (34, 21, 90, 90) : (56, 30, 200, 200);
+        (NothingTitle.FontSize, NothingText.FontSize) = small ? (34, 21) : (56, 30);
         Nothing.Margin = new(small ? 24 : 60);
         NothingButton.Margin = new(0, small ? 16 : 32, 0, 0);
     }
@@ -393,7 +405,7 @@ public partial class PlayView : UserControl
         if (!FocusArea.IsVisible || FocusBody.Visibility != Visibility.Visible || FocusArea.ActualHeight < 1) return;
         // com os comentários embaixo, a altura é a que ela pedir, até este tanto; o aviso traz mais botões
         var most = _talk ? Main.ActualHeight * (WarnButtons.IsVisible ? 0.66 : 0.6) : FocusArea.ActualHeight;
-        var key = $"{FocusArea.ActualWidth:0} {most:0} {_talk} {Form} {FocusTitle.Text}{FocusText.Text}{TimingText.IsVisible}{Track.IsVisible}{WarnButtons.IsVisible}{Lang.Current}{FocusTop.IsVisible}";
+        var key = $"{FocusArea.ActualWidth:0} {most:0} {_talk} {Form} {FocusTitle.Text}{FocusText.Text}{TimingText.IsVisible}{Track.IsVisible}{WarnButtons.IsVisible}{Lang.Current}{FocusTop.IsVisible}{FocusTurn.Text}";
         if (key == _fitted) return;
         var room = new Size(FocusArea.ActualWidth - 2 * FocusArea.BorderThickness.Left, most - 2 * FocusArea.BorderThickness.Top);
         var (badge, title, text, chip, timing) = Form == Shape.Small ? (112.0, 40.0, 23.0, 20.0, 20.0) : _talk ? (148, 50, 28, 22, 24) : Form == Shape.Tall ? (240, 80, 40, 28, 26) : (208, 68, 34, 25, 26);
@@ -420,10 +432,10 @@ public partial class PlayView : UserControl
     void FitComments()
     {
         if (!CommentsArea.IsVisible || CommentsRoom.ActualHeight < 1) return;
-        var all = _play.Comments;
-        CommentsHint.Text = all == null ? Lang.T(_play.CommentsFailed ? "commentsFailed" : "loadingComments") : all.Count == 0 ? Lang.T("noComments") : "";
+        var all = Card is { } card ? _play.CommentsOf(card) : null;
+        CommentsHint.Text = all == null && _held != null ? "" : all == null ? Lang.T(_play.CommentsFailed ? "commentsFailed" : "loadingComments") : all.Count == 0 ? Lang.T("noComments") : "";
         AllComments.Visibility = Show(all is { Count: > 0 });
-        var key = $"{CommentsRoom.ActualWidth:0} {CommentsRoom.ActualHeight:0} {Lang.Current} {_play.Focus?.Id} {all?.Count}";
+        var key = $"{CommentsRoom.ActualWidth:0} {CommentsRoom.ActualHeight:0} {Lang.Current} {Card?.Id} {all?.Count}";
         if (key == _talked) return;
         _talked = key;
         const double line = 35, rest = 50; // a altura de uma linha do texto, e a do nome com as margens
@@ -459,25 +471,33 @@ public partial class PlayView : UserControl
     void FitQueue()
     {
         if (!QueueArea.IsVisible || QueueRoom.ActualHeight < 1) return;
-        var (all, most) = (_play.Queue.ToList(), MostColumns());
+        var (all, most) = ((_held == null ? _play.Queue : _play.Rows(_ahead ? null : _play.Focus).Where(q => q.Item != _held.Item)).ToList(), MostColumns());
         QueueEmpty.Visibility = Show(all.Count == 0);
-        string Key() => $"{QueueRoom.ActualWidth:0} {QueueRoom.ActualHeight:0} {most} {string.Join("|", all.Select(r => r.Item.Id + r.Item.Title + r.Note))}";
+        string Key() => $"{QueueRoom.ActualWidth:0} {QueueRoom.ActualHeight:0} {most} {string.Join("|", all.Select(r => r.Item.Id + r.Item.Title + r.Text + r.Note))}";
         if (Key() == _queued) return;
+        // uma descrição que não cabe nem sozinha: só os nomes, em vez de uma fila vazia
+        if (!Fill(all) && all.Any(r => r.Text != "")) Fill(all.Select(r => r with { Text = "" }).ToList());
+        UpdateLayout();
+        _queued = Key();
+    }
+
+    /// <summary>Falso se nenhuma coube.</summary>
+    bool Fill(List<PlayViewModel.Row> all)
+    {
+        var most = MostColumns();
         for (_columns = 1; ; _columns++)
         {
             Divide();
             var tried = all.Take(_columns * (int)(QueueRoom.ActualHeight / RowHeight) + 1).ToList(); // as outras nem chegam a baixar a imagem
             Queue.ItemsSource = tried;
             UpdateLayout();
-            if (Columns(Queue) is not { } panel) return;
+            if (Columns(Queue) is not { } panel) return true;
             panel.Columns = _columns;
             UpdateLayout();
             if (panel.Fits < all.Count && _columns < most) continue;
             if (panel.Fits < tried.Count) Queue.ItemsSource = tried.Take(panel.Fits).ToList();
-            break;
+            return panel.Fits > 0;
         }
-        UpdateLayout();
-        _queued = Key();
     }
 
     static ColumnsPanel? Columns(ItemsControl list)
@@ -515,78 +535,181 @@ public partial class PlayView : UserControl
 
     // ---------- acabou de ganhar ----------
 
+    /// <summary>
+    /// Discreto: a conquista acende no próprio quadro, com uma linha dourada em volta, e depois dá lugar à próxima. Várias passam uma de cada vez,
+    /// dentro da mesma linha. Só o set completo ocupa a tela.
+    /// </summary>
     void Celebrate(IReadOnlyList<PlayViewModel.Moment> moments)
     {
         if (!IsVisible) return;
-        var idle = _moments.Count == 0 && !Moment.IsVisible;
+        var idle = _held == null && _moments.Count == 0 && !Moment.IsVisible;
+        _heldGame = _play.Game?.Id ?? 0;
         foreach (var moment in moments) _moments.Enqueue(moment);
         if (idle) NextMoment();
     }
 
+    /// <summary>Passa para a seguinte ou, se não houver, volta para a que está em foco.</summary>
     void NextMoment()
     {
+        if (_leaving) return; // já está passando
         _momentTimer.Stop();
-        if (!_moments.TryDequeue(out var moment)) { Moment.Visibility = Visibility.Collapsed; return; }
-        var mastery = moment.Badge == null;
-        (MomentHeading.Text, MomentTurn.Text, MomentTitle.Text, MomentText.Text, MomentPoints.Text, MomentRate.Text) = (moment.Heading, moment.Turn, moment.Title, moment.Text, moment.Points, moment.Rarity);
-        (MomentBadge.Visibility, MomentCrown.Visibility, MomentChips.Visibility) = (Show(!mastery), Show(mastery), Show(!mastery));
-        ((Border)MomentPoints.Parent).Visibility = Show(moment.Points != "");
-        MomentBadge.Tag = moment.Tier;
-        MomentRate.SetResourceReference(ForegroundProperty, "Rarity" + moment.Tier);
-        if (moment.Badge is { } badge) MomentPicture.Background = Picture(badge);
-        var (next, game) = (_play.Focus, _play.Game);
-        MomentNext.Visibility = Show(next != null && !mastery);
-        if (next != null)
+        if (Moment.IsVisible) CloseMastery();
+        _moments.TryDequeue(out var next);
+        if (next is { Item: null }) { ShowMastery(); return; }
+        if (next == null && _held == null) return;
+        var first = _held == null;
+        if (first) _ahead = next!.Ahead;
+        var stays = first ? next!.Ahead : (next?.Item ?? _play.Focus) == _held!.Item;
+        Swap(next?.Item ?? _play.Focus, slide: !stays && Motion.On, () =>
         {
-            NextTitle.Text = next.Title;
-            NextBadge.Tag = next.Tier;
-            NextPicture.Background = Picture(next.Badge);
+            _held = next;
+            if (next == null) FadeRing();
+            Refresh();
+            if (first) DrawRing();
+            if (next == null) return;
+            _momentTimer.Interval = TimeSpan.FromSeconds((next.Turn == "" ? 3.6 : 2.6) * Pace);
+            _momentTimer.Start();
+        });
+    }
+
+    /// <summary>Uma sai pela esquerda, e a outra entra pela direita; a fila e as últimas andam junto.</summary>
+    void Swap(AchievementItem? coming, bool slide, Action change)
+    {
+        if (!slide) { change(); return; }
+        var step = ++_step;
+        _leaving = true;
+        if (coming != null && Container(Queue, coming) is { } row) Motion.Leave(row, -60, 200);
+        Motion.Leave(CommentsRoom, 0, 200);
+        Motion.Leave(FocusBody, -90, 220, () =>
+        {
+            if (step != _step) return; // foi interrompida
+            _leaving = false;
+            var (queue, latest) = (Places(Queue), Places(Latest));
+            change();
+            Motion.Enter(FocusBody, 90, 0, 600, fade: true);
+            Motion.Enter(CommentsRoom, 0, 0, 500, fade: true);
+            Follow(Queue, queue, 30);
+            Follow(Latest, latest, -30);
+        });
+    }
+
+    static IEnumerable<(PlayViewModel.Row Row, FrameworkElement Box)> Boxes(ItemsControl list) =>
+        list.Items.OfType<PlayViewModel.Row>().Select((r, i) => (r, list.ItemContainerGenerator.ContainerFromIndex(i) as FrameworkElement)).Where(b => b.Item2 != null)!;
+    static FrameworkElement? Container(ItemsControl list, AchievementItem item) => Boxes(list).FirstOrDefault(b => b.Row.Item == item).Box;
+    static Dictionary<int, Point> Places(ItemsControl list) => Boxes(list).ToDictionary(b => b.Row.Item.Id, b => b.Box.TranslatePoint(default, list));
+
+    /// <summary>As linhas vão de onde estavam para onde ficaram, e as novas aparecem.</summary>
+    static void Follow(ItemsControl list, Dictionary<int, Point> before, double from)
+    {
+        foreach (var (row, box) in Boxes(list))
+        {
+            var now = box.TranslatePoint(default, list);
+            if (!before.TryGetValue(row.Item.Id, out var old)) Motion.Enter(box, 0, from, 550, fade: true);
+            else if (old != now) Motion.Enter(box, old.X - now.X, old.Y - now.Y, 550, fade: false);
         }
-        (MomentDone.Text, MomentTotal.Text) = ($"{game?.NumUnlocked ?? 0}", Lang.T("ofTotal", game?.Achievements.Count ?? 0));
+    }
+
+    // a linha em volta
+
+    double _ringLength; // em espessuras do traço, como o WPF conta
+
+    void ShapeRing()
+    {
+        var (w, h, thick) = (FocusArea.ActualWidth, FocusArea.ActualHeight, Form == Shape.Small ? 7.0 : 6);
+        if (w < 1 || h < 1) return;
+        var (half, radius) = (thick / 2, Math.Max(0.5, FocusArea.CornerRadius.TopLeft - thick / 2));
+        var (right, bottom, corner) = (w - half, h - half, new Size(radius, radius));
+        var shape = new StreamGeometry();
+        using (var pen = shape.Open())
+        {
+            void Turn(double x, double y) => pen.ArcTo(new(x, y), corner, 0, false, SweepDirection.Clockwise, true, true);
+            pen.BeginFigure(new(half + radius, half), false, false); // do alto, à esquerda, no sentido do relógio
+            pen.LineTo(new(right - radius, half), true, true); Turn(right, half + radius);
+            pen.LineTo(new(right, bottom - radius), true, true); Turn(right - radius, bottom);
+            pen.LineTo(new(half + radius, bottom), true, true); Turn(half, bottom - radius);
+            pen.LineTo(new(half, half + radius), true, true); Turn(half + radius, half);
+        }
+        shape.Freeze();
+        (Ring.Data, Ring.StrokeThickness) = (shape, thick);
+        _ringLength = (2 * (right - half + bottom - half - 4 * radius) + 2 * Math.PI * radius) / thick;
+    }
+
+    void DrawRing()
+    {
+        ShapeRing();
+        Motion.Reset(Ring);
+        Ring.Visibility = Visibility.Visible;
+        if (!Motion.On) { WholeRing(); return; }
+        Ring.StrokeDashArray = [_ringLength + 1, _ringLength + 1];
+        var run = new DoubleAnimation(_ringLength + 1, 0, Motion.Ms(900)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+        run.Completed += (_, _) => { if (Ring.StrokeDashOffset == 0) WholeRing(); };
+        Ring.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, run);
+    }
+
+    void WholeRing()
+    {
+        Ring.BeginAnimation(System.Windows.Shapes.Shape.StrokeDashOffsetProperty, null);
+        Ring.ClearValue(System.Windows.Shapes.Shape.StrokeDashArrayProperty);
+    }
+
+    void FadeRing()
+    {
+        var step = _step;
+        if (!Motion.On) Ring.Visibility = Visibility.Collapsed;
+        else Motion.Leave(Ring, 0, 900, () => { if (step == _step && _held == null) Ring.Visibility = Visibility.Collapsed; });
+    }
+
+    void Focus_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!Ring.IsVisible) return;
+        ShapeRing();
+        WholeRing(); // a janela mudou no meio: a linha já aparece inteira
+    }
+
+    /// <summary>Um clique no quadro adianta para a próxima.</summary>
+    void Focus_Click(object sender, MouseButtonEventArgs e) { if (_held != null) NextMoment(); }
+
+    // o set completo
+
+    void ShowMastery()
+    {
+        _held = null;
+        Ring.Visibility = Visibility.Collapsed;
+        Refresh();
+        if (_play.Mastered is not { } feat) return;
         Moment.Visibility = Visibility.Visible;
-        FitMoment();
-        _momentTimer.Interval = TimeSpan.FromSeconds(mastery ? 20 : moment.Turn == "" ? 8 : 5);
+        UpdateLayout();
+        MomentScene.Show(feat, $"{feat.Badges.Count:N0} {Lang.T(feat.Badges.Count == 1 ? "unitAchievement" : "unitAchievements")} · {Lang.T(feat.Points == 1 ? "point" : "points", feat.Points)}", enter: true);
+        if (Motion.On) Motion.Enter(Moment, 0, 0, 800, fade: true);
+        _momentTimer.Interval = TimeSpan.FromSeconds(20 * Pace);
         _momentTimer.Start();
     }
 
-    static ImageBrush Picture(LazyImage image)
+    void CloseMastery()
     {
-        var brush = new ImageBrush { Stretch = Stretch.UniformToFill };
-        System.Windows.Data.BindingOperations.SetBinding(brush, ImageBrush.ImageSourceProperty, new System.Windows.Data.Binding(nameof(LazyImage.Source)) { Source = image });
-        return brush;
-    }
-
-    void FitMoment()
-    {
-        var (title, text, badge, chip) = Form switch { Shape.Tall => (120.0, 46.0, 440.0, 34.0), Shape.Small => (58, 24, 170, 19), _ => (120, 46, 380, 34) };
-        var small = Form == Shape.Small;
-        (MomentHeading.FontSize, MomentTurn.FontSize, NextTitle.FontSize, MomentDone.FontSize, MomentTotal.FontSize) = small ? (22, 19, 25, 30, 18) : (40, 32, 42, 50, 30);
-        (NextBadge.Width, NextBadge.Height, NextBadge.CornerRadius, NextPicture.CornerRadius) = small ? (52, 52, new CornerRadius(9), new CornerRadius(6)) : (92, 92, new CornerRadius(15), new CornerRadius(12));
-        MomentNext.Padding = new(0, small ? 14 : 32, 0, 0);
-        MomentFrame.BorderThickness = new(small ? 7 : 14);
-        if (Form != Shape.Tall) MomentWords.Margin = new(small ? 30 : 76, 0, 0, 0);
-        UpdateLayout();
-        foreach (var by in new[] { 1.0, 0.85, 0.7, 0.58, 0.48, 0.4, 0.33, 0.27 })
-        {
-            (MomentTitle.FontSize, MomentTitle.LineHeight, MomentText.FontSize) = (title * by, title * by * 1.08, text * Math.Max(by, small ? 0.6 : 0.5));
-            var side = badge * Math.Max(by, 0.5);
-            foreach (var picture in new FrameworkElement[] { MomentBadge, MomentCrown }) (picture.Width, picture.Height) = (side, side);
-            (MomentBadge.CornerRadius, MomentPicture.CornerRadius, MomentBadge.BorderThickness) = (new(side * 0.16), new(side * 0.13), new(Math.Max(3, side / 34)));
-            (MomentPoints.FontSize, MomentRate.FontSize) = (chip * Math.Max(by, 0.7), chip * Math.Max(by, 0.7));
-            Remeasure(MomentBody, MomentTitle, MomentText, MomentBadge, MomentCrown, MomentPoints, MomentRate, NextTitle, MomentHeading);
-            MomentBody.Measure(new(Room.ActualWidth / _page, double.PositiveInfinity));
-            if (MomentBody.DesiredSize.Height <= Room.ActualHeight / _page) break;
-        }
-        UpdateLayout();
+        Moment.Visibility = Visibility.Collapsed;
+        MomentScene.Clear();
     }
 
     void Moment_Click(object sender, RoutedEventArgs e) => NextMoment();
 
-    internal void CloseMoments()
+    /// <summary>Esquece o que havia para comemorar.</summary>
+    void DropMoments()
     {
+        _step++;
         _moments.Clear();
         _momentTimer.Stop();
-        Moment.Visibility = Visibility.Collapsed;
+        (_held, _leaving) = (null, false);
+        _queued = ""; // a linha que saía da fila volta inteira
+        foreach (var one in new UIElement[] { FocusBody, CommentsRoom, Ring }) Motion.Reset(one);
+        Ring.Visibility = Visibility.Collapsed;
+        CloseMastery();
+    }
+
+    internal void CloseMoments()
+    {
+        DropMoments();
+        Refresh();
     }
 
     // ---------- parou de jogar ----------
@@ -620,7 +743,7 @@ public partial class PlayView : UserControl
         OverBadges.Children.Clear();
         foreach (var item in session.Unlocks.AsEnumerable().Reverse().Select(a => _model.Find(a.Id)).OfType<AchievementItem>().Take(small ? 4 : 8))
         {
-            var badge = new Border { Style = (Style)FindResource("Rare"), Tag = item.Tier, Width = small ? 54 : 112, Height = small ? 54 : 112, CornerRadius = new(small ? 9 : 18), BorderThickness = new(small ? 2 : 4), Margin = new(0, 0, small ? 10 : 22, 0), Child = new Border { CornerRadius = new(small ? 7 : 14), Background = Picture(item.Badge) } };
+            var badge = new Border { Style = (Style)FindResource("Rare"), Tag = item.Tier, Width = small ? 54 : 112, Height = small ? 54 : 112, CornerRadius = new(small ? 9 : 18), BorderThickness = new(small ? 2 : 4), Margin = new(0, 0, small ? 10 : 22, 0), Child = new Border { CornerRadius = new(small ? 7 : 14), Background = MasteryScene.Picture(item.Badge) } };
             AutomationProperties.SetName(badge, item.Title);
             OverBadges.Children.Add(badge);
         }
@@ -633,7 +756,7 @@ public partial class PlayView : UserControl
     /// <summary>O que liga e desliga, com o texto; o "?" explica o que não é óbvio.</summary>
     (string Text, string? Help, Func<bool> Get, Action<bool> Set)[] Appears =>
     [
-        ("tryingNow", null, () => Options.Focus, v => Options.Focus = v), ("upcoming", null, () => Options.Queue, v => Options.Queue = v), ("session", null, () => Options.Session, v => Options.Session = v),
+        ("tryingNow", null, () => Options.Focus, v => Options.Focus = v), ("upcoming", null, () => Options.Queue, v => Options.Queue = v), ("queueText", null, () => Options.QueueText, v => Options.QueueText = v), ("session", null, () => Options.Session, v => Options.Session = v),
         ("playProgress", null, () => Options.Progress, v => Options.Progress = v), ("playComments", "playCommentsHelp", () => Options.Comments, v => Options.Comments = v),
         ("playTime", "playTimeHelp", () => Options.PlayTime, v => Options.PlayTime = v), ("playTypical", "playTypicalHelp", () => Options.Typical, v => Options.Typical = v),
         ("playArt", null, () => Options.Art, v => Options.Art = v), ("latest", null, () => Options.Latest, v => Options.Latest = v),
@@ -647,6 +770,7 @@ public partial class PlayView : UserControl
 
     void ShowOptions()
     {
+        if (_size.IsDragging) { _size.Show(Options.Zoom, _fits); return; }
         OptionList.Children.Clear();
         void Head(string text, string? help = null)
         {
@@ -666,6 +790,7 @@ public partial class PlayView : UserControl
                 if (option.Help != null) words.Children.Add(Tip(option.Help));
                 var line = new Border { BorderThickness = new(0, 0, 0, 1), Child = new DockPanel { Style = (Style)FindResource("Option"), Children = { toggle, words } } };
                 line.SetResourceReference(Border.BorderBrushProperty, "Line");
+                if (option.Text == "queueText" && !Options.Queue) (line.IsEnabled, line.Opacity) = (false, 0.5); // sem a fila, não vale
                 OptionList.Children.Add(line);
             }
         }
@@ -683,7 +808,8 @@ public partial class PlayView : UserControl
         }
         Switches(Appears);
         Head("playSize", "playSizeHelp");
-        Choices(PlayOptions.Sizes.Keys.Select(k => (k, "size_" + k, "sizeName_" + k)), Options.TextSize, v => { Options.TextSize = v; Arrange(); }, "Size");
+        _size.Show(Options.Zoom, _fits);
+        OptionList.Children.Add(_size);
         Head("playOrder", "playOrderHelp");
         Choices([(PlayOrder.ByTime, "orderTime", "orderTime"), (PlayOrder.BySite, "orderSite", "orderSite"), (PlayOrder.ByEase, "orderEase", "orderEase")], Options.Order, v => Options.Order = v, "Order");
         if (_play.SkippedCount > 0)
@@ -696,6 +822,14 @@ public partial class PlayView : UserControl
         Switches(Behaves);
 
         HelpTip Tip(string help) => new() { Text = Lang.T(help), LayoutTransform = new ScaleTransform(1.4, 1.4) };
+    }
+
+    void Resize(int percent)
+    {
+        Options.Zoom = percent;
+        Arrange();
+        Keep("SizeBar");
+        Refit(all: true); // as medidas novas só valem depois desta passada
     }
 
     void Option_Click(object sender, RoutedEventArgs e)
@@ -759,7 +893,7 @@ public partial class PlayView : UserControl
     void Accept_Click(object sender, RoutedEventArgs e) => _play.Accept();
     void Snooze_Click(object sender, RoutedEventArgs e) => _play.Snooze();
     void Undo_Click(object sender, RoutedEventArgs e) => _play.Undo();
-    void Comments_Click(object sender, RoutedEventArgs e) { if (_play.Focus is { } focus) CommentsRequested?.Invoke(focus); }
+    void Comments_Click(object sender, RoutedEventArgs e) { if (Card is { } focus) CommentsRequested?.Invoke(focus); }
     void Choose_Click(object sender, RoutedEventArgs e) => ChooseRequested?.Invoke();
     void Full_Click(object sender, RoutedEventArgs e) => FullRequested?.Invoke();
 

@@ -10,10 +10,17 @@ public enum PlayState { NoGame, Loading, Empty, Mastered, Focus, Over }
 public sealed class PlayViewModel : IDisposable
 {
     /// <summary>Uma linha da fila.</summary>
-    public sealed record Row(AchievementItem Item, string Note, bool Missable);
+    /// <param name="Text">A descrição, ou vazio se a pessoa não a quer.</param>
+    public sealed record Row(AchievementItem Item, string Note, bool Missable, string Text = "");
 
     /// <summary>Uma conquista que acabou de sair, ou o set completo.</summary>
-    public sealed record Moment(string Heading, string Title, string Text, string Points, string Rarity, RarityTier Tier, LazyImage? Badge, string Turn);
+    /// <param name="Item">Nulo no set completo.</param>
+    /// <param name="Turn">"1 de 3", se saíram várias juntas.</param>
+    /// <param name="Ahead">É a que estava em foco: ela já está na tela, e a seguinte ainda espera na fila.</param>
+    public sealed record Moment(AchievementItem? Item, string Heading, string Turn, bool Ahead);
+
+    /// <summary>Um set masterizado, para a tela dele.</summary>
+    public sealed record Feat(int Game, string Title, int Points, LazyImage Icon, IReadOnlyList<LazyImage> Badges);
 
     /// <summary>Quem pula várias seguidas não gasta uma consulta em cada: espera um pouco antes de pedir os comentários.</summary>
     internal static TimeSpan CommentsPause = TimeSpan.FromMilliseconds(700);
@@ -36,6 +43,8 @@ public sealed class PlayViewModel : IDisposable
     bool _ready; // já se sabe se o site tem o tempo típico deste jogo
     bool _playing, _returned, _open;
     string _shown = "";
+    AchievementItem? _won; // a última a deixar o foco, se foi porque a pessoa a ganhou
+    Feat? _feat;
 
     /// <summary>A do jogo que está na tela. Cada um tem a sua: olhar outro jogo não mistura as contas nem perde a de antes.</summary>
     public PlaySession Session => _sessions.TryGetValue(_settings.Data.GameId, out var session) ? session : _sessions[_settings.Data.GameId] = new(_now);
@@ -108,10 +117,16 @@ public sealed class PlayViewModel : IDisposable
     public TypicalTime? TimeOf(AchievementItem item) => Times.GetValueOrDefault(item.Id);
 
     /// <summary>As próximas; com o aviso de perdível, só as outras perdíveis.</summary>
-    public IEnumerable<Row> Queue => Waiting.Where(i => i != Focus && (!IsWarning || i.Missable)).Select(i => new Row(i, Note(i), i.Missable));
+    public IEnumerable<Row> Queue => Rows(Focus, IsWarning);
+
+    /// <summary>As que faltam, menos a que está no lugar principal.</summary>
+    public IEnumerable<Row> Rows(AchievementItem? main, bool missable = false) =>
+        Waiting.Where(i => i != main && (!missable || i.Missable)).Select(i => new Row(i, Note(i), i.Missable, Options.QueueText ? i.Description : ""));
 
     /// <summary>Os comentários mais novos da conquista em foco, ou null enquanto não chegam.</summary>
-    public IReadOnlyList<Comment>? Comments => Focus is { } focus ? _comments.GetValueOrDefault(focus.Id) : null;
+    public IReadOnlyList<Comment>? Comments => Focus is { } focus ? CommentsOf(focus) : null;
+    /// <summary>Os que já estão na memória.</summary>
+    public IReadOnlyList<Comment>? CommentsOf(AchievementItem item) => _comments.GetValueOrDefault(item.Id);
     /// <summary>O site não respondeu: tenta de novo sozinho daqui a pouco.</summary>
     public bool CommentsFailed => Focus is { } focus && _failed.ContainsKey(focus.Id);
 
@@ -138,7 +153,9 @@ public sealed class PlayViewModel : IDisposable
         Waiting = PlayOrder.Sort(_model.Locked.Where(i => !skipped.Contains(i.Id)), Options.Order, Times, Played).OrderBy(i => i.Id == trying ? 0 : 1).ToList();
         var near = !Options.Warn || !Options.PlayTime || !Session.IsPlaying ? null : Waiting.Where(i => i.Missable && i.Id != trying && !_snoozed.Contains(i.Id) && TimeOf(i) is { } t && PlayOrder.IsNear(t, Played))
             .MinBy(i => TimeOf(i)!.Seconds);
+        var before = Focus;
         Focus = near ?? Waiting.FirstOrDefault();
+        if (before != null && before != Focus) _won = before.Unlocked ? before : null;
         (IsWarning, IsChosen) = (near != null, near == null && Focus != null && (Focus.Id == trying || Focus.IsPinned));
         // sem esperar, a conquista em foco trocaria sozinha um instante depois de abrir
         State = game == null ? (_settings.Data.GameId == 0 ? PlayState.NoGame : PlayState.Loading)
@@ -286,7 +303,13 @@ public sealed class PlayViewModel : IDisposable
         if (!_ready) _times = [];
         try
         {
-            var times = await _settings.CachedAsync($"times_{game}", () => _watcher.Api.TypicalTimesAsync(game));
+            var times = await _settings.CachedAsync($"times_{game}", async () =>
+            {
+                var all = await _watcher.Api.ProgressionAsync(game);
+                _settings.Stats.Put(game, all.Stats, Session.Now); // a mesma resposta serve a Quero jogar
+                _settings.Stats.Save();
+                return all.Times;
+            });
             if (_timesOf != game) return; // já trocou de jogo
             _times = times.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
         }
@@ -329,17 +352,26 @@ public sealed class PlayViewModel : IDisposable
         if (Game is { } game && Options.Trying.TryGetValue(game.Id, out var trying) && unlocked.Any(a => a.Id == trying && a.Unlocked)) Options.Trying.Remove(game.Id);
         Follow();
         Refresh();
-        Unlocked?.Invoke(unlocked.Select((a, i) =>
-        {
-            var percent = AchievementItem.Share(Math.Max(a.NumAwarded, a.NumAwardedHardcore), Game?.Players ?? 0);
-            var badge = new LazyImage(_images);
-            badge.SetPath($"/Badge/{a.Badge}.png");
-            return new Moment(Lang.T(a.Unlocked ? "momentUnlocked" : "momentSoftcore"), a.Title, a.Description, a.Unlocked ? Lang.T("pointsWon", a.Points) : "",
-                Lang.T("unlockRate", AchievementItem.Format(percent)), AchievementItem.TierOf(percent), badge, unlocked.Count == 1 ? "" : Lang.T("momentTurn", i + 1, unlocked.Count));
-        }).ToList());
+        // a que estava na tela vem primeiro: é só acender
+        var items = unlocked.Select(a => _model.Find(a.Id)).OfType<AchievementItem>().OrderBy(i => i == _won || i == Focus ? 0 : 1).ToList();
+        if (items.Count == 0) return;
+        Unlocked?.Invoke(items.Select((item, i) => new Moment(item, Lang.T(item.Unlocked ? "momentUnlocked" : "momentSoftcore"),
+            items.Count == 1 ? "" : Lang.T("momentTurn", i + 1, items.Count), item == _won || item == Focus)).ToList());
     }
 
-    void OnMastered(Mastery m) => Unlocked?.Invoke([new(Lang.T("masteryHeading"), Lang.T("masteryAll"), MasteryText(m), "", "", RarityTier.Legendary, null, "")]);
+    void OnMastered(Mastery m) => Unlocked?.Invoke([new(null, Lang.T("masteryHeading"), "", false)]);
+
+    /// <summary>O jogo que está na tela, se a pessoa já desbloqueou tudo.</summary>
+    public Feat? Mastered
+    {
+        get
+        {
+            if (Game is not { Mastered: true } game) return null;
+            if (_feat?.Game == game.Id && _feat.Badges.Count == game.Achievements.Count) return _feat;
+            LazyImage Image(string path) { var image = new LazyImage(_images); image.SetPath(path); return image; }
+            return _feat = new(game.Id, game.Title, game.PointsTotal, Image(game.Icon), game.Achievements.Values.OrderBy(a => a.Order).ThenBy(a => a.Id).Select(a => Image(a.BadgePath)).ToList());
+        }
+    }
 
     public static string MasteryText(Mastery m) => Lang.T(m.Total == 1 ? "masterySummaryOne" : "masterySummary", m.Total, m.DaysText.ToLower(Lang.Culture))
         + (m.Percent > 0 ? " " + Lang.T("masteryRarest", m.Rarest.Title, AchievementItem.Format(m.Percent)) : "");

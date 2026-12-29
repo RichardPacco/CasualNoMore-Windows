@@ -115,6 +115,14 @@ public sealed class MainViewModel : Observable
         get => _settings.Data.FollowCurrent;
         set { _settings.Data.FollowCurrent = value; _settings.Save(); Raise(); _ = _watcher.FollowAsync(); }
     }
+
+    /// <summary>A pessoa escolheu este jogo: ele vai para Jogando e para a Lista.</summary>
+    public Task TrackAsync(int game)
+    {
+        FollowCurrent = false; // senão, a próxima atividade voltaria ao jogo de antes
+        return _watcher.WatchAsync(game);
+    }
+
     public bool Topmost
     {
         get => _settings.Data.Topmost;

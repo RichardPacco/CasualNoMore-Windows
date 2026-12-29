@@ -102,6 +102,31 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- a barra do tamanho e a do volume: o trecho escolhido fica na cor de destaque -->
+    <Style x:Key="DragBar" TargetType="Slider">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Slider">
+            <Grid Background="Transparent">
+              <Border Height="6" CornerRadius="3" Background="{DynamicResource Line}" Margin="8,0" />
+              <Track x:Name="PART_Track">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Focusable="False" IsHitTestVisible="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                    <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="6" CornerRadius="3" Background="{DynamicResource Accent}" Margin="8,0,-4,0" /></ControlTemplate></RepeatButton.Template>
+                  </RepeatButton>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb Width="22" Height="22" Focusable="False" IsHitTestVisible="False">
+                    <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="3" /></ControlTemplate></Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <!-- Dicas: as que aparecem com o mouse em cima e as do "?" têm a mesma aparência -->
     <ControlTemplate x:Key="BubbleBox" TargetType="ContentControl">
       <Border MaxWidth="340" CornerRadius="10" Padding="13,10" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" SnapsToDevicePixels="True">

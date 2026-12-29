@@ -170,13 +170,6 @@ public sealed class ProfileViewModel : IDisposable
 
     // ---------- agir ----------
 
-    /// <summary>Põe o jogo nas outras abas.</summary>
-    public Task FollowAsync(int game)
-    {
-        _model.FollowCurrent = false;
-        return _watcher.WatchAsync(game);
-    }
-
     /// <summary>O que dizer sobre a última troca de usuário. Função: muda junto com o idioma.</summary>
     public Func<string> Message { get; private set; } = () => "";
     public bool IsSwitching { get; private set; }

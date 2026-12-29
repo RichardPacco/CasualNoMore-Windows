@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     readonly MainViewModel _model;
     readonly PlayViewModel _play;
     readonly ProfileViewModel _profile;
+    readonly WantViewModel _want;
+    readonly UnlockSound _sound;
     readonly ScreenGuard _guard = new();
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly DispatcherTimer _bannerTimer = new() { Interval = TimeSpan.FromSeconds(12) };
@@ -27,7 +29,7 @@ public partial class MainWindow : Window
     public event Action? ResetRequested;
 
     /// <param name="clock">Os testes passam outro relógio.</param>
-    public MainWindow(Watcher watcher, Settings settings, ImageCache images, Func<DateTime>? clock = null)
+    public MainWindow(Watcher watcher, Settings settings, ImageCache images, Func<DateTime>? clock = null, ISoundPlayer? player = null)
     {
         (_watcher, _settings, _images) = (watcher, settings, images);
         (Maximize, InUse, TakeKeyboard) = (() => WindowState = WindowState.Maximized, () => IsActive, () => Activate());
@@ -36,9 +38,13 @@ public partial class MainWindow : Window
         DataContext = _model = new MainViewModel(watcher, settings, images);
         _play = new PlayViewModel(watcher, _model, settings, images, clock);
         _profile = new ProfileViewModel(watcher, _model, settings, images, clock);
+        _want = new WantViewModel(watcher, settings, images, () => _play.Session.IsPlaying, clock);
+        _sound = new(settings, player ?? new WindowsPlayer());
+        _ = _sound.SweepAsync();
+        _sound.Failed += () => Beep(); // o arquivo não tocou: a conquista não passa em silêncio
         // Tela menor que o tamanho padrão (ex.: 720p): cabe na área livre, sem ficar atrás da barra de tarefas.
         (Width, Height) = (Math.Min(Width, SystemParameters.WorkArea.Width), Math.Min(Height, SystemParameters.WorkArea.Height));
-        ShowPlay(settings.Data.Play.Open);
+        ShowLast();
         RestorePosition();
         ApplyWidths();
         PlayArea.Attach(_play, _model, settings);
@@ -47,10 +53,13 @@ public partial class MainWindow : Window
         PlayArea.OptionsClosed = () => OptionsButton.Focus();
         ProfileArea.Attach(_profile, _model, settings);
         (ProfileArea.ChooseRequested, ProfileArea.OptionsClosed, ProfileArea.KeyboardRequested) = (Choose, () => OptionsButton.Focus(), () => TakeKeyboard());
+        WantArea.Attach(_want, _model);
+        (WantArea.SwitchRequested, WantArea.OptionsClosed) = (() => { ShowProfile(true); ProfileArea.OpenSwitch(); }, () => OptionsButton.Focus());
         _model.Refreshed += NameUser;
         NameUser();
         _play.Changed += ShowClock;
         _model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(MainViewModel.Status)) ShowClock(); };
+        _model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(MainViewModel.Sound) && !settings.Data.Sound) _sound.Stop(); };
         ShowClock();
         ShowFullButton();
         // quem estava com a lista aberta e começou a jogar vai querer ver de longe; se estiver mexendo na janela, não
@@ -74,6 +83,7 @@ public partial class MainWindow : Window
             _model.UpdateCountdown();
             _play.Tick();
             PlayArea.Tick();
+            _want.Tick();
             _guard.Hold(settings.Data.Play.KeepAwake && PlayArea.IsVisible && WindowState != WindowState.Minimized && _play.Session.IsPlaying);
             await _watcher.TickAsync();
         };
@@ -88,54 +98,67 @@ public partial class MainWindow : Window
         };
     }
 
-    // ---------- as duas telas ----------
+    // ---------- as telas ----------
 
-    const double ListWidth = 1120, ListHeight = 600, PlayWidth = 420, PlayHeight = 240, ProfileWidth = 500, ProfileHeight = 480;
-    Size? _small; // o tamanho da janela em Jogando, se era menor do que a lista aceita
+    /// <summary>A menor janela que cada tela aceita.</summary>
+    static readonly Size ListLeast = new(1120, 600), PlayLeast = new(420, 240), WantLeast = new(500, 620), ProfileLeast = new(500, 480);
+    Size? _small; // o tamanho da janela antes de abrir uma tela que precisou de mais lugar
 
     internal PlayViewModel Play => _play;
     internal ProfileViewModel UserProfile => _profile;
+    internal WantViewModel Want => _want;
 
-    /// <summary>Troca entre Jogando e a lista. A lista precisa de uma janela maior: ela cresce, e volta ao tamanho de antes em Jogando.</summary>
-    internal void ShowPlay(bool open)
+    internal void ShowPlay(bool open) => ShowTab(open ? PlayArea : Home);
+    internal void ShowWant() => ShowTab(WantArea);
+    /// <summary>A aba usada por último.</summary>
+    void ShowLast() => ShowTab(_settings.Data.Want.Open ? WantArea : _settings.Data.Play.Open ? PlayArea : Home);
+
+    void ShowTab(FrameworkElement area)
     {
-        if (!open && !Home.IsVisible && ActualWidth > 0 && WindowState == WindowState.Normal && (ActualWidth < ListWidth || ActualHeight < ListHeight)) _small = new(ActualWidth, ActualHeight);
-        (MinWidth, MinHeight) = open ? (PlayWidth, PlayHeight) : (ListWidth, ListHeight);
-        if (open && _small is { } small && WindowState == WindowState.Normal) (Width, Height, _small) = (small.Width, small.Height, null);
-        Put(open ? PlayArea : Home);
-        if (_settings.Data.Play.Open == open) return;
-        _settings.Data.Play.Open = open;
+        Fit(area == Home ? ListLeast : area == PlayArea ? PlayLeast : WantLeast);
+        Put(area);
+        if ((_settings.Data.Play.Open, _settings.Data.Want.Open) == (area == PlayArea, area == WantArea)) return;
+        (_settings.Data.Play.Open, _settings.Data.Want.Open) = (area == PlayArea, area == WantArea);
         _settings.Save();
+    }
+
+    /// <summary>Uma tela que precisa de mais lugar faz a janela crescer. Ela volta ao tamanho de antes na primeira tela que o aceita.</summary>
+    void Fit(Size least)
+    {
+        var normal = WindowState == WindowState.Normal;
+        if (normal && ActualWidth > 0 && (ActualWidth < least.Width || ActualHeight < least.Height)) _small ??= new(ActualWidth, ActualHeight);
+        (MinWidth, MinHeight) = (least.Width, least.Height);
+        if (normal && _small is { } small && small.Width >= least.Width && small.Height >= least.Height) (Width, Height, _small) = (small.Width, small.Height, null);
     }
 
     /// <summary>O perfil fica no lugar da aba, com a barra e o rodapé de sempre. Fechar volta à aba de antes.</summary>
     internal void ShowProfile(bool open)
     {
         if (open == ProfileArea.IsVisible) return;
-        if (!open) { ShowPlay(_settings.Data.Play.Open); return; }
-        (MinWidth, MinHeight) = (ProfileWidth, ProfileHeight);
+        if (!open) { ShowLast(); return; }
+        Fit(ProfileLeast);
         Put(ProfileArea);
     }
 
     /// <summary>O que fica entre a barra e o rodapé, que são os mesmos.</summary>
     void Put(FrameworkElement area)
     {
-        foreach (var one in new FrameworkElement[] { PlayArea, Home, ProfileArea }) one.Visibility = one == area ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var one in new FrameworkElement[] { PlayArea, Home, WantArea, ProfileArea }) one.Visibility = one == area ? Visibility.Visible : Visibility.Collapsed;
         var (play, list, profile) = (area == PlayArea, area == Home, area == ProfileArea);
         Notices.Visibility = play ? Visibility.Collapsed : Visibility.Visible;
-        (TabPlay.IsChecked, TabList.IsChecked) = (play, list);
+        (TabPlay.IsChecked, TabList.IsChecked, TabWant.IsChecked) = (play, list, area == WantArea);
         if (profile) UserArea.SetResourceReference(BackgroundProperty, "Card"); else UserArea.ClearValue(BackgroundProperty);
         // o que não vale na aba aberta fica apagado, em vez de sair do lugar
         (OptionsButton.IsEnabled, HideUnlockedBox.IsEnabled) = (!list, list);
         if (list) HideUnlockedBox.ClearValue(ToolTipProperty); else HideUnlockedBox.SetResourceReference(ToolTipProperty, "T_onlyList");
-        (_play.IsOpen, _profile.IsOpen) = (play, profile);
+        (_play.IsOpen, _profile.IsOpen, _want.IsOpen) = (play, profile, area == WantArea);
         ArrangeHeader();
     }
 
     void User_Click(object sender, RoutedEventArgs e) => ShowProfile(!ProfileArea.IsVisible);
     void NameUser() => System.Windows.Automation.AutomationProperties.SetName(UserArea, Lang.T("profileOf", _model.UserName));
 
-    void Tab_Click(object sender, RoutedEventArgs e) => ShowPlay(sender == TabPlay);
+    void Tab_Click(object sender, RoutedEventArgs e) => ShowTab(sender == TabPlay ? PlayArea : sender == TabWant ? WantArea : Home);
 
     void Whole_SizeChanged(object sender, SizeChangedEventArgs e) => ArrangeHeader();
 
@@ -151,6 +174,7 @@ public partial class MainWindow : Window
     void PlayOptions_Click(object sender, RoutedEventArgs e)
     {
         if (ProfileArea.IsVisible) ProfileArea.ToggleOptions();
+        else if (WantArea.IsVisible) WantArea.ToggleOptions();
         else if (PlayArea.OptionsOpen) PlayArea.HideOptions();
         else PlayArea.OpenOptions();
     }
@@ -165,7 +189,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A barra do alto e o rodapé são os mesmos nas duas abas. Numa janela estreita, o progresso e as opções vão para uma linha própria e os botões ficam só com o ícone.
+    /// A barra do alto e o rodapé são os mesmos em todas as abas. Numa janela estreita, o progresso e as opções vão para uma linha própria e os botões ficam só com o ícone.
     /// Numa pequena demais para ela, que só Jogando aceita, a conquista fica com tudo.
     /// </summary>
     void ArrangeHeader()
@@ -178,6 +202,7 @@ public partial class MainWindow : Window
             text.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
             if (narrow) button.SetResourceReference(ToolTipProperty, "T_" + tip); else button.ClearValue(ToolTipProperty);
         }
+        Screens.Margin = new(width < 480 ? 40 : 0, 0, 0, 0); // à esquerda há um botão a mais do que à direita
         Grid.SetRow(ProgressArea, narrow ? 1 : 0);
         Grid.SetColumn(ProgressArea, narrow ? 0 : 2);
         Grid.SetColumnSpan(ProgressArea, narrow ? 4 : 1);
@@ -237,6 +262,8 @@ public partial class MainWindow : Window
     internal Func<bool> InUse;
     /// <summary>A pessoa vai digitar aqui. Os testes trocam: tomaria o teclado de quem usa o computador.</summary>
     internal Action TakeKeyboard;
+    /// <summary>O som do Windows. Os testes trocam, para não fazer barulho.</summary>
+    internal Action Beep = SystemSounds.Asterisk.Play;
 
     /// <summary>Em Jogando e no perfil, o emulador continua com o teclado e o controle, a não ser que a pessoa vá digitar.</summary>
     bool LeavesFocus => (PlayArea.IsVisible || ProfileArea.IsVisible && !ProfileArea.IsTyping) && _settings.Data.Play.KeepFocus;
@@ -331,6 +358,7 @@ public partial class MainWindow : Window
         else if (e.Key != Key.Escape) return;
         else if (PlayArea.IsVisible && PlayArea.OptionsOpen) PlayArea.HideOptions();
         else if (ProfileArea.IsVisible) { if (!ProfileArea.CloseTop()) ShowProfile(false); }
+        else if (WantArea.IsVisible && WantArea.CloseTop()) { }
         else if (Home.IsVisible && _model.Comments.IsOpen) _model.Comments.Close();
         else if (IsFull) SetFull(false);
         else return;
@@ -343,6 +371,7 @@ public partial class MainWindow : Window
     async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         if (ProfileArea.IsVisible) _ = _profile.LoadAsync(true);
+        if (WantArea.IsVisible) _ = _want.LoadAsync(true); // a lista; os dados de cada jogo têm botões próprios
         await _model.RefreshNowAsync();
     }
 
@@ -351,9 +380,7 @@ public partial class MainWindow : Window
     async void Choose()
     {
         var picker = new GameWindow(_watcher.Api, _settings, _images) { Owner = this };
-        if (picker.ShowDialog() != true) return;
-        _model.FollowCurrent = false;
-        await _watcher.WatchAsync(picker.GameId);
+        if (picker.ShowDialog() == true) await _model.TrackAsync(picker.GameId);
     }
 
     void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
@@ -361,7 +388,7 @@ public partial class MainWindow : Window
     /// <summary>O mesmo menu, na Lista e em Jogando.</summary>
     void OpenSettings()
     {
-        var window = new SettingsWindow(_settings) { Owner = this };
+        var window = new SettingsWindow(_settings, _sound) { Owner = this };
         window.ShowDialog();
         if (window.LogoutRequested) LogoutRequested?.Invoke(null);
         else if (window.ResetRequested) ResetRequested?.Invoke();
@@ -371,7 +398,7 @@ public partial class MainWindow : Window
     {
         _bannerTimer.Stop();
         _bannerTimer.Start();
-        if (_settings.Data.Sound) SystemSounds.Asterisk.Play();
+        if (_settings.Data.Sound) { if (_sound.Has) _sound.Play(trying: false); else Beep(); }
         if (IsActive) return;
         var info = new FlashInfo
         {
@@ -398,10 +425,13 @@ public partial class MainWindow : Window
         _watcher.Stop();
         _tick.Stop();
         _bannerTimer.Stop();
+        _sound.Stop();
         PlayArea.Detach();
         _play.Dispose();
         ProfileArea.Detach();
         _profile.Dispose();
+        WantArea.Detach();
+        _want.Dispose();
         _model.Refreshed -= NameUser;
         _guard.Dispose();
         Lang.Changed -= MasteryArea.Relabel;

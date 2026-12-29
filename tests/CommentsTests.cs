@@ -35,7 +35,7 @@ public sealed class CommentsTests : IDisposable
         _site.Comments[2] = [FakeSite.Comment("Server", "editou"), .. Enumerable.Range(1, 23).Select(i => FakeSite.Comment($"p{i}", $" texto {i} "))];
         await _watcher.TickAsync();
         await Comments.OpenAsync(_model.Rows[0]);
-        Assert.Equal("?t=2&i=2&c=500&o=0&sort=-submitted", _site.CommentQueries.Single());
+        Assert.Equal("?t=2&i=2&sort=-submitted&c=500&o=0", _site.CommentQueries.Single());
         Assert.Equal(("23 comentários", "Página 1 de 3", 10), (Comments.CountText, Comments.PageText, Comments.Items.Count));
         Assert.Equal(("p1", "texto 1"), (Comments.Items[0].User, Comments.Items[0].Text));
         Assert.StartsWith("31/07/2024", Comments.Items[0].Date);

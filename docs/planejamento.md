@@ -12,6 +12,7 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Modo streamer | Saiu: virou o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode) |
 | Segunda tela (aba Jogando) | Pronta na 0.8.0. **Falta** conferir com uma conta e emuladores de verdade |
 | Perfil, ao clicar no avatar | Pronto na 0.8.0. **Falta** conferir com uma conta de verdade |
+| Quero jogar, a lista do site com tempos e dificuldade | Pronto no branch `quero-jogar`. **Falta** conferir com uma conta de verdade e juntar à `main` |
 | Releases 0.4.0 a 0.8.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
@@ -59,6 +60,12 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - A mesma barra e o mesmo rodapé nas duas abas.
 - **Limpar o app**, nas Configurações.
 
+### 0.9.0: o que jogar depois
+- Aba **Quero jogar**, com a lista *Want to Play* e os dados de cada jogo.
+- A conquista acende no próprio quadro, com uma linha dourada, e a tela do set masterizado mostra os ícones de todas.
+- **Som da conquista**, com um arquivo da pessoa.
+- Barra de tamanho no lugar de P, M, G, GG e XG, e a descrição em Por vir.
+
 ## Decisões e motivos
 
 | Decisão | Motivo |
@@ -71,6 +78,8 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 | Chave cifrada pelo Windows | Nunca fica legível no arquivo de configurações |
 | Comemorar só na hora em que se completa o set | Abrir um jogo já masterizado não é novidade |
 | Coroa, e não medalha, no set masterizado | É o símbolo de masterização do RetroAchievements |
+| O som da conquista fica nas Configurações, e **Som**, no rodapé, continua mandando | Um lugar para escolher, outro para calar. Se o arquivo não tocar, vale o som do Windows |
+| OGG vira WAV ao ser escolhido, com a biblioteca NVorbis | É a única dependência do app. A licença (MIT) está em [licencas.md](licencas.md). OGG do tipo Opus não é aceito |
 | Dicas atrás do "?" (`HelpTip`) | Textos de ajuda poluíam a tela. À vista fica só o que é estado ou erro |
 | Modo streamer em outro programa | Quem só acompanha conquistas não precisa de OBS, e quem faz live abre direto no que usa |
 
@@ -85,25 +94,31 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 ```
 RetroAchievements ──> Watcher ──> MainViewModel ──> Lista
                          ├──────> PlayViewModel ──> Jogando
-                         └──────> ProfileViewModel ──> perfil
+                         ├──────> ProfileViewModel ──> perfil
+                         └──────> WantViewModel ──> Quero jogar
+                                       └── StatsFetcher ──> GameStatsStore
 ```
 
 - **Watcher:** decide o que consultar e quando, e avisa os desbloqueios e o set masterizado.
 - **MainViewModel:** o que a janela mostra: listas, filtro, fixadas e avisos.
 - **PlayViewModel:** o que a tela Jogando mostra: a conquista em foco, a fila, os avisos e a sessão.
+- **WantViewModel:** a lista Quero jogar, com os filtros, a ordem e o que falta buscar.
+- **StatsFetcher:** busca os dados de cada jogo, um por vez, e sabe esperar o site e o jogo da pessoa. **GameStatsStore** os guarda em `desktop_stats.json`.
+- **UnlockSound:** o som que a pessoa escolheu para a conquista. Guarda uma cópia, e a de um OGG é um WAV, porque o tocador do Windows não conhece OGG.
 - **Settings:** o que fica salvo, com a chave cifrada.
 
 ## Testes
 
-- `dotnet test` roda **141 testes**, com um site falso: sem internet e sem os dados do usuário.
+- `dotnet test` roda **190 testes**, com um site falso: sem internet e sem os dados do usuário.
 - Um deles abre as telas reais fora da área visível e confere textos cortados e áreas sobrepostas em 720p, 1080p e na janela mínima.
 - Com `CNM_SHOTS=<pasta>`, esse teste também salva capturas das telas.
-- Com `CNM_PARTE=lista` ou `CNM_PARTE=jogando`, ele roda só uma metade, e as duas podem rodar ao mesmo tempo. Sem isso, roda tudo.
+- Com `CNM_PARTE=lista`, `quero`, `set` ou `jogando`, ele roda só uma parte, e todas podem rodar ao mesmo tempo. `jogando1`, `jogando2` e `jogando3` dividem a mais demorada. Sem isso, roda tudo.
 
 ## Segunda tela: a aba Jogando
 
 Situação: **pronta na 0.8.0**. Falta conferir com uma conta e emuladores de verdade.
 Mocks: [CasualNoMore: companheiro na segunda tela](https://claude.ai/artifact/KWrJxZagciXDjjxX5Y9Y7A) (só abre para quem é dono).
+Mock do aviso de conquista (ficou a opção A): [CasualNoMore: aviso de conquista](https://claude.ai/artifact/Xpjn14qzNV3zmPoMZahEFu) (só abre para quem é dono).
 
 ### Por que
 A tela de lista é boa para **planejar**. Durante o jogo, a janela fica a um metro de distância e é vista de relance, com o controle na mão. Aí o texto era pequeno, tudo tinha o mesmo peso e qualquer clique tirava o foco do emulador.
@@ -117,8 +132,11 @@ Três caminhos foram desenhados: **Foco** (uma conquista grande), **Roteiro** (a
 - **Está jogando?** O app não vê o emulador. Conclui pela data da atividade, pelo texto da atividade que mudou, pelo tempo de jogo que cresceu ou por uma conquista nova. Sem sinal por 12 minutos, parou. Uma pausa de até 45 minutos continua a mesma sessão.
 - **O tempo de jogo** vem do site de vez em quando. Entre uma resposta e outra, `PlayClock` conta sozinho, só enquanto a pessoa joga.
 - **Pular:** a conquista em foco é sempre a primeira da ordem. Pular a tira, fica salvo por jogo, e ganhar ou fixar uma pulada a tira da conta. Desfazer volta um passo por vez, até 20 segundos depois do último, e **Puladas** traz todas de uma vez.
-- **O tamanho:** P, M, G, GG e XG ampliam as medidas em 0,5, 0,65, 0,8, 1 e 1,3, em qualquer janela. O que sobra vira linhas na fila (`ColumnsPanel`) e, se ainda faltar conquista, mais colunas, até perto de metade da largura. Se o tamanho não couber, tudo diminui. Numa janela alta, a sessão vai para baixo da conquista, e a fila fica com a altura toda.
-- **O que ocupa a tela toda** (a conquista que acabou de sair e o resumo da sessão) acompanha a janela, e não o tamanho escolhido: ali não há mais nada para mostrar.
+- **O tamanho:** uma barra de 60% a 200%, a mesma em qualquer janela (`SizeSlider`). Em 100%, as medidas são ampliadas em 0,8. O que sobra vira linhas na fila (`ColumnsPanel`) e, se ainda faltar conquista, mais colunas, até perto de metade da largura. Se o tamanho não couber, tudo diminui. Numa janela alta, a sessão vai para baixo da conquista, e a fila fica com a altura toda.
+- **A conquista que acabou de sair** acende no próprio quadro: uma linha dourada percorre a borda, e o título vira "Conquista desbloqueada". Depois de 3,6 segundos ela sai pela esquerda, a próxima entra pela direita e a fila sobe. Várias juntas passam dentro da mesma linha, 2,6 segundos cada, com a que estava em foco primeiro. Se saiu uma que não era a da vez, ela aparece e a da vez volta. Um clique no quadro adianta. Os comentários de uma que não estava em foco não são buscados só para esses segundos.
+- **O set masterizado** (`MasteryScene`) ocupa o meio da janela por 20 segundos ou até um clique: o ícone do jogo no centro e os de todas as conquistas chegando em anéis, como na tela cheia do StreamerMode. Depois, a mesma tela fica parada no lugar da conquista, com os dias e a mais rara.
+- **Com as animações do Windows desligadas** (`Motion`), nada se move: a borda já aparece inteira, e a troca é direta.
+- **O que ocupa a tela toda** (o set masterizado e o resumo da sessão) acompanha a janela, e não o tamanho escolhido: ali não há mais nada para mostrar.
 - **Nada é cortado:** o texto que não cabe no quadro diminui.
 - **Comentários:** ficam numa área própria, embaixo da conquista, que encolhe para lhes dar lugar. Aparecem tantos quantos couberem, do mais novo para trás, sem os automáticos do site. Só o último pode terminar em "…".
 - **Consultas a mais:** os tempos típicos, uma por jogo e por semana, e os comentários, uma por conquista que aparece. Nenhuma é feita com a Lista aberta ou com a opção desligada. Quem pula várias seguidas só gasta a da última, porque o app espera 0,7 segundo antes de pedir. O tempo de jogo da pessoa vem com a lista do jogo e não custa nada.
@@ -132,7 +150,11 @@ Três caminhos foram desenhados: **Foco** (uma conquista grande), **Roteiro** (a
 | Os tempos são ditos como estimativa ("costuma sair com") | O app não sabe em que ponto do jogo a pessoa está |
 | **Pular** no lugar de escolher uma conquista na fila | Com o controle na mão, um gesto só é mais fácil. É a mesma ideia que já existia no modo streamer |
 | Para tentar uma em especial, fixá-la na Lista | A fixada já vinha primeiro. Assim não há duas formas de escolher |
-| Tamanhos fixos, e não uma letra que cresce com a janela | Em tela cheia apareciam menos conquistas do que numa janela menor em pé |
+| A descrição em Por vir é opcional, e vem desligada | Com ela, cabem menos conquistas. Se uma descrição não couber nem sozinha, a fila mostra só os nomes |
+| Uma barra no lugar de P, M, G, GG e XG | Numa tela de 1440p, faltava tamanho entre um e outro e além do maior. O que estava escolhido antes vira a porcentagem mais próxima |
+| A conquista que sai não cobre mais a tela | Tomava a tela toda por 8 segundos. No quadro dela, a fila e os comentários continuam à vista |
+| Com **Tentando agora** desligado, o quadro aparece só enquanto comemora | É o que já acontecia com o aviso de perdível |
+| O tamanho é escolhido, e não uma letra que cresce com a janela | Em tela cheia apareciam menos conquistas do que numa janela menor em pé |
 | O aviso de perdível toma a frente até de uma fixada, mas **Agora não** o cala até o app fechar | A perdível é a única que não dá para deixar para depois |
 | Cada jogo tem a sua sessão | Olhar outro jogo não mistura as contas nem perde a de antes |
 | Nenhum clique em Jogando pede o teclado (`LeavesFocus`) | Muitos emuladores pausam ou ignoram o controle sem o foco |
@@ -188,10 +210,66 @@ A documentação não diz, mas o código do site mostra que a terceira devolve *
 ### A conferir com dados de verdade
 - [ ] As duas consultas com uma conta de verdade, e se os números batem com os do site.
 
+## Quero jogar
+
+Situação: **pronto na 0.9.0**. Falta terminar de conferir com uma conta de verdade.
+Mocks: [CasualNoMore: quero jogar](https://claude.ai/artifact/7SmcNUEx8Prn9yfquiCw4j) (só abre para quem é dono).
+
+### Por que
+É a tela "Want to Play" do app mobile. Jogando e Lista cuidam do jogo de agora. Esta responde à pergunta seguinte: **o que eu começo depois?** A consulta da lista traz só nome, console, pontos e número de conquistas. Aqui, cada jogo ganha tempo, dificuldade e risco de perder conquistas, e a lista pode ser ordenada por eles.
+
+### O que foi escolhido
+- **A tabela com a ficha ao lado**, e não os cartões: compara muitos jogos de uma vez.
+- **A busca dos dados começa sozinha** ao abrir a aba, só para os jogos que ainda não os têm. Em **O que aparece**, dá para deixar só a pedido.
+- **Atualizar um jogo ou todos**, como no mobile: **Atualizar este jogo**, na ficha, e **Atualizar todos**, no alto.
+
+### O que veio do mobile e o que mudou
+| No mobile | Aqui |
+|---|---|
+| Uma linha por jogo, com um dado só: o da ordem escolhida | Tabela com os dados lado a lado. Numa janela estreita, fica como no mobile |
+| 11 ordens num menu | Clicar no título da coluna ordena, e clicar de novo inverte. Perdíveis também vira ordem |
+| Uma seta abre os detalhes na própria linha | Uma ficha ao lado. Sem lugar para ela, abre embaixo do jogo |
+| Segurar um jogo atualiza os dados dele | Um botão na ficha |
+| Régua para o tempo de mastery | Botões: qualquer, até 5, 10, 20 ou 50 horas |
+| Medalha de quem já zerou ou masterizou | Não veio: é um caso raro nesta lista e custaria mais uma consulta |
+
+O resto é igual: os filtros, **Me surpreenda**, "poucos dados" com menos de 5 jogadores, os jogos sem o dado sempre no fim e as contas (pontos por hora = pontos ÷ tempo de mastery; multiplicador = RetroPoints ÷ pontos; mais rara = quem a tem ÷ jogadores).
+
+### De onde vem cada coisa
+| O quê | Consulta | Quantas |
+|---|---|---|
+| Nome, console, pontos e número de conquistas | `API_GetUserWantToPlayList` | 1 a cada 500 jogos, ao abrir a aba, no máximo a cada 10 minutos |
+| Tempos, RetroPoints, jogadores, perdíveis e mais rara | `API_GetGameProgression` | 1 por jogo, guardada no computador |
+
+### Decisões e motivos
+| Decisão | Motivo |
+|---|---|
+| Um jogo por segundo, um de cada vez (o mobile faz uns 2,5) | O limite de consultas do site é um só, e o aviso de desbloqueio vem primeiro |
+| A busca espera enquanto a pessoa joga, com **Buscar agora** para insistir | Mesmo motivo. Atualizar todos, pedido durante o jogo, não espera |
+| Atualizar todos começa pelos que faltam e segue do mais antigo para o mais novo | Se parar no meio, a próxima vez continua de onde estava |
+| Se o site pede para esperar, a busca espera e tenta o mesmo jogo | Nenhum jogo fica para trás por causa do limite |
+| A lista mostra o que chegou a cada 5 segundos | Ordenada pelo dado que está chegando, ela não pararia de trocar de lugar |
+| A consulta que Jogando faz para um jogo também serve aqui | É a mesma resposta |
+| Um traço quando o site não tem o dado, e "..." enquanto ele não chega | Zero seria mentira |
+| As colunas que não cabem somem da direita para a esquerda, e **O que aparece** diz quais | Todas estão na ficha |
+| O tamanho da aba é uma barra de 80% a 200%, só dela | Em 1440p, a tabela ficava pequena e com um vão entre o nome e os números. As opções não crescem junto: a barra fugiria do mouse |
+| Se o tamanho não cabe na janela, vale o maior que cabe, e a opção diz qual | Arrastar sem nada mudar pareceria defeito |
+| Sem escolher um jogo, a ficha mostra o primeiro da lista | Mudar a ordem já mostra o melhor por ela |
+| **Acompanhar** desliga **Seguir o jogo atual** | Senão, a próxima atualização voltaria ao jogo de antes |
+| Um clique aqui pega o teclado, como na Lista | Há uma busca para digitar, e quem escolhe o próximo jogo não costuma estar no meio de um |
+| A lista de outra pessoa pode ser particular | O site só a mostra se os dois se seguirem. Ele responde 401, o mesmo erro de chave inválida, e por isso esta tela não encerra a sessão |
+
+### A conferir com dados de verdade
+- [x] Uma lista de 734 jogos chegou inteira, com os dados de cada um.
+- [ ] Se 1 consulta por segundo fica dentro do limite do site, sem ele pedir para esperar.
+- [ ] Em quantos jogos da lista o site tem os tempos medianos.
+- [ ] Se os números batem com os do app mobile.
+- [ ] A lista de alguém que a pessoa segue e que a segue de volta.
+
 ## O que falta
 
 ### Conferir
-- [ ] Releases 0.4.0 a 0.8.0 publicadas, com o `.exe` anexado.
+- [ ] Releases 0.4.0 a 0.9.0 publicadas, com o `.exe` anexado.
 
 ### Ideias, ainda sem decisão
 - Coleção: todos os jogos do perfil, com filtros por situação e por console. Está nos mocks do perfil.

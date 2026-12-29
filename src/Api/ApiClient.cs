@@ -44,8 +44,11 @@ public sealed class ApiClient : IDisposable
     /// <summary>O perfil, com a hora da última atividade informada pelo emulador.</summary>
     public Task<Profile> ActivityAsync() => ReadAsync(Profile.Parse, "GetUserSummary", ("u", Username), ("g", 0), ("a", 0));
 
-    /// <summary>Com quanto tempo de jogo cada conquista costuma sair.</summary>
-    public Task<List<TypicalTime>> TypicalTimesAsync(int game) => ReadAsync(TypicalTime.ParseList, "GetGameProgression", ("i", game), ("h", 1));
+    /// <summary>Quanto tempo o jogo e cada conquista costumam levar, e quem já os conseguiu.</summary>
+    public Task<Progression> ProgressionAsync(int game) => ReadAsync(Progression.Parse, "GetGameProgression", ("i", game));
+
+    /// <summary>A lista "Want to Play". A de outra pessoa só vem se os dois se seguirem; senão, o site recusa como se a chave fosse inválida.</summary>
+    public Task<List<WantedGame>> WantToPlayAsync() => PagesAsync(WantedGame.Parse, "GetUserWantToPlayList", ("u", Username));
 
     /// <summary>Os comentários mais novos de uma conquista, sem buscar todos.</summary>
     public Task<List<Comment>> LatestCommentsAsync(int achievement) => ReadAsync(e => e.Get("Results")?.Items().Select(Comment.Parse).ToList()
@@ -58,34 +61,10 @@ public sealed class ApiClient : IDisposable
         ReadAsync(RecentUnlock.ParseList, "GetUserRecentAchievements", ("u", Username), ("m", minutes));
 
     /// <summary>Todos os comentários de uma conquista, mais novos primeiro.</summary>
-    public async Task<List<Comment>> CommentsAsync(int achievement)
-    {
-        const int page = 500; // máximo aceito pelo site
-        var all = new List<Comment>();
-        while (true)
-        {
-            var (items, total) = await ReadAsync(e => (e.Get("Results")?.Items().Select(Comment.Parse).ToList()
-                    ?? throw new FormatException("Sem Results."), e.Int("Total")),
-                "GetComments", ("t", 2), ("i", achievement), ("c", page), ("o", all.Count), ("sort", "-submitted"));
-            all.AddRange(items);
-            if (items.Count < page || all.Count >= total) return all;
-        }
-    }
+    public Task<List<Comment>> CommentsAsync(int achievement) => PagesAsync(Comment.Parse, "GetComments", ("t", 2), ("i", achievement), ("sort", "-submitted"));
 
     /// <summary>Todos os jogos em que o usuário ganhou alguma conquista, do mais recente para o mais antigo.</summary>
-    public async Task<List<GameProgress>> GamesProgressAsync()
-    {
-        const int page = 500; // máximo aceito pelo site
-        var all = new List<GameProgress>();
-        while (true)
-        {
-            var (items, total) = await ReadAsync(e => (e.Get("Results")?.Items().Select(GameProgress.Parse).ToList()
-                    ?? throw new FormatException("Sem Results."), e.Int("Total")),
-                "GetUserCompletionProgress", ("u", Username), ("c", page), ("o", all.Count));
-            all.AddRange(items);
-            if (items.Count < page || all.Count >= total) return all;
-        }
-    }
+    public Task<List<GameProgress>> GamesProgressAsync() => PagesAsync(GameProgress.Parse, "GetUserCompletionProgress", ("u", Username));
 
     /// <summary>O que o usuário ganhou em hardcore nesse período, do mais novo para o mais antigo.</summary>
     public async Task<List<EarnedUnlock>> EarnedSinceAsync(DateTime from, DateTime to)
@@ -115,6 +94,20 @@ public sealed class ApiClient : IDisposable
     public Task<List<GameEntry>> GameListAsync(int console) => ReadAsync(e => e.Items()
         .Select(g => new GameEntry(g.Int("ID"), g.Text("Title"), g.Text("ImageIcon"), g.Int("NumAchievements")))
         .OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList(), "GetGameList", ("i", console), ("f", 1));
+
+    /// <summary>Todas as páginas de uma lista.</summary>
+    async Task<List<T>> PagesAsync<T>(Func<JsonElement, T> parse, string endpoint, params (string Name, object Value)[] query)
+    {
+        const int page = 500; // máximo aceito pelo site
+        var all = new List<T>();
+        while (true)
+        {
+            var (items, total) = await ReadAsync(e => (e.Get("Results")?.Items().Select(parse).ToList() ?? throw new FormatException("Sem Results."), e.Int("Total")),
+                endpoint, [.. query, ("c", page), ("o", all.Count)]);
+            all.AddRange(items);
+            if (items.Count < page || all.Count >= total) return all;
+        }
+    }
 
     async Task<T> ReadAsync<T>(Func<JsonElement, T> parse, string endpoint, params (string Name, object Value)[] query)
     {

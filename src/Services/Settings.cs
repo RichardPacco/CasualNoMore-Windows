@@ -19,6 +19,8 @@ public sealed class SettingsData
     public bool FollowCurrent { get; set; } = true;
     public bool Topmost { get; set; }
     public bool Sound { get; set; } = true;
+    /// <summary>O som da conquista. Só toca com Sound ligado.</summary>
+    public SoundOptions UnlockSound { get; set; } = new();
     public bool HideUnlocked { get; set; }
     public int UnlockSeconds { get; set; } = Settings.DefaultUnlock;
     public int ProfileSeconds { get; set; } = Settings.DefaultProfile;
@@ -31,6 +33,7 @@ public sealed class SettingsData
     public bool Maximized { get; set; }
     public PlayOptions Play { get; set; } = new();
     public ProfileOptions Profile { get; set; } = new();
+    public WantOptions Want { get; set; } = new();
     /// <summary>O que uma versão anterior gravou e esta não usa, como a moldura do modo streamer: fica como estava, em vez de se perder ao salvar.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Unused { get; set; }
 }
@@ -45,6 +48,29 @@ public sealed class ProfileOptions
     public bool Latest { get; set; } = true;
 }
 
+/// <summary>A lista Quero jogar.</summary>
+public sealed class WantOptions
+{
+    /// <summary>Foi a aba aberta por último.</summary>
+    public bool Open { get; set; }
+    public const int LeastZoom = 80;
+    /// <summary>O tamanho, em porcentagem.</summary>
+    public int Zoom { get; set; } = SizeSlider.Default;
+    /// <summary>As colunas à vista, com os nomes de <see cref="WantOrder"/>.</summary>
+    public HashSet<string> Columns { get; set; } = [.. DefaultColumns];
+    public static readonly string[] DefaultColumns = WantOrder.All[1..9];
+    /// <summary>A ficha ao lado da tabela. Desligada, abre embaixo do jogo.</summary>
+    public bool Card { get; set; } = true;
+    public bool Hacks { get; set; } = true;
+    public bool Subsets { get; set; } = true;
+    /// <summary>Jogos que ainda não têm conquistas.</summary>
+    public bool Empty { get; set; }
+    /// <summary>Busca sozinho os números dos jogos que ainda não os têm.</summary>
+    public bool Auto { get; set; } = true;
+    public string Order { get; set; } = WantOrder.Mastery;
+    public bool Down { get; set; }
+}
+
 /// <summary>A tela Jogando, para a segunda tela.</summary>
 public sealed class PlayOptions
 {
@@ -53,6 +79,8 @@ public sealed class PlayOptions
     // o que aparece
     public bool Focus { get; set; } = true;
     public bool Queue { get; set; } = true;
+    /// <summary>A descrição de cada conquista da fila. Com ela, cabem menos.</summary>
+    public bool QueueText { get; set; }
     public bool Session { get; set; } = true;
     public bool Progress { get; set; } = true;
     public bool Comments { get; set; } = true;
@@ -64,10 +92,14 @@ public sealed class PlayOptions
     public bool Latest { get; set; }
     /// <summary>Uma de <see cref="PlayOrder.All"/>.</summary>
     public string Order { get; set; } = PlayOrder.ByTime;
-    /// <summary>Um dos <see cref="Sizes"/>. É o mesmo em qualquer janela: numa maior, aparecem mais conquistas, e não letras maiores.</summary>
-    public string TextSize { get; set; } = "l";
-    /// <summary>Quanto cada tamanho amplia as medidas da tela.</summary>
-    public static readonly IReadOnlyDictionary<string, double> Sizes = new Dictionary<string, double> { ["s"] = 0.5, ["m"] = 0.65, ["l"] = 0.8, ["xl"] = 1, ["xxl"] = 1.3 };
+    public const int LeastZoom = 60;
+    /// <summary>O tamanho, em porcentagem. É o mesmo em qualquer janela: numa maior, aparecem mais conquistas, e não letras maiores.</summary>
+    public int Zoom { get; set; } = SizeSlider.Default;
+    /// <summary>Quanto o tamanho amplia as medidas da tela, que foram feitas para 125%.</summary>
+    [JsonIgnore] public double Scale => 0.8 * Zoom / 100;
+    /// <summary>Até a 0.8.0, o tamanho era um destes. Só para ler o que ficou salvo.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? TextSize { get; set; }
+    public static readonly IReadOnlyDictionary<string, int> OldSizes = new Dictionary<string, int> { ["s"] = 65, ["m"] = 80, ["l"] = 100, ["xl"] = 125, ["xxl"] = 160 };
     // na segunda tela
     public bool Warn { get; set; } = true;
     public bool AutoOpen { get; set; } = true;
@@ -91,12 +123,14 @@ public sealed class Settings
 
     public string Folder { get; }
     public SettingsData Data { get; }
+    public GameStatsStore Stats { get; }
 
     public Settings(string folder)
     {
         Folder = folder;
         Directory.CreateDirectory(folder);
         _file = Path.Combine(folder, "desktop.json");
+        Stats = new(this);
         Data = Read<SettingsData>(_file) ?? new();
         // Um arquivo editado à mão não pode virar uma enxurrada de consultas.
         Data.UnlockSeconds = Math.Clamp(Data.UnlockSeconds, 1, 30);
@@ -104,13 +138,20 @@ public sealed class Settings
         Data.FullSeconds = Math.Clamp(Data.FullSeconds, 60, 3600);
         Data.ListSplit = Math.Clamp(Data.ListSplit, 0.1, 0.9);
         Data.CommentsWidth = Math.Clamp(Data.CommentsWidth, 200, 2000);
+        Data.UnlockSound = UnlockSound.Fix(Data.UnlockSound, folder);
         Data.Pins ??= [];
         Data.Play ??= new();
         Data.Profile ??= new();
+        Data.Want ??= new();
+        Data.Want.Columns ??= [.. WantOptions.DefaultColumns];
+        if (!WantOrder.All.Contains(Data.Want.Order)) (Data.Want.Order, Data.Want.Down) = (WantOrder.Mastery, false);
         Data.Play.Trying ??= [];
         Data.Play.Skipped ??= [];
         if (!PlayOrder.All.Contains(Data.Play.Order)) Data.Play.Order = PlayOrder.ByTime;
-        if (!PlayOptions.Sizes.ContainsKey(Data.Play.TextSize ?? "")) Data.Play.TextSize = "l";
+        if (PlayOptions.OldSizes.TryGetValue(Data.Play.TextSize ?? "", out var size)) Data.Play.Zoom = size;
+        Data.Play.TextSize = null;
+        Data.Play.Zoom = Math.Clamp(Data.Play.Zoom, PlayOptions.LeastZoom, SizeSlider.Most);
+        Data.Want.Zoom = Math.Clamp(Data.Want.Zoom, WantOptions.LeastZoom, SizeSlider.Most);
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
         ForgetUsers();
@@ -210,13 +251,17 @@ public sealed class Settings
     /// <summary>Listas grandes de jogos: o site pede que fiquem em cache.</summary>
     public async Task<List<T>> CachedAsync<T>(string name, Func<Task<List<T>>> fetch)
     {
-        var path = Path.Combine(Folder, $"desktop_{name}.json");
+        var path = PathOf(name);
         if (File.Exists(path) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < ListMaxAge
             && Read<List<T>>(path) is { } cached) return cached;
         var data = await fetch();
-        if (!_erased) Write(path, data);
+        Store(name, data);
         return data;
     }
+
+    string PathOf(string name) => Path.Combine(Folder, $"desktop_{name}.json");
+    internal T? Load<T>(string name) => Read<T>(PathOf(name));
+    internal void Store<T>(string name, T data) { if (!_erased) Write(PathOf(name), data); }
 
     /// <summary>O app se chamava RA Watcher: leva login, fixadas e opções para a pasta com o nome novo.</summary>
     public static void MoveOldFolder(string old, string current)

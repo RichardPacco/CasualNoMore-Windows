@@ -33,6 +33,25 @@ sealed class FakeSite : HttpMessageHandler
     /// <summary>Uma consulta que dá erro, com as outras funcionando.</summary>
     public string Failing { get; set; } = "";
 
+    /// <summary>A lista Want to Play, com Want. A de Friend é particular, como no site quando os dois não se seguem.</summary>
+    public List<object> Wanted { get; set; } = [];
+    public static object Want(int id, string title, int points, int achievements, string console = "PlayStation 2") => new
+    {
+        ID = id, Title = title, ImageIcon = "/Images/085573.png", ConsoleID = 21, ConsoleName = console, PointsTotal = points, AchievementsPublished = achievements,
+    };
+    /// <summary>Os números de cada jogo; sem eles, o site não conhece o jogo.</summary>
+    public Dictionary<int, object> Numbers { get; } = [];
+    /// <param name="mastery">Horas até a mastery, e quantos jogadores entraram na conta.</param>
+    /// <param name="achievements">RetroPoints, quantos jogadores têm e se é perdível.</param>
+    public static object Number((double Hours, int Samples) mastery, (double Hours, int Samples) beat, int players, params (int Retro, int Awarded, bool Missable)[] achievements) => new
+    {
+        NumDistinctPlayers = players, MedianTimeToMaster = mastery.Hours > 0 ? (int?)(mastery.Hours * 3600) : null, TimesUsedInMasteryMedian = mastery.Samples,
+        MedianTimeToBeatHardcore = beat.Hours > 0 ? (int?)(beat.Hours * 3600) : null, TimesUsedInHardcoreBeatMedian = beat.Samples,
+        Achievements = achievements.Select((a, i) => new { ID = i + 1, Points = 10, TrueRatio = a.Retro, Type = a.Missable ? "missable" : null, NumAwarded = a.Awarded, NumAwardedHardcore = a.Awarded / 2 }).ToList(),
+    };
+    /// <summary>De quais jogos os números foram pedidos, em ordem.</summary>
+    public List<int> Asked { get; } = [];
+
     public static object Progressed(int id, string title, int earned, int total, string? award = null, string? awardDate = null, string console = "PlayStation 2") => new
     {
         GameID = id, Title = title, ImageIcon = "/Images/085573.png", ConsoleName = console, MaxPossible = total, NumAwarded = Math.Max(1, earned), NumAwardedHardcore = earned,
@@ -114,6 +133,11 @@ sealed class FakeSite : HttpMessageHandler
                 var part = Progress.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).ToList();
                 body = new { Count = part.Count, Total = Progress.Count, Results = part };
                 break;
+            case "GetUserWantToPlayList":
+                if (friend) return new(HttpStatusCode.Unauthorized);
+                var some = Wanted.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).ToList();
+                body = new { Count = some.Count, Total = Wanted.Count, Results = some };
+                break;
             case "GetAchievementsEarnedBetween":
                 // como o site: no máximo 500, das mais antigas para as mais novas
                 string When(string key) => DateTimeOffset.FromUnixTimeSeconds(long.Parse(query[key]!)).ToString("yyyy-MM-dd HH:mm:ss");
@@ -122,6 +146,10 @@ sealed class FakeSite : HttpMessageHandler
                 break;
             case "GetGameProgression":
                 if (Gate != null) await Gate.Task;
+                var about = int.Parse(query["i"]!);
+                Asked.Add(about);
+                if (Numbers.TryGetValue(about, out var numbers)) { body = numbers; break; }
+                if (Numbers.Count > 0) return new(HttpStatusCode.NotFound);
                 body = new { ID = int.Parse(query["i"]!), Achievements = Times.Select(t => new { ID = t.Id, MedianTimeToUnlockHardcore = t.Seconds, TimesUsedInHardcoreUnlockMedian = t.Samples }) };
                 break;
             case "GetUserRecentlyPlayedGames":
@@ -141,6 +169,33 @@ sealed class FakeTime : TimeProvider
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
     public override long GetTimestamp() => _now;
     public void Advance(double seconds) => _now += TimeSpan.FromSeconds(seconds).Ticks;
+}
+
+sealed class FakePlayer : ISoundPlayer
+{
+    public event Action<bool>? Ended;
+    public List<string> Log { get; set; } = [];
+    public string? File { get; private set; }
+    /// <summary>Um Windows sem o tocador.</summary>
+    public bool Broken { get; set; }
+    public void Play(string file, int volume) { if (Broken) throw new System.Windows.Media.InvalidWmpVersionException(); File = file; Log.Add($"toca {Path.GetExtension(file)} {volume}"); }
+    public void SetVolume(int volume) => Log.Add($"volume {volume}");
+    public void Stop() { File = null; Log.Add("para"); }
+    public void End(bool whole = true) { File = null; Ended?.Invoke(whole); }
+
+    /// <summary>Um WAV de verdade, com um tom baixo.</summary>
+    public static byte[] Wave(double seconds)
+    {
+        const int Rate = 8000;
+        var samples = Enumerable.Range(0, (int)(seconds * Rate)).Select(i => (byte)(128 + 4 * Math.Sin(i * 0.2))).ToArray();
+        using var file = new MemoryStream();
+        using var to = new BinaryWriter(file, System.Text.Encoding.ASCII);
+        void Text(string text) => to.Write(System.Text.Encoding.ASCII.GetBytes(text));
+        Text("RIFF"); to.Write(36 + samples.Length); Text("WAVEfmt "); to.Write(16); to.Write((short)1); to.Write((short)1); to.Write(Rate); to.Write(Rate); to.Write((short)1); to.Write((short)8);
+        Text("data"); to.Write(samples.Length); to.Write(samples);
+        to.Flush();
+        return file.ToArray();
+    }
 }
 
 sealed class TempFolder : IDisposable

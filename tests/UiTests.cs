@@ -42,6 +42,7 @@ public class UiTests
     static void Run()
     {
         HelpTip.Invisible = true;
+        Motion.Forced = false; // só a parte que olha o movimento o liga
         using var folder = new TempFolder();
         var shots = Environment.GetEnvironmentVariable("CNM_SHOTS");
         var site = new FakeSite();
@@ -63,7 +64,7 @@ public class UiTests
         Theme.Use(settings.Data);
         var images = new ImageCache(Path.Combine(folder.Path, "img"), shots == null ? site : null);
         var watcher = new Watcher(new ApiClient("jogador", FakeSite.Key, site), settings.Data);
-        var window = Show(new MainWindow(watcher, settings, images, () => DateTime.UtcNow + Later) { Maximize = () => { } }); // maximizar a traria para a tela da pessoa
+        var window = Show(new MainWindow(watcher, settings, images, () => DateTime.UtcNow + Later, Player) { Beep = () => Beeps++, Maximize = () => { } }); // maximizar a traria para a tela da pessoa
         (window.Width, window.Height) = (1360, 860); // o tamanho inicial depende do monitor; o do GitHub é menor
         var model = (MainViewModel)window.DataContext;
         Wait(() => model.Rows.Count > 0);
@@ -176,9 +177,12 @@ public class UiTests
             CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
             CheckSettings(window, model, watcher, site, settings, folder.Path, shots);
             CheckTips(window, watcher, settings, shots);
+            CheckSound(window, model, watcher, site, settings, shots);
             CheckProfile(window, model, watcher, site, settings, shots);
         }
-        if (string.IsNullOrEmpty(group) || group == "jogando") CheckPlay(window, model, watcher, site, settings, shots);
+        if (string.IsNullOrEmpty(group) || group == "quero") CheckWant(window, model, watcher, site, settings, shots);
+        if (string.IsNullOrEmpty(group) || group == "set") CheckScene(Path.Combine(folder.Path, "img"), shots);
+        if (string.IsNullOrEmpty(group) || group.StartsWith("jogando")) CheckPlay(window, model, watcher, site, settings, shots);
 
         var picker = Show(new GameWindow(watcher.Api, settings, images));
         var games = (ListBox)picker.FindName("Games");
@@ -232,7 +236,7 @@ public class UiTests
         window.Close();
 
         // limpar o app: volta tudo ao de fábrica, sem a conta, as imagens nem as cores escolhidas
-        (settings.Data.Background, settings.Data.Language, settings.Data.Play.TextSize) = ("forest", Lang.OfWindows == "pt" ? "en" : "pt", "s");
+        (settings.Data.Background, settings.Data.Language, settings.Data.Play.Zoom) = ("forest", Lang.OfWindows == "pt" ? "en" : "pt", 60);
         settings.Save();
         Lang.Use(settings.Data.Language);
         Theme.Use(settings.Data);
@@ -241,7 +245,7 @@ public class UiTests
         File.WriteAllText(Path.Combine(pictures, "Badge_1.png"), "x");
         var (fresh, _, clean) = Result(App.StartOverAsync(settings, images));
         Assert.True(clean && !Directory.Exists(pictures) && !File.Exists(Path.Combine(folder.Path, "desktop.json")));
-        Assert.Equal((null, "", Palette.DefaultBackground, "l", Lang.OfWindows), (fresh.Key, fresh.Data.Username, fresh.Data.Background, fresh.Data.Play.TextSize, Lang.Current));
+        Assert.Equal((null, "", Palette.DefaultBackground, 100, Lang.OfWindows), (fresh.Key, fresh.Data.Username, fresh.Data.Background, fresh.Data.Play.Zoom, Lang.Current));
         settings.Save(); // a janela antiga não grava mais nada por cima
         Assert.False(File.Exists(Path.Combine(folder.Path, "desktop.json")));
     }
@@ -391,7 +395,7 @@ public class UiTests
             Lang.Use(lang);
             void Collect(DependencyObject root) { Pause(40); texts.AddRange(Tips(root).Select(t => t.Text)); }
             Collect(window);
-            var options = Show(new SettingsWindow(settings));
+            var options = Show(new SettingsWindow(settings, new(settings, new FakePlayer())));
             Collect(options);
             if (shots != null) Save(options, shots, "configuracoes_" + lang);
             options.Close();
@@ -428,7 +432,97 @@ public class UiTests
             }
         }
         Assert.Equal(all["pt"].Count, all["en"].Count);
-        Assert.Equal(4, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
+        Assert.Equal(5, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
+        Lang.Use("pt");
+    }
+
+    static readonly FakePlayer Player = new();
+    static int Beeps;
+
+    /// <summary>O som da conquista: a linha nas Configurações, em cada situação e idioma, e o que toca quando sai uma.</summary>
+    static void CheckSound(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string? shots)
+    {
+        Lang.Use("pt");
+        var sound = new UnlockSound(settings, Player);
+        var options = Show(new SettingsWindow(settings, sound));
+        T Find<T>(string name) => (T)options.FindName(name);
+        bool Shown(string name) => Find<UIElement>(name).IsVisible;
+        void Hit(string name) { Assert.True(Shown(name), name); Find<Button>(name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(40); }
+        void Fits(string where)
+        {
+            foreach (var language in new[] { "en", "pt" })
+            {
+                Lang.Use(language);
+                Pause(60);
+                Assert.True(options.ActualHeight <= 680, $"{where}: {options.ActualHeight} de altura não cabe em 720p");
+                Assert.All(FindAll<TextBlock>(options).Where(t => t.IsVisible && t.TextTrimming == TextTrimming.None), t => Assert.True(LayoutInformation.GetLayoutClip(t) == null, $"{where}: {t.Text} cortado"));
+                if (shots != null) Save(options, shots, $"som_{where}_{language}");
+            }
+        }
+        string Put(string name, byte[] bytes) { var path = Path.Combine(settings.Folder, name); File.WriteAllBytes(path, bytes); return path; }
+        void Use(string path) { Result(sound.UseAsync(path)); Pause(40); }
+
+        settings.Data.Sound = true;
+        Assert.Equal(("O som do Windows", "Escolher arquivo...", false, false, false), (Find<TextBlock>("SoundName").Text, (string)Find<Button>("SoundPick").Content, Shown("SoundPlay"), Shown("SoundRemove"), Shown("SoundLevel")));
+        Fits("nenhum");
+        Use(Put("Uma música com um nome bem comprido, daquelas com artista, álbum, faixa e ano (versão ao vivo, remasterizada).wav", FakePlayer.Wave(0.2)));
+        Assert.True(Shown("SoundPlay") && Shown("SoundRemove") && Shown("SoundLevel") && !Shown("SoundNote"));
+        Fits("comprido");
+        Hit("SoundPlay");
+        Assert.Equal(("Parar", "toca .wav 80"), ((string)Find<Button>("SoundPlay").Content, Player.Log[^1]));
+        Find<DragBar>("SoundBar").PickAt(0);
+        Assert.Equal(("5%", 5, "volume 5"), (Find<TextBlock>("SoundPercent").Text, new Settings(settings.Folder).Data.UnlockSound.Volume, Player.Log[^1]));
+        Hit("SoundPlay");
+        Assert.Equal(("Ouvir", null), ((string)Find<Button>("SoundPlay").Content, Player.File));
+        Use(Put("foto.mp3", [1, 2, 3]));
+        Assert.Equal((Lang.T("soundBadType"), true), (Find<TextBlock>("SoundNote").Text, sound.Has));
+        Fits("errado");
+        settings.Data.Sound = false;
+        Use(Put("vitoria.wav", FakePlayer.Wave(0.3)));
+        Assert.Equal(Lang.T("soundIsOff"), Find<TextBlock>("SoundNote").Text);
+        Fits("desligado");
+        settings.Data.Sound = true;
+        // fechar as Configurações cala o que a pessoa estava ouvindo
+        Hit("SoundPlay");
+        options.Close();
+        Pause(40);
+        Assert.Null(Player.File);
+
+        // sai uma conquista: toca o escolhido; com Som desligado, nada; e, se ele não tocar, o do Windows
+        void Win(int id)
+        {
+            (Player.Log, var before) = ([], watcher.Game!.Achievements.Count);
+            site.Games[1].Add(FakeSite.Item(id));
+            _ = watcher.RefreshAsync();
+            Wait(() => watcher.Game!.Achievements.Count == before + 1);
+            site.Games[1][^1]["DateEarnedHardcore"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+            _ = watcher.RefreshAsync();
+            Wait(() => watcher.Game!.Achievements[id].Unlocked);
+            Pause(30);
+        }
+        window.ShowPlay(false);
+        _ = watcher.WatchAsync(1);
+        Wait(() => watcher.Game?.Id == 1);
+        Beeps = 0;
+        Win(9101);
+        Assert.Equal((1, "toca .wav 5", 0), (Player.Log.Count(l => l.StartsWith("toca")), Player.Log.First(l => l.StartsWith("toca")), Beeps));
+        model.Sound = false; // no meio: para
+        Assert.Null(Player.File);
+        Win(9102);
+        Assert.Equal((false, 0), (Player.Log.Any(l => l.StartsWith("toca")), Beeps));
+        model.Sound = true;
+        Player.Broken = true;
+        Win(9103);
+        Assert.Equal(1, Beeps);
+        Player.Broken = false;
+        _ = sound.ClearAsync();
+        Win(9104);
+        Assert.Equal((false, 2), (Player.Log.Any(l => l.StartsWith("toca")), Beeps));
+        model.Sound = false;
+        site.Games[1].RemoveAll(a => (int)a["ID"]! > 9000);
+        _ = watcher.RefreshAsync();
+        Wait(() => !watcher.Game!.Achievements.ContainsKey(9101));
+        model.HideBanner();
         Lang.Use("pt");
     }
 
@@ -641,6 +735,395 @@ public class UiTests
     }
 
     /// <summary>
+    /// Quero jogar: a barra e o rodapé não mudam, cada janela mostra a lista sem nada cortado, as colunas ficam embaixo dos títulos, e a ordem, os filtros,
+    /// a ficha, as opções, a busca e cada situação da lista funcionam.
+    /// </summary>
+    static void CheckWant(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string? shots)
+    {
+        var (view, want, o) = ((WantView)window.FindName("WantArea"), window.Want, settings.Data.Want);
+        T Part<T>(string name) => (T)view.FindName(name);
+        bool Shown(string name) => Part<UIElement>(name).IsVisible;
+        void Hit(ButtonBase button)
+        {
+            Assert.True(button.IsVisible && button.IsEnabled, $"{button.Name} {button.Content} não está à vista");
+            if (button is ToggleButton toggle) toggle.IsChecked = button is RadioButton || toggle.IsChecked != true;
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pause(50);
+        }
+        void Press(string name) => Hit(view.FindName(name) as ButtonBase ?? window.FindName(name) as ButtonBase ?? FindAll<ButtonBase>(view).First(b => b.Name == name && b.IsVisible));
+        // o relógio anda, e o da janela chama a busca
+        void Pass(int seconds) { for (var i = 0; i < seconds; i++) { Later += TimeSpan.FromSeconds(1); want.Tick(); Pause(1); } Pause(30); }
+        (window.Width, window.Height) = (1360, 860);
+        Lang.Use("pt");
+        settings.Data.Username = "jogador";
+        (string Name, string Console, int Points, int Set, double Mastery, int Samples, double Beat, int Players, int Missable)[] games =
+        [
+            ("Légua", "Master System", 150, 15, 1.8, 90, 1.1, 1260, 0), ("Garimpo", "Game Boy", 180, 18, 2.2, 130, 1.4, 2977, 0), ("Farol cego", "Game Boy Advance", 275, 22, 3.4, 210, 2.1, 4025, 0),
+            ("Noventa segundos", "Arcade", 300, 20, 4.7, 66, 0.6, 3301, 0), ("Bigorna azul", "Mega Drive/Genesis", 400, 28, 6.5, 300, 3.2, 5230, 0), ("~Hack~ Maré baixa", "Game Boy Color", 310, 27, 8.1, 3, 4.6, 214, 0),
+            ("Couraça", "SNES/Super Famicom", 450, 36, 9.2, 412, 5.1, 6118, 0), ("Hotel Vésper", "PlayStation 2", 470, 40, 12, 88, 7.5, 2210, 5), ("Deriva", "Dreamcast", 385, 31, 14, 4, 8.4, 640, 1),
+            ("Jardim vertical", "Nintendo 64", 420, 34, 16, 120, 9.8, 3488, 0), ("Fio de prata", "SNES/Super Famicom", 600, 52, 19, 240, 12, 4100, 3), ("O jogo de nome mais comprido de toda a coleção, com subtítulo, parte dois e tudo [Subset - Sem levar dano]", "NES/Famicom", 1000, 120, 1240, 9, 610, 98300, 112),
+            ("Atlas de cinzas", "PlayStation 2", 755, 62, 48, 51, 31, 1890, 12), ("Ciclo da maré", "Nintendo DS", 500, 45, 0, 0, 22, 95, 2), ("Ninguém ainda", "3DO Interactive Multiplayer", 90, 9, 0, 0, 0, 3, 0),
+        ];
+        var others = Enumerable.Range(1, 25).Select(i => (Name: $"Jogo da estante {i}", Console: "PlayStation Portable", Points: 200 + i, Set: 20, Mastery: 60.0 + i, Samples: 50, Beat: 20.0 + i, Players: 900 + i, Missable: 0));
+        site.Wanted = games.Concat(others).Select((g, i) => FakeSite.Want(400 + i, g.Name, g.Points, g.Set, g.Console)).Append(FakeSite.Want(490, "Sem conquistas ainda", 0, 0)).ToList();
+        site.Numbers.Clear();
+        foreach (var (g, i) in games.Concat(others).Select((g, i) => (g, i)))
+            site.Numbers[400 + i] = FakeSite.Number((g.Mastery, g.Samples), (g.Beat, g.Samples), g.Players, Enumerable.Range(0, g.Set).Select(k => (Retro: g.Points / g.Set * (k == 0 ? 9 : 1), Awarded: Math.Max(1, g.Players / (k + 2)), Missable: k < g.Missable)).ToArray());
+        (o.Open, o.Card, o.Auto, o.Order, o.Down, o.Columns) = (false, true, true, WantOrder.Mastery, false, [.. WantOptions.DefaultColumns]);
+        window.ShowPlay(false);
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count > 0);
+        (site.Seen, site.Presence) = (null, "");
+        Later += TimeSpan.FromHours(1); // ninguém está jogando
+        window.Play.Tick();
+        site.Asked.Clear();
+        Pause(60);
+
+        // a aba abre a lista e já vai buscando; a barra e o rodapé ficam onde estavam
+        string Bar() => string.Join("|", new[] { "Header", "Footer" }.SelectMany(n => FindAll<FrameworkElement>((DependencyObject)window.FindName(n))).Where(e => e.IsVisible && e.Name != "" && e.Name != "CountdownText" && Parent<RadioButton>(e) == null)
+            .Select(e => $"{e.Name} {e.TransformToAncestor(window).Transform(new())} {e.RenderSize}"));
+        var bar = Bar();
+        Press("TabWant");
+        Wait(() => want.Games != null);
+        Pause(80);
+        Assert.True(view.IsVisible && !((UIElement)window.FindName("Home")).IsVisible && bar == Bar(), "a barra ou o rodapé mudaram com Quero jogar aberta");
+        Assert.Equal((true, true, false), (((RadioButton)window.FindName("TabWant")).IsChecked, ((UIElement)window.FindName("OptionsButton")).IsEnabled, ((UIElement)window.FindName("HideUnlockedBox")).IsEnabled));
+        Assert.True(new Settings(settings.Folder).Data is { Want.Open: true, Play.Open: false }); // é a que abre na próxima vez
+        Pass(8);
+        Assert.True(Shown("Strip") && Shown("StripStop") && !Shown("StripGo") && Part<TextBlock>("StripTitle").Text.StartsWith("Buscando os dados de cada jogo: ") && Part<TextBlock>("StripTitle").Text.EndsWith(" de 40"), Part<TextBlock>("StripTitle").Text);
+        Assert.False(Part<Button>("UpdateAll").IsEnabled);
+        var rows = Part<ListBox>("Rows");
+        IEnumerable<WantView.Row> List() => rows.Items.Cast<WantView.Row>();
+        Assert.Contains(List(), r => r.Cells[0].Value == "...");
+        Fits("buscando");
+        if (shots != null) { Pause(400); Save(window, shots, "quero_buscando"); }
+
+        // parar, e buscar o resto
+        Press("StripStop");
+        Assert.True(Shown("StripGo") && !Shown("StripStop") && Part<Button>("StripGo").Content.Equals("Buscar os que faltam") && Part<TextBlock>("StripTitle").Text.EndsWith(" de 40 jogos com os dados"), Part<TextBlock>("StripTitle").Text);
+        Assert.DoesNotContain(List(), r => r.Cells[0].Value == "...");
+        Fits("parada");
+        Press("StripGo");
+        // começou a jogar: espera, e a pessoa pode insistir
+        site.Seen = DateTime.UtcNow + Later;
+        _ = watcher.RefreshAsync();
+        Wait(() => window.Play.Session.IsPlaying);
+        Pass(1);
+        Assert.True(Shown("StripGo") && Shown("StripStop") && Part<TextBlock>("StripTitle").Text.StartsWith("Esperando você parar de jogar"), Part<TextBlock>("StripTitle").Text);
+        Fits("esperando");
+        if (shots != null) Save(window, shots, "quero_esperando");
+        var asked = site.Asked.Count;
+        Press("StripGo");
+        Pass(60);
+        Assert.Equal((false, 40, true), (want.Fetcher.IsRunning, want.Known.Have, site.Asked.Count > asked));
+        Assert.False(Shown("Strip"));
+
+        // a tabela: a ordem, as colunas embaixo dos títulos e a ficha do primeiro
+        Assert.Equal(("Légua", "~1,8 h", "~1,1 h", "150", "83"), (List().First().Name, List().First().Cells[0].Value, List().First().Cells[1].Value, List().First().Cells[2].Value, List().First().Cells[3].Value));
+        Assert.Equal("Ninguém ainda", List().Last().Name);
+        Assert.Equal("40 jogos", Part<TextBlock>("Count").Text);
+        WantView.Card Side() => (WantView.Card)Part<ContentControl>("SideContent").Content;
+        Assert.Equal(("Légua", "Dados de hoje", false), (Side().Name, Side().When, Side().IsCurrent));
+        Press("Head_missable");
+        Press("Head_missable");
+        Assert.Equal(("Perdíveis ↓", "112", WantView.Look.Danger), (FindAll<Button>(Part<StackPanel>("Heads")).Single(b => b.Name == "Head_missable").Content, List().First().Cells[5].Value, List().First().Cells[5].Look));
+        if (shots != null) { Pause(300); Save(window, shots, "quero_perdiveis"); }
+        Press("Head_name");
+        Assert.Equal("Atlas de cinzas", List().First().Name);
+        Press("Head_mastery");
+
+        // escolher outro na lista muda a ficha, e a rolagem não volta ao começo
+        rows.SelectedIndex = 7;
+        Pause(60);
+        Assert.Equal(("Hotel Vésper", true, 1), (Side().Name, List().ElementAt(7).IsPicked, List().Count(r => r.IsPicked)));
+        var scroll = Find<ScrollViewer>(rows, _ => true);
+        scroll.ScrollToVerticalOffset(300);
+        Pause(60);
+        Later += TimeSpan.FromDays(3);
+        site.Numbers[407] = FakeSite.Number((11, 90), (7, 90), 2300, (900, 30, true));
+        asked = site.Asked.Count;
+        Press("UpdateOne");
+        Wait(() => want.Updating == 0);
+        Pause(60);
+        Assert.Equal((asked + 1, "Atualizado agora", "~11 h", 300.0), (site.Asked.Count, Side().When, Side().Mastery.Value, Math.Round(scroll.VerticalOffset)));
+        Assert.Matches(@"^Dados de \d+ de \w+ de \d{4}$", Card(0).When);
+        WantView.Card Card(int index) { rows.SelectedIndex = index; Pause(50); return Side(); }
+
+        // cada janela, nos dois idiomas
+        var opened = "";
+        view.OpenSite = address => opened = address;
+        foreach (var language in new[] { "en", "pt" })
+            foreach (var (w, h) in new[] { (1360, 860), (1920, 1080), (1280, 720), (1120, 700), (900, 700), (600, 1000), (500, 620) })
+            {
+                Lang.Use(language);
+                (window.Width, window.Height) = (w, h);
+                Pause(80);
+                Fits($"quero {language} {w}x{h}");
+                Assert.Equal((w >= 1360, w >= 900), (Shown("Side"), Shown("ColumnHeads")));
+                if (shots != null) { Pause(250); Save(window, shots, $"quero_{language}_{w}x{h}"); }
+                if (Shown("Side")) continue;
+                // sem a ficha ao lado, um clique a abre embaixo do jogo, e outro fecha
+                Open(4);
+                Assert.True(List().ElementAt(4).IsOpen && List().Count(r => r.IsOpen) == 1);
+                Fits($"quero {language} {w}x{h} aberto");
+                if (shots != null) Save(window, shots, $"quero_{language}_{w}x{h}_ficha");
+                Open(4);
+                Assert.DoesNotContain(List(), r => r.IsOpen);
+            }
+        void Open(int index)
+        {
+            rows.ScrollIntoView(rows.Items[index]);
+            Pause(50);
+            var box = (ListBoxItem)rows.ItemContainerGenerator.ContainerFromIndex(index);
+            Click(Find<Grid>(box, g => g.MinHeight > 40), UIElement.MouseLeftButtonUpEvent);
+            Pause(60);
+        }
+
+        // estreita: a ordem vem da lista, e o dado dela aparece em cada jogo
+        (window.Width, window.Height) = (600, 1000);
+        Pause(80);
+        Assert.Equal(("~1,8 h", "83 pontos/h"), (List().First().Cells.Single().Value, List().First().Cells.Single().Note));
+        var sort = Part<ComboBox>("SortBox");
+        sort.SelectedItem = sort.Items.Cast<WantView.Choice>().Single(c => c.Value == "players");
+        Pause(60);
+        void AtTop() => Assert.True(scroll.VerticalOffset < 1 && Math.Abs(((ListBoxItem)rows.ItemContainerGenerator.ContainerFromIndex(0)).TransformToAncestor(rows).Transform(new()).Y) < 1, $"a lista não voltou ao começo: {scroll.VerticalOffset}");
+        AtTop();
+        Assert.Equal(("98.300", "Jogadores", "112 perdíveis", "↓"), (List().First().Cells.Single().Value, List().First().Cells.Single().Note, List().First().Missable, Part<Button>("SortTurn").Content));
+        Fits("estreita por jogadores");
+        if (shots != null) Save(window, shots, "quero_estreita_jogadores");
+        Press("SortTurn");
+        AtTop();
+        Assert.Equal("3", List().First().Cells.Single().Value);
+        sort.SelectedItem = sort.Items.Cast<WantView.Choice>().Single(c => c.Value == "mastery");
+        // com o teclado: Enter abre, e Esc fecha
+        Pause(60);
+        var first = (ListBoxItem)rows.ItemContainerGenerator.ContainerFromIndex(0);
+        first.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Pause(50);
+        Assert.True(List().First().IsOpen);
+        site.Games[400] = [FakeSite.Item(4001)];
+        Press("Track");
+        Wait(() => settings.Data.GameId == 400);
+        Assert.False(model.FollowCurrent);
+        Pause(80);
+        Assert.True(view.IsVisible && List().First().Details!.IsCurrent, "o jogo acompanhado aparece como o da tela");
+        Hit(FindAll<Button>(rows).First(b => b.IsVisible && b.Content is "Ver no site"));
+        Assert.Equal("https://retroachievements.org/game/400", opened);
+        Escape(window);
+        Assert.False(List().First().IsOpen);
+        (window.Width, window.Height) = (1360, 860);
+        Pause(80);
+
+        // os filtros
+        scroll.ScrollToVerticalOffset(400);
+        Pause(40);
+        Press("Limit_10");
+        AtTop();
+        Assert.Equal(("7 de 40", 7), (Part<TextBlock>("Count").Text, List().Count()));
+        Press("NoMissable");
+        var consoles = Part<ComboBox>("ConsoleBox");
+        Assert.Equal(("Todos os consoles", "3DO Interactive Multiplayer (1)"), (((WantView.Choice)consoles.Items[0]).Text, ((WantView.Choice)consoles.Items[1]).Text));
+        consoles.SelectedItem = consoles.Items.Cast<WantView.Choice>().Single(c => c.Value == "SNES");
+        Pause(60);
+        Assert.Equal("Couraça", List().Single().Name);
+        Fits("com filtros");
+        if (shots != null) Save(window, shots, "quero_filtros");
+        Part<TextBox>("FindBox").Text = "nada disso";
+        Pause(60);
+        Assert.True(Shown("MessageArea") && !Shown("Side") && !Shown("Header") && Part<TextBlock>("MessageTitle").Text == "Nenhum jogo passa nesses filtros");
+        Fits("sem nada nos filtros");
+        if (shots != null) Save(window, shots, "quero_sem_nada");
+        Press("MessageButton");
+        Assert.Equal((40, "", false, true), (List().Count(), Part<TextBox>("FindBox").Text, Part<ToggleButton>("NoMissable").IsChecked, FindAll<RadioButton>(Part<StackPanel>("LimitChoices")).First().IsChecked));
+        Part<TextBox>("FindBox").Text = "mare";
+        Pause(60);
+        Assert.Equal(2, List().Count());
+        Escape(window); // limpa a busca
+        Assert.Equal((40, true), (List().Count(), view.IsVisible));
+
+        // Me surpreenda: escolhe, mostra e rola até ele
+        view.Draw = count => count - 1;
+        Press("Surprise");
+        Pause(60);
+        Assert.Equal(List().Last().Name, Side().Name);
+        Assert.True(scroll.VerticalOffset > 500, "não rolou até o sorteado");
+
+        // o que aparece: cada opção muda só a sua parte
+        Press("OptionsButton");
+        Fits("opções de quero jogar");
+        if (shots != null) { Pause(200); Save(window, shots, "quero_opcoes"); }
+        string Columns() => string.Join(" ", FindAll<Button>(Part<StackPanel>("Heads")).Select(b => (string)b.Tag));
+        void Flip(string name) => Hit(FindAll<CheckBox>(Part<StackPanel>("OptionList")).Single(c => c.Name == "Set_" + name));
+        string Notes() => string.Join("|", FindAll<TextBlock>(Part<StackPanel>("OptionList")).Select(t => t.Text));
+        Assert.Contains("Sem lugar nesta largura: Jogadores.", Notes());
+        foreach (var column in new[] { "players", "rarest", "beat" }) { Assert.Contains(column, Columns() + " players"); Flip("want_" + column); Assert.DoesNotContain(column, Columns()); }
+        Assert.DoesNotContain("Sem lugar", Notes());
+        Flip("want_ratio");
+        Assert.Equal("mastery points rate retro missable ratio", Columns());
+        Fits("outras colunas");
+        Flip("wantHacks");
+        Flip("wantSubsets");
+        Flip("wantWithoutSet");
+        Pause(60);
+        Assert.Equal((39, "Sem conquistas ainda"), (List().Count(), List().Last().Name));
+        Hit(FindAll<RadioButton>(Part<StackPanel>("OptionList")).Single(r => r.Name == "Fetch_ask"));
+        Assert.True(new Settings(settings.Folder).Data.Want is { Hacks: false, Subsets: false, Empty: true, Auto: false, Columns.Count: 6 });
+        Flip("wantCard");
+        SlideAt(Part<SizeSlider>("SizeOption"), () => o.Zoom, 80);
+        Escape(window); // fecha as opções, e não a aba
+        Pause(80);
+        Assert.True(!Shown("Drawer") && view.IsVisible && !Shown("Side"));
+        (o.Card, o.Hacks, o.Subsets, o.Empty, o.Auto, o.Columns) = (true, true, true, false, true, [.. WantOptions.DefaultColumns]);
+        want.Save();
+        Pause(60);
+
+        // o tamanho: a letra cresce na proporção, nada é cortado, e o que não cabe na janela vale até onde dá
+        double Letter() => FindAll<TextBlock>(rows).First(t => t.IsVisible && t.Text == List().First().Name).TransformToAncestor(view).TransformBounds(new(0, 0, 0, 14)).Height;
+        foreach (var (w, h, percent, whole, table) in new[]
+                 {
+                     (2560, 1405, 150, true, true), (2560, 1405, 200, true, true), (2560, 1405, 80, true, true), (1920, 1080, 130, true, true), (1360, 860, 125, true, true), (1360, 860, 200, false, false),
+                     (1360, 860, 80, true, true), (900, 700, 120, true, false), (600, 1000, 150, false, false), (500, 620, 200, false, false), (500, 620, 80, true, false),
+                 })
+        {
+            (window.Width, window.Height, o.Zoom) = (w, h, percent);
+            want.Save();
+            Pause(80);
+            scroll.ScrollToTop();
+            Fits($"quero {percent}% {w}x{h}");
+            var shown = Math.Min(percent, Math.Max(100, 100 * Math.Min(view.ActualWidth / 480, view.ActualHeight / 345)));
+            Assert.Equal(whole, shown >= percent);
+            Assert.True(Math.Abs(Letter() / 14 * 100 - shown) <= 1 && Shown("ColumnHeads") == table, $"{percent}% em {w}x{h}: ficou em {Letter() / 14:P0}, com tabela {Shown("ColumnHeads")}");
+            if (shots != null) { Pause(200); Save(window, shots, $"quero_{percent}_{w}x{h}"); }
+        }
+        // arrastar com as opções abertas muda a lista na hora, e o painel não sai do lugar
+        (window.Width, window.Height, o.Zoom) = (2560, 1405, 100);
+        want.Save();
+        Press("OptionsButton");
+        Rect Panel() { var drawer = Part<FrameworkElement>("Drawer"); return drawer.TransformToAncestor(view).TransformBounds(new(drawer.RenderSize)); }
+        var (panel, letter) = (Panel(), Letter());
+        Part<SizeSlider>("SizeOption").PickAt(150);
+        Pause(80);
+        Assert.True(Letter() > letter && Panel() == panel, $"{letter} para {Letter()}, painel de {panel} para {Panel()}");
+        if (shots != null) { Pause(200); Save(window, shots, "quero_tamanho"); }
+        Press("SizeBack");
+        Escape(window);
+        (window.Width, window.Height) = (1360, 860);
+        Pause(80);
+
+        // todos de novo
+        Assert.Contains("dos 40 jogos", (string)Part<Button>("UpdateAll").ToolTip);
+        asked = site.Asked.Count;
+        Press("UpdateAll");
+        Pass(3);
+        Assert.True(Shown("Strip") && site.Asked.Count >= asked + 3);
+        Assert.DoesNotContain(List(), r => r.Name == "Légua" && r.Cells[0].Value == "..."); // o que havia continua à vista
+        // sem internet no meio: diz por quê, e continua de onde parou
+        site.Failing = "GetGameProgression";
+        Pass(8);
+        Assert.Equal((Lang.T("errServer"), "Continuar"), (Part<TextBlock>("StripText").Text, Part<Button>("StripGo").Content));
+        Fits("parou por erro");
+        site.Failing = "";
+        Press("StripGo");
+        Assert.True(want.Fetcher.IsRunning);
+        Press("StripStop");
+
+        // outro tema
+        SendTheme(window, light: !Theme.IsLight);
+        Pause(60);
+        if (shots != null) Save(window, shots, "quero_tema");
+        SendTheme(window, light: !Theme.IsLight);
+        Assert.All(FindAll<HelpTip>(view), t => Assert.False(string.IsNullOrEmpty(t.Text)));
+
+        // a de outra pessoa é particular, e o botão leva à troca de usuário
+        window.TakeKeyboard = () => { };
+        site.Friend = "Fulana";
+        _ = watcher.SwitchAsync(watcher.Api.For("Fulana"));
+        Wait(() => want.IsPrivate && model.UserName == "Fulana");
+        Pause(60);
+        Assert.Equal(("A lista de Fulana é particular", false, false), (Part<TextBlock>("MessageTitle").Text, Shown("Toolbar"), Shown("Strip")));
+        Fits("particular");
+        if (shots != null) Save(window, shots, "quero_particular");
+        Press("MessageButton");
+        var profile = (ProfileView)window.FindName("ProfileArea");
+        Assert.True(profile.IsVisible && profile.IsTyping);
+        Escape(window);
+        Escape(window);
+        Assert.True(view.IsVisible, "fechar o perfil volta para Quero jogar");
+        // vazia e com erro
+        site.Wanted = [];
+        site.Failing = "GetUserWantToPlayList";
+        _ = watcher.SwitchAsync(watcher.Api.For("jogador"));
+        Wait(() => want.Error?.Kind == ApiErrorKind.Server && !want.IsLoading);
+        Pause(60);
+        Assert.Equal((Lang.T("errServer"), "Tentar de novo"), (Part<TextBlock>("MessageTitle").Text, Part<Button>("MessageButton").Content));
+        site.Failing = "";
+        Press("MessageButton");
+        Wait(() => want.Games is { Count: 0 });
+        Pause(60);
+        Assert.Equal("A lista está vazia", Part<TextBlock>("MessageTitle").Text);
+        Fits("vazia");
+        if (shots != null) Save(window, shots, "quero_vazia");
+        (site.Friend, site.Presence) = ("", "Capítulo 2, explorando a torre");
+        site.Numbers.Clear();
+        window.ShowPlay(false);
+        Assert.False(want.IsOpen);
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count > 0);
+
+        void Fits(string where)
+        {
+            Pause(60);
+            CheckHeader(window, where);
+            var room = new Rect(view.RenderSize);
+            Rect At(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new(e.RenderSize));
+            bool Seen(Rect area) { var list = At(rows); return area.Top >= list.Top - 0.5 && area.Bottom <= list.Bottom + 0.5; }
+            foreach (var text in FindAll<TextBlock>(view).Where(t => t.IsVisible && t.ActualWidth > 0 && t.Text != "" && Parent<ComboBox>(t) == null))
+            {
+                var area = At(text);
+                Assert.True(area.Left >= -0.5 && area.Right <= room.Right + 0.5, $"{where}: \"{text.Text}\" para fora da janela, em {area} de {room}");
+                var row = Parent<ListBoxItem>(text);
+                if (row != null && !Seen(At(row))) continue; // a parte que rola
+                Assert.True(text.TextTrimming != TextTrimming.None || LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
+                // nem por quem está em volta: um grupo mais largo que o lugar dele aparece pela metade. O que rola na vertical só é visto na largura
+                for (var around = VisualTreeHelper.GetParent(text); around != view; around = VisualTreeHelper.GetParent(around))
+                    if (around is FrameworkElement box && LayoutInformation.GetLayoutClip(box) is { } clip)
+                    {
+                        var seen = box.TransformToAncestor(view).TransformBounds(clip.Bounds);
+                        Assert.True(area.Left >= seen.Left - 0.6 && area.Right <= seen.Right + 0.6, $"{where}: \"{text.Text}\" cortado por {box.GetType().Name} {box.Name}: {area} em {seen}");
+                    }
+            }
+            // nada em cima de nada, no alto e dentro de cada linha
+            void Apart(IEnumerable<FrameworkElement> all, string what)
+            {
+                var areas = all.Where(e => e.IsVisible && e.ActualWidth > 0).Select(e => (e, Area: Rect.Inflate(At(e), -0.6, -0.6))).ToList();
+                for (var i = 0; i < areas.Count; i++)
+                    for (var k = i + 1; k < areas.Count; k++)
+                        Assert.False(areas[i].Area.IntersectsWith(areas[k].Area), $"{where}: em {what}, {areas[i].e.Name} {(areas[i].e as TextBlock)?.Text} sobre {areas[k].e.Name} {(areas[k].e as TextBlock)?.Text}");
+            }
+            Apart(Part<WrapPanel>("Filters").Children.Cast<FrameworkElement>().Append(Part<Grid>("FindArea")).Append(Part<Button>("UpdateAll")).Append(Part<Button>("Surprise")), "os filtros");
+            foreach (var row in FindAll<ListBoxItem>(rows).Where(r => r.IsVisible)) Apart(FindAll<TextBlock>(row).Where(t => t.Text != ""), "uma linha");
+            if (!Shown("Rows")) return;
+            var viewport = Find<ScrollViewer>(rows, _ => true).ViewportWidth;
+            Assert.All(FindAll<ListBoxItem>(rows), r => Assert.True(Math.Abs(r.ActualWidth - viewport) < 1, $"{where}: linha de {r.ActualWidth:0} numa lista de {viewport:0}"));
+            var visible = FindAll<ListBoxItem>(rows).Where(r => Seen(At(r))).ToList();
+            if (where.EndsWith("aberto"))
+            {
+                // a ficha pode ser mais alta que a lista, e aí rola; o nome do jogo aberto continua à vista
+                var name = Find<TextBlock>(FindAll<ListBoxItem>(rows).Single(r => ((WantView.Row)r.DataContext).IsOpen), _ => true);
+                Assert.True(Seen(At(name)), $"{where}: o nome ficou em {At(name)}, fora da lista em {At(rows)}");
+                return;
+            }
+            Assert.True(visible.Count >= Math.Min(2, rows.Items.Count), $"{where}: só {visible.Count} jogos à vista");
+            Assert.All(visible, r => Assert.True(Find<TextBlock>(r, _ => true).ActualWidth is > 60 or 0 || ((WantView.Row)r.DataContext).Name.Length < 14, $"{where}: nome sem lugar"));
+            if (!Shown("ColumnHeads")) return;
+            // cada número embaixo do título da coluna, com e sem a barra de rolagem
+            var heads = Part<StackPanel>("Heads").Children.Cast<Button>().Select(b => Math.Round(At(b).Right)).ToList();
+            var cells = FindAll<StackPanel>(visible[0]).Where(p => p.DataContext is WantView.Cell && p.Orientation == Orientation.Vertical).Select(p => Math.Round(At(p).Right)).ToList();
+            Assert.True(heads.Zip(cells).All(p => Math.Abs(p.First - p.Second) <= 1) && heads.Count == cells.Count, $"{where}: títulos em {string.Join(" ", heads)}, números em {string.Join(" ", cells)}");
+        }
+    }
+
+    /// <summary>
     /// A tela Jogando, em cada formato e situação, nos dois idiomas, com textos curtos e com os mais compridos do site: nada cortado, nada para fora
     /// e letra que dá para ler. E os botões, as opções, o momento da conquista, a sessão que acaba e o que ela pede à janela.
     /// </summary>
@@ -740,8 +1223,21 @@ public class UiTests
         // põe esta em foco: fixada, passa à frente
         void Bring(int id) { Loose(); model.TogglePin(model.Find(id)!); Pause(30); }
         void Loose() { foreach (var item in model.Locked.Where(i => i.IsPinned).ToList()) model.TogglePin(item); Pause(30); }
+        // jogando1, 2 e 3 dividem o trabalho demorado, que é passar por todos os tamanhos; juntos, são o mesmo que jogando
+        var part = Environment.GetEnvironmentVariable("CNM_PARTE");
+        var mine = part is not ("jogando2" or "jogando3");
+        // falso: daqui para a frente é com as outras partes
+        bool Chapter(int n)
+        {
+            mine = part is not { Length: 8 } || part[^1] - '0' == n;
+            if (mine || part![^1] - '0' > n) return true;
+            Lang.Use(language);
+            PlayView.Pace = 1;
+            return false;
+        }
         void Everywhere(string name, double least = 0, bool all = false)
         {
+            if (!mine) return;
             foreach (var lang in all ? new[] { "pt", "en" } : ["pt"])
                 foreach (var (w, h) in all ? sizes : main)
                 {
@@ -848,15 +1344,40 @@ public class UiTests
         Assert.Equal("Tentando agora", Part<TextBlock>("FocusLabel").Text);
         Wait(() => play.Comments != null);
         Assert.True(Part<ItemsControl>("Comments").Items.Cast<PlayView.Line>().Single().MaxHeight is > 34 and < 2000); // um só, cortado com "…" onde a área acaba
-        foreach (var size in PlayOptions.Sizes.Keys)
+        foreach (var size in new[] { 60, 80, 100, 125, 200 })
         {
-            o.TextSize = size;
+            o.Zoom = size;
             play.Save();
             window.Width = 1900; // muda a janela, para valer o tamanho novo
             Pause(20);
-            Everywhere(size == "l" ? "comprido" : "comprido_" + size, all: size == "l");
+            Everywhere(size == 100 ? "comprido" : "comprido_" + size, all: size == 100);
         }
-        o.TextSize = "l";
+        o.Zoom = 100;
+
+        // com a descrição na fila: inteira, em menos linhas, e nunca uma fila vazia por não caber
+        List<PlayViewModel.Row> Coming() => Part<ItemsControl>("Queue").Items.Cast<PlayViewModel.Row>().ToList();
+        Loose(); // a mais comprida volta para a fila
+        o.QueueText = true;
+        foreach (var size in new[] { 100, 200 })
+        {
+            o.Zoom = size;
+            play.Save();
+            window.Width = 1900;
+            Pause(20);
+            Everywhere("descricao_" + size);
+        }
+        o.Zoom = 100;
+        play.Save();
+        Everywhere("descricao", all: true);
+        Assert.All(Coming(), r => Assert.True(r.Text == r.Item.Description && r.Text != ""));
+        (window.Width, window.Height) = (1000, 600);
+        Pause(60);
+        Assert.True(!Shown("QueueArea") || Coming().Count > 0, "a fila ficou vazia");
+        o.QueueText = false;
+        play.Save();
+        (window.Width, window.Height) = (1920, 1080);
+        Pause(40);
+        Assert.All(Coming(), r => Assert.Equal("", r.Text));
 
         // com o mesmo tamanho, uma janela maior mostra mais da fila, com a mesma letra; em tela cheia não aparecem menos que em pé e menor
         site.Games[8] = Enumerable.Range(801, 60).Select(i => Item(i, i % 7 == 0 ? Long : $"Conquista número {i}", "Vença a fase", i % 5 == 0 ? "missable" : "progression")).ToList();
@@ -864,9 +1385,9 @@ public class UiTests
         model.FollowCurrent = false;
         _ = watcher.WatchAsync(8);
         Wait(() => play.State == PlayState.Focus && play.Waiting.Count == 60);
-        (int Rows, double Letter) At(int w, int h, string size)
+        (int Rows, double Letter) At(int w, int h, int size)
         {
-            o.TextSize = size;
+            o.Zoom = size;
             (window.Width, window.Height) = (w - 7, h); // passa por outra largura, para valer o tamanho novo
             Pause(20);
             window.Width = w;
@@ -875,24 +1396,30 @@ public class UiTests
             if (shots != null) Save(window, shots, $"jogando_fila_{size}_{w}x{h}");
             return (Part<ItemsControl>("Queue").Items.Count, Part<ScaleTransform>("Zoom").ScaleX);
         }
-        foreach (var (size, scale) in PlayOptions.Sizes)
+        foreach (var size in new[] { 60, 80, 100, 125, 160 })
         {
+            var scale = Math.Round(0.8 * size / 100, 3);
             var (medium, full, huge, tall) = (At(1500, 900, size), At(1920, 1080, size), At(2560, 1440, size), At(900, 1500, size));
-            Assert.True((medium.Rows < full.Rows || size == "xxl" && medium.Rows == full.Rows) && full.Rows < huge.Rows, // no XG, a letra ainda está limitada pela janela
+            Assert.True((medium.Rows < full.Rows || size == 160 && medium.Rows == full.Rows) && full.Rows < huge.Rows, // em 160%, a letra ainda está limitada pela janela
                 $"{size}: {medium.Rows}, {full.Rows}, {huge.Rows} na fila");
-            Assert.True(full.Rows >= tall.Rows || size is "xl" or "xxl", $"{size}: {full.Rows} em tela cheia e {tall.Rows} em pé");
-            if (size != "xxl") Assert.Equal((scale, scale), (Math.Round(full.Letter, 3), Math.Round(huge.Letter, 3)));
+            Assert.True(full.Rows >= tall.Rows || size >= 125, $"{size}: {full.Rows} em tela cheia e {tall.Rows} em pé");
+            if (size != 160) Assert.Equal((scale, scale), (Math.Round(full.Letter, 3), Math.Round(huge.Letter, 3)));
         }
-        Assert.True(At(1920, 1080, "s").Rows > At(1920, 1080, "m").Rows && At(1920, 1080, "m").Rows > At(1920, 1080, "l").Rows);
-        var beside = At(1920, 1080, "l").Rows;
+        Assert.True(At(1920, 1080, 60).Rows > At(1920, 1080, 80).Rows && At(1920, 1080, 80).Rows > At(1920, 1080, 100).Rows);
+        var beside = At(1920, 1080, 100).Rows;
+        o.QueueText = true;
+        Assert.InRange(At(1920, 1079, 100).Rows, 3, beside - 1);
+        o.QueueText = false;
         o.Focus = o.Comments = false; // só a fila: usa a largura toda
-        Assert.True(At(1920, 1079, "l").Rows > beside);
+        Assert.True(At(1920, 1079, 100).Rows > beside);
         o.Focus = o.Comments = true;
         model.FollowCurrent = true;
         _ = watcher.WatchAsync(6);
         Wait(() => play.State == PlayState.Focus && play.Waiting.Count == 7);
         (window.Width, window.Height) = (1920, 1080);
         Loose();
+
+        if (!Chapter(2)) return;
 
         // a perdível por perto, quando a pessoa está jogando
         Bring(63);
@@ -911,26 +1438,77 @@ public class UiTests
         Press("UndoButton");
         Assert.Equal((0, false), (play.SkippedCount, Shown("UndoButton")));
 
-        // ganhou: ocupa a tela, um clique fecha, e a sessão conta. Várias vêm uma de cada vez
+        // ganhou: acende no próprio quadro, um clique passa para a próxima, e a sessão conta. Várias vêm uma de cada vez
+        PlayView.Pace = 1000;
+        var wonLabel = Lang.T("momentUnlocked");
+        string Card() => Part<TextBlock>("FocusTitle").Text;
+        List<string> Lined(string list) => Part<ItemsControl>(list).Items.OfType<PlayViewModel.Row>().Select(r => r.Item.Title).ToList();
+        void Click() { Part<UIElement>("FocusArea").RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent }); Pause(30); }
         void Win(params int[] indexes)
         {
             foreach (var i in indexes) site.Games[6][i]["DateEarnedHardcore"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
             _ = watcher.RefreshAsync();
-            Wait(() => Shown("Moment"));
+            Wait(() => Shown("Ring"));
             Pause(30);
         }
         Win(2);
-        Assert.Equal(("Colecionador de mapas", "+10 pontos", "", "Resgate silencioso", "2"), (Part<TextBlock>("MomentTitle").Text, Part<TextBlock>("MomentPoints").Text, Part<TextBlock>("MomentTurn").Text, Part<TextBlock>("NextTitle").Text, Part<TextBlock>("MomentDone").Text));
+        Assert.Equal(("Colecionador de mapas", wonLabel, "+10 pontos", false, false), (Card(), Part<TextBlock>("FocusLabel").Text, Part<TextBlock>("PointsText").Text, Shown("FocusTurn"), Shown("SkipButton")));
+        Assert.Equal((false, "Resgate silencioso", false, "O sétimo mapa fica atrás da cachoeira."), (Shown("Moment"), Lined("Queue")[0], Lined("Latest").Contains("Colecionador de mapas"), Part<ItemsControl>("Comments").Items.OfType<PlayView.Line>().Single().Text));
+        Assert.Equal(new Size(Part<FrameworkElement>("FocusArea").ActualWidth, Part<FrameworkElement>("FocusArea").ActualHeight), new(Math.Round(Part<System.Windows.Shapes.Path>("Ring").Data.Bounds.Width + 6, 3), Math.Round(Part<System.Windows.Shapes.Path>("Ring").Data.Bounds.Height + 6, 3)));
         Everywhere("momento", all: true);
-        Press("Moment");
-        Assert.Equal((false, "1", "+10"), (Shown("Moment"), Part<TextBlock>("SessionCount").Text, Part<TextBlock>("SessionPoints").Text));
-        Win(3, 6);
-        Assert.Equal(("Guardião da torre", "1 de 2"), (Part<TextBlock>("MomentTitle").Text, Part<TextBlock>("MomentTurn").Text));
-        Press("Moment");
-        Assert.Equal(Long, Part<TextBlock>("MomentTitle").Text);
+        Click();
+        Assert.Equal(("Resgate silencioso", "Próxima", false, "1", "+10"), (Card(), Part<TextBlock>("FocusLabel").Text, Shown("Ring"), Part<TextBlock>("SessionCount").Text, Part<TextBlock>("SessionPoints").Text));
+        Assert.Equal((false, "Colecionador de mapas"), (Lined("Queue").Contains("Resgate silencioso"), Lined("Latest")[0]));
+        Click(); // sem nada para adiantar, o clique não faz nada
+        Assert.Equal("Resgate silencioso", Card());
+        Win(3, 6); // nenhuma era a da vez: aparecem, e ela volta
+        Assert.Equal(("Guardião da torre", wonLabel, "1 de 2", false), (Card(), Part<TextBlock>("FocusLabel").Text, Part<TextBlock>("FocusTurn").Text, Lined("Queue").Contains("Resgate silencioso")));
+        Click();
+        Assert.Equal((Long, true, true, false), (Card(), Shown("Ring"), Lined("Latest").Contains("Guardião da torre"), Lined("Latest").Contains(Long)));
         Everywhere("momento_comprido");
-        Press("Moment");
-        Assert.False(Shown("Moment"));
+        Click();
+        Assert.Equal(("Resgate silencioso", false), (Card(), Shown("Ring")));
+
+        // com o quadro desligado, ele aparece só para isso; trocar de aba esquece
+        settings.Data.Play.Focus = false;
+        play.Save();
+        Assert.False(Shown("FocusArea"));
+        Win(4);
+        Assert.True(Shown("FocusArea"));
+        window.ShowPlay(false);
+        window.ShowPlay(true);
+        Pause(30);
+        Assert.False(Shown("FocusArea") || Shown("Ring"));
+        settings.Data.Play.Focus = true;
+        play.Save();
+        Pause(30);
+
+        // com movimento: a linha percorre a borda, a que saiu vai embora e a outra chega ao lugar exato
+        void Lose(int index) { site.Games[6][index]["DateEarnedHardcore"] = null; _ = watcher.RefreshAsync(); Wait(() => play.Waiting.Any(i => i.Id == 61 + index)); }
+        Motion.Forced = true;
+        Lose(4);
+        Win(4);
+        var ring = Part<System.Windows.Shapes.Path>("Ring");
+        Assert.True(ring.StrokeDashOffset > 0 && ring.StrokeDashArray.Count == 2, $"{ring.StrokeDashOffset}");
+        for (var i = 0; shots != null && i < 5; i++) { Save(window, shots, $"jogando_borda_{i}"); Pause(130); }
+        Wait(() => ring.StrokeDashArray.Count == 0);
+        Click();
+        for (var i = 0; shots != null && i < 6; i++) { Save(window, shots, $"jogando_troca_{i}"); Pause(60); }
+        Wait(() => Card() == "Resgate silencioso" && !ring.IsVisible);
+        Pause(700);
+        var body = Part<FrameworkElement>("FocusBody");
+        Assert.Equal((1.0, 0.0, 0.0), (body.Opacity, body.RenderTransform.Value.OffsetX, Part<FrameworkElement>("CommentsRoom").RenderTransform.Value.OffsetX));
+        // interrompida no meio, nada fica pela metade
+        Lose(4);
+        Win(4);
+        Click();
+        view.CloseMoments();
+        Pause(400);
+        Assert.Equal((1.0, 0.0, "Resgate silencioso", false), (body.Opacity, body.RenderTransform.Value.OffsetX, Card(), ring.IsVisible));
+        Motion.Forced = false;
+        Lose(4);
+
+        if (!Chapter(3)) return;
 
         // opções: tudo liga e desliga, vale na hora e fica salvo
         Press("OptionsButton");
@@ -951,9 +1529,15 @@ public class UiTests
             Fits("sem " + name);
         }
         Assert.False(Kept().Queue || Kept().Session || Shown("Side"));
+        Assert.False(Switch("queueText").IsEnabled); // sem a fila, não vale
         Flip("latest");
         Assert.Equal((true, 3), (Shown("LatestArea"), Part<ItemsControl>("Latest").Items.Count));
         Flip("upcoming"); Flip("session");
+        Flip("queueText");
+        Assert.True(Kept().QueueText && Part<ItemsControl>("Queue").Items.Cast<PlayViewModel.Row>().All(r => r.Text != ""));
+        Fits("descrição pela opção");
+        Flip("queueText");
+        Assert.False(Kept().QueueText);
         Fits("com as últimas");
         Flip("tryingNow");
         Assert.True(!Shown("FocusArea") && Shown("QueueArea") && Shown("CommentsArea"));
@@ -999,13 +1583,17 @@ public class UiTests
         Pick("Order_time");
         // o tamanho vale na hora, e o painel de opções não sai do lugar enquanto a pessoa experimenta
         var panel = Area(Part<FrameworkElement>("DrawerPanel"));
-        foreach (var size in PlayOptions.Sizes.Keys.Reverse())
+        var sizeBar = Find<Slider>(Part<StackPanel>("OptionList"), _ => true);
+        foreach (var size in new[] { 200, 160, 125, 85, 60 })
         {
-            Pick("Size_" + size);
+            sizeBar.Value = size;
+            Pause(20);
             var now = Area(Part<FrameworkElement>("DrawerPanel"));
-            Assert.True(Kept().TextSize == size && Math.Abs(now.Left - panel.Left) < 1 && Math.Abs(now.Width - panel.Width) < 1, $"{size}: {now} era {panel}");
+            Assert.Same(sizeBar, Find<Slider>(Part<StackPanel>("OptionList"), _ => true)); // refeita, soltaria o mouse de quem arrasta
+            Assert.Equal(size > 130, Find<SizeSlider>(view, _ => true).Note != ""); // diz quando a janela não comporta
+            Assert.True(Kept().Zoom == size && Math.Abs(now.Left - panel.Left) < 1 && Math.Abs(now.Width - panel.Width) < 1, $"{size}: {now} era {panel}");
         }
-        Pick("Size_l");
+        SlideAt(Find<SizeSlider>(view, _ => true), () => o.Zoom, 60);
         Press("CloseOptions");
         // cada dica do "?" tem texto e nome para o leitor de tela
         Assert.All(FindAll<HelpTip>(view), t => Assert.True(!string.IsNullOrEmpty(t.Text) && System.Windows.Automation.AutomationProperties.GetName(t) == "Ajuda"));
@@ -1059,12 +1647,14 @@ public class UiTests
         Assert.Equal((71, 0), (play.Focus?.Id, play.SkippedCount));
         site.Games[7][0]["DateEarnedHardcore"] = "2026-12-27 20:00:00";
         _ = watcher.RefreshAsync();
-        Wait(() => Shown("Moment"));
-        Press("Moment");
-        Assert.Equal((Lang.T("masteryAll"), true), (Part<TextBlock>("MomentTitle").Text, Shown("MomentCrown")));
+        Wait(() => Shown("Ring"));
+        Assert.False(Shown("Moment")); // primeiro a conquista, depois o set
+        Click();
+        Assert.True(Shown("Moment") && !Shown("Ring"));
+        Assert.Equal([Lang.T("masteryShout"), "Jogo de exemplo 7", "1 conquista · 5 pontos"], FindAll<TextBlock>(Part<MasteryScene>("MomentScene")).Select(t => t.Text));
         Everywhere("masterizado");
         Press("Moment");
-        Assert.Equal((PlayState.Mastered, true, false), (play.State, Shown("NothingCrown"), ((UIElement)window.FindName("MasteryArea")).IsVisible));
+        Assert.Equal((PlayState.Mastered, false, true, false), (play.State, Shown("Moment"), Shown("Rest"), ((UIElement)window.FindName("MasteryArea")).IsVisible));
         Everywhere("completo");
 
         // o site com problema aparece no lugar do tempo
@@ -1171,6 +1761,55 @@ public class UiTests
             description: "Termine a fase sem perder nenhuma vida e sem usar itens de cura, na dificuldade mais alta", points: 10,
             hardcore: i % 5 == 0 ? "2026-01-01 10:00:00" : null)).ToList();
 
+    /// <summary>De um jogo pequeno a um enorme, em qualquer janela: todos os ícones que cabem, sem encostar em nada.</summary>
+    static void CheckScene(string folder, string? shots)
+    {
+        var images = new ImageCache(folder, shots == null ? new FakeSite() : null);
+        LazyImage Image(string path) { var image = new LazyImage(images); image.SetPath(path); return image; }
+        var room = new Border { Background = Brushes.Black };
+        room.SetResourceReference(Border.BackgroundProperty, "Panel");
+        var scene = new MasteryScene();
+        room.Child = scene;
+        var window = new Window { Content = room, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false, SizeToContent = SizeToContent.WidthAndHeight };
+        window.Show();
+        foreach (var count in new[] { 1, 8, 12, 40, 64, 130, 300 })
+        {
+            var feat = new PlayViewModel.Feat(count, count % 3 == 0 ? "The Legend of the Very Long Title: A Journey to the End of the World and Back Again" : "Aventura na torre", 400, Image("/Images/000001.png"), Enumerable.Range(0, count).Select(_ => Image("/Badge/00000.png")).ToList());
+            foreach (var (w, h) in new[] { (1920, 890), (1860, 640), (2560, 1250), (1280, 530), (1080, 1700), (600, 800), (760, 400), (420, 230) })
+            {
+                (room.Width, room.Height) = (w, h);
+                Pause(10);
+                scene.Show(feat, $"{count} conquistas · 400 pontos");
+                Pause(10);
+                var (tiles, center) = scene.Drawn;
+                var where = $"{count} ícones em {w}x{h}";
+                Rect At(FrameworkElement e) => e.TransformToAncestor(scene).TransformBounds(new(e.RenderSize));
+                var all = tiles.Select(At).ToList();
+                Assert.True(all.Count == count || count >= 130 && w < 1000 && all.Count > 20, $"{where}: só {all.Count}");
+                var bounds = new Rect(0, 0, w, h);
+                var words = FindAll<TextBlock>(center).ToList();
+                Assert.All(words, t => Assert.True(bounds.Contains(At(t)) && LayoutInformation.GetLayoutClip(t) == null && t.FontSize >= 12, $"{where}: \"{t.Text}\" em {At(t)}"));
+                Assert.All(all, t => Assert.True(bounds.Contains(t) && words.All(o => !At(o).IntersectsWith(t)), $"{where}: ícone em {t}"));
+                for (var i = 0; i < all.Count; i++) for (var j = i + 1; j < all.Count; j++) Assert.False(Rect.Inflate(all[i], -0.5, -0.5).IntersectsWith(all[j]), $"{where}: {i} encosta em {j}");
+                if (shots == null) continue;
+                Pause(count == 1 && w == 1920 ? 1500 : 20); // as imagens chegam uma vez, e ficam
+                Save(window, shots, $"set_{count}_{w}x{h}");
+                if ((count, w) != (64, 1920)) continue;
+                foreach (var (name, color) in Palette.Build(Palette.Resolve("black", false), "")) room.Resources[name] = Theme.Brush(color);
+                Pause(30);
+                Save(window, shots, "set_escuro");
+                Motion.Forced = true;
+                scene.Show(feat, "64 conquistas · 400 pontos", enter: true);
+                for (var i = 0; i < 6; i++) { Pause(480); Save(window, shots, $"set_chegando_{i}"); }
+                Pause(900);
+                Save(window, shots, "set_chegou");
+                Motion.Forced = false;
+                room.Resources.Clear();
+            }
+        }
+        window.Close();
+    }
+
     /// <summary>A última conquista que faltava abre a comemoração; ela some pelo X, sozinha ou ao trocar de jogo.</summary>
     static void CheckMastery(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, string? shots)
     {
@@ -1220,6 +1859,26 @@ public class UiTests
         _ = watcher.WatchAsync(1);
         Assert.False(banner.IsVisible);
         Wait(() => model.Rows.Count > 1);
+    }
+
+    /// <summary>A barra do tamanho: as pontas, o meio, os passos de 5 e o número que volta para 100%.</summary>
+    static void SlideAt(SizeSlider size, Func<int> kept, int least)
+    {
+        var bar = Find<Slider>(size, _ => true);
+        foreach (var (at, value) in new[] { (-50.0, least), (bar.ActualWidth + 50, 200), (bar.ActualWidth / 2, (int)Math.Round((least + 200) / 10.0, MidpointRounding.AwayFromZero) * 5) })
+        {
+            size.PickAt(at);
+            Pause(30);
+            Assert.True(Math.Abs(kept() - value) <= 5 && kept() % 5 == 0 && size.Value == kept(), $"em {at:0}: {kept()}, e não {value}");
+        }
+        // o trecho escolhido, da ponta até o marcador, na cor de destaque
+        var fill = Find<Border>(Find<RepeatButton>(bar, _ => true), _ => true);
+        Assert.True(fill.IsVisible && fill.ActualHeight > 4 && Math.Abs(fill.ActualWidth / bar.ActualWidth - 0.5) < 0.06, $"trecho de {fill.RenderSize} numa barra de {bar.RenderSize}, opacidade {((UIElement)fill.TemplatedParent).Opacity}, cor {fill.Background}");
+        var back = Find<Button>(size, _ => true);
+        Assert.Equal((kept() + "%", true), ((string)back.Content, back.IsEnabled));
+        back.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Pause(30);
+        Assert.Equal((100, "100%", false, ""), (kept(), (string)back.Content, back.IsEnabled, size.Note));
     }
 
     static void Drag(GridSplitter splitter, double pixels)
@@ -1305,7 +1964,7 @@ public class UiTests
     static void CheckSettings(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string folder, string? shots)
     {
         Settings Saved() => new(folder);
-        var options = Show(new SettingsWindow(settings));
+        var options = Show(new SettingsWindow(settings, new(settings, new FakePlayer())));
         T Find<T>(string name) => (T)options.FindName(name);
         Pause(150);
         if (shots != null) Save(options, shots, "settings");
