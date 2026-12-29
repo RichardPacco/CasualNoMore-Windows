@@ -1,34 +1,27 @@
-A 0.8.0 transforma o app no companheiro da **segunda tela**: deixe aberto enquanto joga e olhe só quando precisar.
+A 0.9.0 traz a aba **Quero jogar**, um aviso de conquista mais discreto e um som à sua escolha.
 
-## Jogando: para ver de longe
-Uma aba nova, em letras grandes, com uma conquista por vez.
+## Quero jogar: o que começar depois
+A sua lista *Want to Play* do RetroAchievements, com o que ajuda a escolher: tempo para masterizar e para zerar, pontos por hora, RetroPoints, perdíveis, a conquista mais rara e mais.
 
-- **Por vir:** as que faltam, na ordem em que costumam sair, pelo tempo de jogo de quem já as ganhou. Também dá para usar a ordem do site ou as mais comuns.
-- **Pular:** tira a conquista da frente e passa para a seguinte. Um clique traz todas de volta.
-- **Perdível por perto:** um aviso quando o seu tempo de jogo chega perto do tempo em que ela costuma sair.
-- **Comentários:** os mais novos da conquista de agora, sempre à vista.
-- **Desbloqueou:** a conquista ocupa a tela por alguns segundos. **Parou de jogar:** aparece um resumo da sessão.
-- **Tamanhos P, M, G, GG e XG:** uma janela maior mostra mais conquistas. Funciona deitada, em pé e numa janelinha no canto.
-- **Tela cheia** pelo botão ou com F11, e a tela não apaga enquanto você joga.
-- Clicar em Jogando não tira o foco do emulador.
+- Clique no título de uma coluna para ordenar. Dá para filtrar por nome, tempo, console ou só jogos sem perdíveis.
+- **Me surpreenda** sorteia um jogo.
+- Os dados chegam sozinhos, um jogo por segundo, e ficam guardados. A busca espera enquanto você joga.
+- Atualize um jogo só ou a lista toda.
 
-Os tempos são uma estimativa: o app não sabe em que ponto do jogo você está. Se você já jogou antes, use a ordem do site.
+## Conquista desbloqueada, sem cobrir a tela
+- Em Jogando, uma **linha dourada** percorre a borda da conquista, e a próxima entra no lugar dela. Antes, o aviso ocupava a tela toda.
+- **Masterizou o jogo?** O ícone dele aparece no meio, com os de todas as conquistas chegando em volta.
 
-## Perfil: o que jogar agora
-Clique no seu avatar para ver os jogos **perto de terminar**, os masterizados, a atividade das últimas 14 semanas e a sua posição no site. **Acompanhar** abre o jogo nas outras abas.
+## Som da conquista
+Em **Configurações**, escolha um arquivo **WAV, MP3 ou OGG** e o volume. Sem escolher, continua o som do Windows.
 
-Dá para ver o perfil de qualquer usuário em **Trocar usuário**, sem trocar a Web API Key.
-
-## Uma janela só
-- A barra do alto e o rodapé são os mesmos em Jogando e na Lista. A Lista continua como era.
-- O nome do jogo aparece inteiro quando há espaço.
-- Em **O que aparece**, cada parte de Jogando e do perfil liga e desliga. As que fazem consultas a mais dizem quantas.
-- **Limpar o app**, nas Configurações, apaga tudo o que ele salvou no computador. Pede confirmação, e não dá para desfazer.
-
-## Corrigido
-- Ao trocar o idioma com as Configurações abertas, os tempos de atualização podiam ficar no idioma anterior.
+## Tamanho e fila
+- Uma **barra de tamanho** em Jogando, de 60% a 200%, e outra em Quero jogar, de 80% a 200%, para telas grandes como as de 1440p. Ela fica no lugar de P, M, G, GG e XG, e a sua escolha anterior é mantida no valor mais próximo.
+- **Por vir** pode mostrar a descrição das conquistas. A opção fica em **O que aparece**.
 
 ## Como atualizar
-Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos. O app passa a abrir em Jogando e depois lembra a última aba que você usou.
+Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos.
 
 Não precisa instalar nada: roda no Windows 10 e 11 de 64 bits. Como o programa não é assinado, o Windows pode mostrar um aviso na primeira vez.
+
+Os arquivos OGG são lidos com a biblioteca NVorbis, de licença MIT.
