@@ -1,6 +1,6 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 30/12/2026, versão **0.10.0**.
+O que foi feito, por que foi feito assim e o que falta. Situação em 30/12/2026, versão **0.11.0**.
 
 Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
 
@@ -15,7 +15,7 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Quero jogar, a lista do site com tempos e dificuldade | Pronto na 0.9.0. **Falta** terminar de conferir com uma conta de verdade |
 | Mural, as conquistas de quem a pessoa segue | Pronto na 0.10.0. **Falta** conferir com uma conta de verdade |
 | O site por baixo dos panos | **Guardado para depois.** Estudo pronto em [site-no-app.md](site-no-app.md) |
-| Releases 0.4.0 a 0.10.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
+| Releases 0.4.0 a 0.11.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
 
@@ -73,6 +73,11 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - **Atualizar** dentro do Mural e do perfil, com a hora dos dados e o motivo quando não dá.
 - A taxa de desbloqueio sempre à vista em Por vir, embaixo do ícone.
 - Correção: o perfil não dizia que uma atualização tinha falhado.
+
+### 0.11.0: ficar quieto quando ninguém está jogando
+- Opção de **minimizar para a bandeja**, com um aviso do Windows quando sai uma conquista.
+- Conquistas desbloqueadas só são conferidas a cada poucos segundos com Jogando aberta.
+- O Mural não consulta com a janela minimizada.
 
 ## Decisões e motivos
 
@@ -331,7 +336,8 @@ O estudo está pronto em [site-no-app.md](site-no-app.md), e nada foi programado
 ## O que falta
 
 ### Conferir
-- [ ] Releases 0.4.0 a 0.10.0 publicadas, com o `.exe` anexado.
+- [ ] Releases 0.4.0 a 0.11.0 publicadas, com o `.exe` anexado.
+- [ ] Na bandeja, com uma conta de verdade: o menu do botão direito e o aviso do Windows quando sai uma conquista.
 
 ### Ideias, ainda sem decisão
 - Coleção: todos os jogos do perfil, com filtros por situação e por console. Está nos mocks do perfil.

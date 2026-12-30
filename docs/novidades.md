@@ -1,21 +1,16 @@
-A 0.10.0 traz a aba **Mural**, com as conquistas de quem você segue no RetroAchievements.
+A 0.11.0 traz a opção de **minimizar para a bandeja** e faz muito menos consultas ao RetroAchievements quando você não está jogando.
 
-## Mural: o que seus amigos conquistaram
-As conquistas suas e de quem a sua conta segue, da mais nova para a mais antiga, separadas por dia e por pessoa.
+## Minimizar para a bandeja
+Em **Configurações**, desligado de fábrica. Ligado, minimizar tira o app da barra de tarefas e deixa só o ícone ao lado do relógio.
 
-- **Clique numa conquista** para acompanhar o jogo ou abri-la no site.
-- **Pessoas:** ligue e desligue quem aparece.
-- **Role até o fim** para buscar as mais antigas, um mês por vez.
-- Com a aba aberta, atualiza sozinho a cada 5 minutos. Dá para desligar em **O que aparece**.
+- **Clique no ícone** para abrir a janela do jeito que ela estava. Com o botão direito, dá para **Sair**. O X continua fechando o app.
+- **As conquistas continuam chegando:** o som toca, e um aviso do Windows mostra qual foi.
+- O Windows pode guardar o ícone atrás da setinha. Para deixá-lo sempre à vista, arraste-o para perto do relógio.
 
-Na primeira vez, o app consulta uma pessoa por segundo. Se você segue 100 pessoas, leva uns 2 minutos. Depois, ele só consulta quem ganhou alguma coisa.
-
-## Atualizar no perfil
-- O perfil e o Mural têm o próprio botão **Atualizar** e mostram de quando são os dados.
-- Quando o perfil não consegue atualizar, agora ele diz por quê. Antes, continuava com os dados antigos sem avisar.
-
-## Jogando
-- Em **Por vir**, a taxa de desbloqueio fica sempre embaixo do ícone. Antes, ela sumia quando aparecia o tempo em que a conquista costuma sair.
+## Menos consultas
+- As conquistas desbloqueadas agora só são conferidas a cada poucos segundos com **Jogando** aberta. Se você usa a **Lista** enquanto joga, o aviso chega em até 5 minutos, ou na hora em que clicar em **Atualizar**.
+- Ao voltar para Jogando, o app confere na hora.
+- O Mural não se atualiza com a janela minimizada.
 
 ## Como atualizar
 Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos.
