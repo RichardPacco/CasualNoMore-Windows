@@ -6,11 +6,13 @@ Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachieveme
 
 Para mostrar as conquistas numa live, no OBS, existe outro programa: o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode). Até a versão 0.6.0, ele fazia parte deste.
 
-Versão atual: **0.9.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
+Versão atual: **0.10.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
 
 ![A tela Jogando, com dados de exemplo](docs/jogando.png)
 
 ![A tela Lista, com dados de exemplo](docs/janela.png)
+
+![A tela Mural, com dados de exemplo](docs/mural.png)
 
 ## Como usar
 
@@ -21,14 +23,14 @@ Precisa de Windows 10 ou 11 de 64 bits. Não é preciso instalar nada.
 3. No rodapé, marque **Seguir o jogo atual**, para a janela trocar sozinha, ou clique em **Escolher jogo**.
 4. Deixe a janela na segunda tela, em **Jogando**. F11 entra e sai da tela cheia.
 
-As três abas, **Jogando**, **Lista** e **Quero jogar**, têm a mesma barra no alto, com o jogo, o progresso e o usuário, e o mesmo rodapé, com o tempo de jogo e as opções. Só muda o que está no meio. O que vale para uma aba só fica apagado nas outras.
+As quatro abas, **Jogando**, **Lista**, **Quero jogar** e **Mural**, têm a mesma barra no alto, com o jogo, o progresso e o usuário, e o mesmo rodapé, com o tempo de jogo e as opções. Só muda o que está no meio. O que vale para uma aba só fica apagado nas outras.
 
 ## Jogando: para ver de longe
 
 Uma conquista por vez, em letras grandes. Funciona deitada, em pé e numa janelinha no canto, onde a barra e o rodapé dão lugar à conquista: passe o mouse para ver os botões.
 
 - **A conquista de agora:** é sempre a próxima da fila. **Pular** a tira e passa para a seguinte. **Desfazer** volta um passo, e **Puladas** traz todas de volta com um clique.
-- **Por vir:** as que faltam, na ordem em que costumam sair, pelo tempo de jogo de quem já as ganhou. As fixadas vêm primeiro: para tentar uma em especial, fixe-a na Lista. Também dá para usar a ordem do site ou as mais comuns.
+- **Por vir:** as que faltam, na ordem em que costumam sair, pelo tempo de jogo de quem já as ganhou. As fixadas vêm primeiro: para tentar uma em especial, fixe-a na Lista. A taxa de desbloqueio fica sempre embaixo do ícone de cada uma. Também dá para usar a ordem do site ou as mais comuns.
 - **Comentários:** os mais novos da conquista de agora, sempre à vista embaixo dela. **Ver todos** abre o resto na Lista.
 - **Perdível por perto:** uma faixa vermelha avisa quando o seu tempo de jogo chega perto do tempo em que ela costuma sair. **Vou tentar agora** a deixa na frente, **Agora não** fecha o aviso e **Pular** a tira da fila.
 - **Desbloqueou:** uma linha dourada percorre a borda da conquista e, alguns segundos depois, a próxima entra no lugar dela. Várias juntas passam uma de cada vez. Um clique adianta.
@@ -68,6 +70,19 @@ A sua lista *Want to Play* do RetroAchievements, com o que ajuda a escolher: tem
 
 Os tempos são a mediana de quem já terminou o jogo em hardcore. Com menos de 5 jogadores, aparece "poucos dados". Num usuário que você acompanha, a lista só abre se vocês dois se seguirem no site.
 
+## Mural: o que seus amigos conquistaram
+
+As conquistas do usuário que você acompanha e de quem a sua conta segue no RetroAchievements, da mais nova para a mais antiga, separadas por dia e por pessoa.
+
+- **Clique numa conquista** para **Acompanhar o jogo** ou **Ver no site**.
+- **Pessoas:** ligue e desligue quem aparece. Quem está desligado não gasta consulta. Numa janela estreita, a lista abre num botão.
+- **Role até o fim** para buscar as mais antigas, um mês por vez. O que chega em cima não tira você do lugar.
+- **Atualiza sozinho** a cada 5 minutos, enquanto está aberto. **Atualizar**, no alto do mural, pede na hora.
+- **Softcore aparece,** com uma etiqueta. Dá para desligar.
+- **Não atrapalha o jogo:** clicar aqui não tira o foco do emulador.
+
+Em **O que aparece**: o tamanho, a descrição das conquistas, as de softcore e a atualização automática.
+
 ## Perfil: o que jogar agora
 
 Clique no seu avatar, na barra do alto. O perfil abre no lugar da aba, e outro clique, Esc ou uma aba volta para onde você estava.
@@ -76,6 +91,7 @@ Clique no seu avatar, na barra do alto. O perfil abre no lugar da aba, e outro c
 - **Masterizados:** passe o mouse para ver o nome e a data. Um clique também acompanha o jogo.
 - **Atividade:** quantas conquistas por dia, nas últimas 14 semanas, e as mais novas.
 - **Números:** pontos, posição no site, masterizados e zerados.
+- **Atualizar:** ao lado do botão aparece de quando são os dados ou por que não deu para atualizar.
 
 Só hardcore conta. Em **O que aparece**, no rodapé, cada parte liga e desliga.
 
@@ -110,6 +126,8 @@ Só com **Jogando** aberta, há mais duas, e cada uma pode ser desligada nas op�
 
 Quero jogar faz uma consulta a cada 500 jogos ao abrir, no máximo a cada 10 minutos, e uma por jogo para buscar os dados dele, que ficam guardados.
 
+O Mural só consulta enquanto está aberto. Ele faz uma consulta para saber os pontos de quem você segue e mais uma para cada pessoa que ganhou algo desde a última vez. Na primeira vez, é uma por pessoa, uma por segundo. Buscar um mês mais antigo também custa uma por pessoa.
+
 O perfil faz duas ao abrir, guardadas por 10 minutos: uma com os jogos e outra com a atividade. Quem tem mais de 500 jogos, ou mais de 500 conquistas em 14 semanas, gasta uma a mais a cada 500. Uma conquista nova com o perfil aberto as refaz.
 
 O seu tempo de jogo vem junto com a lista completa, então desligá-lo não economiza nada. A maior parte das consultas vem das conquistas desbloqueadas: a cada 5 segundos, são 720 por hora; a cada 30, são 120.
@@ -122,7 +140,9 @@ O seu tempo de jogo vem junto com a lista completa, então desligá-lo não econ
 
 Ficam em `%APPDATA%\CasualNoMore` (ou na pasta indicada com `--dados <pasta>`). A chave é cifrada pelo Windows para o seu usuário, e **Sair da conta** a apaga.
 
-**Limpar o app**, em Configurações, apaga tudo de uma vez: a conta, a chave, as fixadas, as imagens, o som, os dados de Quero jogar e as configurações. Depois de confirmar, o app volta à tela de entrada, como na primeira vez. Não dá para desfazer. No RetroAchievements, nada muda.
+O Mural guarda os últimos 60 dias de conquistas de quem você segue, sem os nomes. Quem você deixa de seguir sai de lá.
+
+**Limpar o app**, em Configurações, apaga tudo de uma vez: a conta, a chave, as fixadas, as imagens, o som, os dados de Quero jogar e do Mural e as configurações. Depois de confirmar, o app volta à tela de entrada, como na primeira vez. Não dá para desfazer. No RetroAchievements, nada muda.
 
 Se você usou o modo streamer numa versão anterior, a moldura que montou continua guardada nessa pasta, sem uso por este app. **Limpar o app** a apaga também. O CasualNoMore StreamerMode usa outra pasta e não é afetado.
 
@@ -139,7 +159,7 @@ src/
   Models/       jogo, conquista, perfil
   Services/     o que consultar e quando (Watcher), a sessão, a ordem da fila e o que fica salvo (Settings)
   ViewModels/   o que as telas mostram
-  Views/        janelas e as telas Jogando, Quero jogar e perfil
+  Views/        janelas e as telas Jogando, Quero jogar, Mural e perfil
   Controls/     cartão de conquista, comentários, set masterizado, barra de tamanho e dicas
   Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
@@ -153,8 +173,8 @@ dist/           programa pronto (gerado)
 1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, escreva em `docs/novidades.md` o que mudou (vira a descrição da release), faça commit e push.
 2. Crie e envie a tag, que precisa bater com a versão:
 
-       git tag v0.9.0
-       git push origin v0.9.0
+       git tag v0.10.0
+       git push origin v0.10.0
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 
