@@ -64,7 +64,7 @@ public class UiTests
         Theme.Use(settings.Data);
         var images = new ImageCache(Path.Combine(folder.Path, "img"), shots == null ? site : null);
         var watcher = new Watcher(new ApiClient("jogador", FakeSite.Key, site), settings.Data);
-        var window = Show(new MainWindow(watcher, settings, images, () => DateTime.UtcNow + Later, Player) { Beep = () => Beeps++, Maximize = () => { } }); // maximizar a traria para a tela da pessoa
+        var window = Show(new MainWindow(watcher, settings, images, () => DateTime.UtcNow + Later, Player) { Beep = () => Beeps++, Maximize = () => { }, NewTray = () => Tray, ShowNative = _ => { } }); // maximizar a traria para a tela da pessoa
         (window.Width, window.Height) = (1360, 860); // o tamanho inicial depende do monitor; o do GitHub é menor
         var model = (MainViewModel)window.DataContext;
         Wait(() => model.Rows.Count > 0);
@@ -177,6 +177,7 @@ public class UiTests
             CheckLayouts(window, model, watcher, site, settings, folder.Path, shots);
             CheckSettings(window, model, watcher, site, settings, folder.Path, shots);
             CheckTips(window, watcher, settings, shots);
+            CheckTray(window, model, watcher, site, settings);
             CheckSound(window, model, watcher, site, settings, shots);
             CheckProfile(window, model, watcher, site, settings, shots);
         }
@@ -234,7 +235,14 @@ public class UiTests
         Assert.True(Result(login.TryLoginAsync()));
         Assert.Equal(FakeSite.Key, new Settings(folder.Path).Key);
         login.Close();
-        window.Close();
+        // Sair, no menu do ícone da bandeja, fecha o app sem abrir a janela, e o ícone some
+        settings.Data.ToTray = true;
+        window.WindowState = WindowState.Minimized;
+        Wait(() => window.InTray);
+        var gone = false;
+        window.Closed += (_, _) => gone = true;
+        Tray.Exit();
+        Assert.True(gone && Tray.Log[^1] == "fim" && window.WindowState == WindowState.Minimized);
 
         // limpar o app: volta tudo ao de fábrica, sem a conta, as imagens nem as cores escolhidas
         (settings.Data.Background, settings.Data.Language, settings.Data.Play.Zoom) = ("forest", Lang.OfWindows == "pt" ? "en" : "pt", 60);
@@ -433,11 +441,12 @@ public class UiTests
             }
         }
         Assert.Equal(all["pt"].Count, all["en"].Count);
-        Assert.Equal(5, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
+        Assert.Equal(6, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
         Lang.Use("pt");
     }
 
     static readonly FakePlayer Player = new();
+    static readonly FakeTray Tray = new();
     static int Beeps;
 
     /// <summary>O som da conquista: a linha nas Configurações, em cada situação e idioma, e o que toca quando sai uma.</summary>
@@ -2285,6 +2294,58 @@ public class UiTests
         Pause(100);
     }
 
+    /// <summary>
+    /// Minimizar para a bandeja: com a opção desligada, nada muda; ligada, o ícone aparece e a janela some, volta como estava, avisa a conquista e não
+    /// consulta o que ninguém está vendo. Com ícone e janela de mentira: os de verdade apareceriam para a pessoa.
+    /// </summary>
+    static void CheckTray(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings)
+    {
+        var (tray, native) = (Tray, new List<bool>());
+        window.ShowNative = native.Add;
+        void Minimize() { window.WindowState = WindowState.Minimized; Pause(60); }
+        window.ShowPlay(false);
+        Minimize();
+        Assert.True(!window.InTray && tray.Log.Count == 0 && native.Count == 0); // desligada: fica na barra de tarefas
+        window.WindowState = WindowState.Normal;
+        settings.Data.ToTray = true;
+
+        // o Windows recusou o ícone: a janela não some
+        tray.Broken = true;
+        Minimize();
+        Assert.True(!window.InTray && native.Count == 0);
+        window.WindowState = WindowState.Normal;
+        tray.Broken = false;
+
+        // com o Mural aberto, ele para de consultar, e volta ao abrir
+        ((RadioButton)window.FindName("TabFeed")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.True(window.Feed.IsOpen);
+        Minimize();
+        Assert.Equal((true, false, "mostra CasualNoMore", "False"), (window.InTray, window.Feed.IsOpen, string.Join("|", tray.Log), string.Join("|", native)));
+        var asked = site.Calls.Count;
+        // uma conquista: em vez de piscar na barra de tarefas, um aviso
+        site.Games[1][3]["DateEarnedHardcore"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
+        _ = watcher.RefreshAsync();
+        Wait(() => tray.Log.Count == 2);
+        Assert.Equal("Conquista desbloqueada: Colecionador", tray.Log[1]);
+        tray.Click();
+        Pause(60);
+        Assert.Equal((false, true, WindowState.Normal, "tira", "False|True"), (window.InTray, window.Feed.IsOpen, window.WindowState, tray.Log[^1], string.Join("|", native)));
+
+        // sem a janela, a aba que se abre sozinha não volta a consultar o Mural nem mostra a janela
+        Minimize();
+        window.ShowPlay(true);
+        Assert.True(window.InTray && !window.Feed.IsOpen);
+        tray.Click();
+        Pause(60);
+        window.ShowPlay(false);
+
+        // Sair fica para o fim de Run
+        settings.Data.ToTray = false;
+        site.Games[1][3]["DateEarnedHardcore"] = null;
+        _ = watcher.RefreshAsync();
+        Wait(() => model.Locked.Any(i => i.Title == "Colecionador"));
+    }
+
     static void CheckSettings(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string folder, string? shots)
     {
         Settings Saved() => new(folder);
@@ -2317,6 +2378,16 @@ public class UiTests
             words.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
             Assert.True(words.DesiredSize.Width <= count.MinWidth, $"\"{text}\" pede {words.DesiredSize.Width:0}, e o lugar é de {count.MinWidth}");
         }
+
+        // a opção da bandeja vem desligada e vale na hora
+        var toTray = Find<CheckBox>("TraySwitch");
+        Assert.True(toTray.IsVisible && toTray.IsChecked == false && !Saved().Data.ToTray);
+        toTray.IsChecked = true;
+        toTray.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.True(Saved().Data.ToTray);
+        toTray.IsChecked = false;
+        toTray.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(Saved().Data.ToTray);
 
         // idioma: textos das telas, dos cartões, dos horários e das listas
         Find<LanguageSelector>("Languages").En.IsChecked = true;

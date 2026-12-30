@@ -116,6 +116,11 @@
           <ComboBox x:Name="FullBox" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" Margin="0,5" SelectionChanged="Interval_Changed" AutomationProperties.Name="{DynamicResource T_everyFull}" />
         </Grid>
         <Button x:Name="RestoreTimes" Content="{DynamicResource T_restoreTimes}" Click="RestoreTimes_Click" Margin="0,10,0,0" />
+        <TextBlock Text="{DynamicResource T_window}" Style="{StaticResource Title}" Margin="0,8,0,4" />
+        <DockPanel MinHeight="36">
+          <CheckBox x:Name="TraySwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="Tray_Click" AutomationProperties.Name="{DynamicResource T_toTray}" />
+          <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource T_toTray}" VerticalAlignment="Center" /><local:HelpTip Text="{DynamicResource T_toTrayHelp}" /></StackPanel>
+        </DockPanel>
       </StackPanel>
     </Grid>
     <!-- o som da conquista -->

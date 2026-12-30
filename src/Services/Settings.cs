@@ -22,6 +22,8 @@ public sealed class SettingsData
     /// <summary>O som da conquista. Só toca com Sound ligado.</summary>
     public SoundOptions UnlockSound { get; set; } = new();
     public bool HideUnlocked { get; set; }
+    /// <summary>Minimizar leva a janela para o lado do relógio, em vez da barra de tarefas.</summary>
+    public bool ToTray { get; set; }
     public int UnlockSeconds { get; set; } = Settings.DefaultUnlock;
     public int ProfileSeconds { get; set; } = Settings.DefaultProfile;
     public int FullSeconds { get; set; } = Settings.DefaultFull;

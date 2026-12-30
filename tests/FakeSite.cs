@@ -195,6 +195,20 @@ sealed class FakeTime : TimeProvider
     public void Advance(double seconds) => _now += TimeSpan.FromSeconds(seconds).Ticks;
 }
 
+sealed class FakeTray : ITray
+{
+    public event Action? Opened, Exited;
+    public List<string> Log { get; } = [];
+    /// <summary>Um Windows que recusa o ícone.</summary>
+    public bool Broken { get; set; }
+    public bool Show(string tip) { if (!Broken) Log.Add("mostra " + tip); return !Broken; }
+    public void Hide() => Log.Add("tira");
+    public void Say(string text) => Log.Add(text);
+    public void Dispose() => Log.Add("fim");
+    public void Click() => Opened?.Invoke();
+    public void Exit() => Exited?.Invoke();
+}
+
 sealed class FakePlayer : ISoundPlayer
 {
     public event Action<bool>? Ended;

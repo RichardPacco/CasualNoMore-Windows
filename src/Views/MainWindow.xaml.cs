@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     {
         (_watcher, _settings, _images) = (watcher, settings, images);
         (Maximize, InUse, TakeKeyboard) = (() => WindowState = WindowState.Maximized, () => IsActive, () => Activate());
+        ShowNative = on => ShowWindow(new WindowInteropHelper(this).Handle, on ? 5 : 0);
         InitializeComponent();
         Theme.Attach(this);
         DataContext = _model = new MainViewModel(watcher, settings, images);
@@ -90,7 +91,7 @@ public partial class MainWindow : Window
             PlayArea.Tick();
             _want.Tick();
             _feed.Tick();
-            _guard.Hold(settings.Data.Play.KeepAwake && PlayArea.IsVisible && WindowState != WindowState.Minimized && _play.Session.IsPlaying);
+            _guard.Hold(settings.Data.Play.KeepAwake && PlayArea.IsVisible && !IsDown && _play.Session.IsPlaying);
             await _watcher.TickAsync();
         };
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!.AddHook(OnMessage);
@@ -160,7 +161,7 @@ public partial class MainWindow : Window
         // o que não vale na aba aberta fica apagado, em vez de sair do lugar
         (OptionsButton.IsEnabled, HideUnlockedBox.IsEnabled) = (!list, list);
         if (list) HideUnlockedBox.ClearValue(ToolTipProperty); else HideUnlockedBox.SetResourceReference(ToolTipProperty, "T_onlyList");
-        (_play.IsOpen, _profile.IsOpen, _want.IsOpen, _feed.IsOpen) = (play, profile, area == WantArea, area == FeedArea);
+        (_play.IsOpen, _profile.IsOpen, _want.IsOpen, _feed.IsOpen) = (play, profile, area == WantArea, area == FeedArea && !IsDown);
         _watcher.Frequent = play; // olhar as outras telas não é jogar
         ArrangeHeader();
     }
@@ -291,6 +292,58 @@ public partial class MainWindow : Window
         return NoActivate;
     }
 
+    // ---------- minimizar ----------
+
+    WindowState _shown; // como estava antes de minimizar
+    ITray? _tray;
+
+    /// <summary>Os testes trocam: o ícone e a janela apareceriam para a pessoa.</summary>
+    internal Func<ITray> NewTray = () => new TrayIcon();
+    internal Action<bool> ShowNative;
+    bool IsDown => WindowState == WindowState.Minimized;
+    /// <summary>Fora da barra de tarefas, só com o ícone ao lado do relógio.</summary>
+    internal bool InTray { get; private set; }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (IsDown) Dispatcher.InvokeAsync(ToTray); // depois de o Windows terminar de minimizar
+        else
+        {
+            _shown = WindowState;
+            LeaveTray();
+        }
+        _feed.IsOpen = FeedArea.IsVisible && !IsDown; // ninguém está vendo: não consulta
+    }
+
+    void ToTray()
+    {
+        if (!IsDown || InTray || !_settings.Data.ToTray) return;
+        if (_tray == null)
+        {
+            _tray = NewTray();
+            _tray.Opened += ComeBack;
+            _tray.Exited += Close;
+        }
+        if (!_tray.Show("CasualNoMore")) return; // sem o ícone, não haveria como voltar: fica na barra de tarefas
+        InTray = true;
+        ShowNative(false); // para o WPF, ela continua só minimizada: as telas não se refazem
+    }
+
+    void LeaveTray()
+    {
+        if (!InTray) return;
+        InTray = false;
+        _tray!.Hide();
+        ShowNative(true);
+    }
+
+    void ComeBack()
+    {
+        WindowState = _shown;
+        Activate();
+    }
+
     // ---------- largura das áreas ----------
 
     const double MinLists = 280 + 16 + 320, MinComments = 280;
@@ -419,6 +472,7 @@ public partial class MainWindow : Window
         _bannerTimer.Start();
         if (_settings.Data.Sound) { if (_sound.Has) _sound.Play(trying: false); else Beep(); }
         if (IsActive) return;
+        if (InTray) { _tray!.Say(_model.Banner); return; } // não há botão na barra de tarefas para piscar
         var info = new FlashInfo
         {
             Size = (uint)Marshal.SizeOf<FlashInfo>(), Window = new WindowInteropHelper(this).Handle,
@@ -455,16 +509,18 @@ public partial class MainWindow : Window
         _feed.Dispose();
         _model.Refreshed -= NameUser;
         _guard.Dispose();
+        _tray?.Dispose();
         Lang.Changed -= MasteryArea.Relabel;
         MasteryArea.Hide();
         _model.Detach();
         if (RestoreBounds is { IsEmpty: false } b) _settings.Data.Bounds = [b.Left, b.Top, b.Width, b.Height];
-        _settings.Data.Maximized = (IsFull ? _before : WindowState) == WindowState.Maximized;
+        _settings.Data.Maximized = (IsFull ? _before : IsDown ? _shown : WindowState) == WindowState.Maximized;
         _settings.Save();
         base.OnClosing(e);
     }
 
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool ShowWindow(nint window, int how);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint window);
 
     [StructLayout(LayoutKind.Sequential)]

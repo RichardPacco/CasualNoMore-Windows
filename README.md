@@ -107,6 +107,14 @@ O som toca por até 30 segundos. O app guarda uma cópia, então dá para mover 
 
 Em **Configurações**, que abre de qualquer aba, com as mesmas opções do app mobile: 8 fundos e qualquer cor de destaque. O fundo **Windows**, que é o padrão, acompanha o sistema, inclusive com o app aberto: Preto no modo escuro e Claro no modo claro.
 
+## Minimizar para a bandeja
+
+Em **Configurações**, desligado de fábrica. Ligado, minimizar tira o app da barra de tarefas e deixa só o ícone ao lado do relógio. O Windows pode guardar esse ícone atrás da setinha.
+
+- **Clique no ícone** para abrir, do jeito que a janela estava. Com o botão direito, dá para **Sair**. O X da janela continua fechando o app.
+- **As conquistas continuam sendo conferidas** como na aba que ficou aberta: com Jogando, a cada poucos segundos. O som toca, e um aviso do Windows mostra qual foi.
+- O Mural não se atualiza enquanto a janela está minimizada.
+
 ## Tempo de atualização
 
 Em **Configurações**. O rodapé mostra quanto falta para a próxima.

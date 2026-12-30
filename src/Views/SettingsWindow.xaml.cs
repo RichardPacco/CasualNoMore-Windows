@@ -60,6 +60,7 @@ public partial class SettingsWindow : Window
         Tiles.ItemsSource = _tiles = Palette.Backgrounds.Select(b => b.Id).Prepend(Palette.DefaultBackground).Select(id => new Tile(id)).ToList();
         ShowScheme();
         ShowIntervals();
+        TraySwitch.IsChecked = settings.Data.ToTray;
         ShowSound();
         sound.Changed += ShowSound;
         Theme.Changed += ShowScheme;
@@ -180,6 +181,12 @@ public partial class SettingsWindow : Window
             (Settings.DefaultUnlock, Settings.DefaultProfile, Settings.DefaultFull);
         _settings.Save();
         ShowIntervals();
+    }
+
+    void Tray_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.Data.ToTray = TraySwitch.IsChecked == true;
+        _settings.Save();
     }
 
     // ---------- som da conquista ----------
