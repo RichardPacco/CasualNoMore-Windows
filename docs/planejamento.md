@@ -81,6 +81,7 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 | Consultar só o site | Funciona com qualquer emulador |
 | Só hardcore conta | Mesma regra do app mobile |
 | Três frequências de consulta (conquistas, jogo atual e lista completa) | Conquistas precisam ser rápidas; o resto muda pouco, e o site limita as consultas |
+| Conquistas desbloqueadas só são conferidas a cada poucos segundos com Jogando aberta | Quem olha as outras abas não está jogando, e essa consulta é a maior parte de todas. Lá, elas chegam com a lista completa |
 | .NET 9, fixado no `global.json` | Era o SDK já instalado |
 | `.exe` da release leva o .NET junto | A pessoa não precisa instalar nada |
 | Chave cifrada pelo Windows | Nunca fica legível no arquivo de configurações |

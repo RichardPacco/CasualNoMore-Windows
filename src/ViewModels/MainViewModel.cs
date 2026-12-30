@@ -73,7 +73,8 @@ public sealed class MainViewModel : Observable
     public void UpdateCountdown()
     {
         var (left, retry) = _watcher.Next();
-        Countdown = Lang.T(retry ? "retryIn" : "nextIn", (int)Math.Ceiling(left.TotalSeconds));
+        var seconds = (int)Math.Ceiling(left.TotalSeconds);
+        Countdown = !retry && seconds >= 100 ? Lang.T("nextInMinutes", (int)Math.Round(seconds / 60.0)) : Lang.T(retry ? "retryIn" : "nextIn", seconds);
     }
     public string Status => _status();
     public string Banner => _banner?.Invoke() ?? "";

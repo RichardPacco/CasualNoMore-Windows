@@ -2299,7 +2299,24 @@ public class UiTests
         Find<ComboBox>("UnlockBox").SelectedItem = new Interval(2);
         Assert.Equal(2, Saved().Data.UnlockSeconds);
         Assert.Equal("2 segundos", new Interval(settings.Data.UnlockSeconds).ToString());
-        Wait(() => model.Countdown is "Próxima atualização em 2 s" or "Próxima atualização em 1 s"); // o novo tempo já vale
+        // o novo tempo já vale em Jogando; na Lista, os desbloqueios só vêm com a lista completa
+        var asked = site.Calls.Count(c => c == "GetUserRecentAchievements");
+        Pause(2500);
+        Assert.Equal(asked, site.Calls.Count(c => c == "GetUserRecentAchievements"));
+        window.ShowPlay(true);
+        Wait(() => model.Countdown is "Próxima atualização em 2 s" or "Próxima atualização em 1 s");
+        Wait(() => site.Calls.Count(c => c == "GetUserRecentAchievements") > asked);
+        window.ShowPlay(false);
+        Pause(300);
+        Assert.Matches(@"^Próxima atualização em \d+ (s|min)$", model.Countdown);
+        // o que está ao lado da contagem não anda, seja qual for o tempo
+        var count = (TextBlock)window.FindName("CountdownText");
+        foreach (var text in new[] { Lang.T("nextIn", 99), Lang.T("nextInMinutes", 30), "Next update in 30 min" })
+        {
+            var words = new TextBlock { Text = text, FontFamily = count.FontFamily, FontSize = count.FontSize, FontWeight = count.FontWeight };
+            words.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(words.DesiredSize.Width <= count.MinWidth, $"\"{text}\" pede {words.DesiredSize.Width:0}, e o lugar é de {count.MinWidth}");
+        }
 
         // idioma: textos das telas, dos cartões, dos horários e das listas
         Find<LanguageSelector>("Languages").En.IsChecked = true;

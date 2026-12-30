@@ -12,7 +12,7 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
     TimeSpan _wait;
     int _errors, _turn; // a vez do usuário atual: o que foi pedido para outro não vale mais
     ApiException? _lastError;
-    bool _stopped;
+    bool _stopped, _frequent = true;
 
     public ApiClient Api => api;
     public Game? Game { get; private set; }
@@ -30,6 +30,22 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
 
     public void Stop() => _stopped = true;
 
+    /// <summary>
+    /// A tela Jogando está aberta: confere os desbloqueios a cada poucos segundos. Nas outras telas, eles só chegam com a lista completa ou quando a pessoa
+    /// pede: quem não está jogando não precisa de tantas consultas.
+    /// </summary>
+    public bool Frequent
+    {
+        get => _frequent;
+        set
+        {
+            if (_frequent == value) return;
+            _frequent = value;
+            // os recentes só voltam alguns minutos: depois de muito tempo longe, a lista completa
+            if (value && Due(_fullAt, TimeSpan.FromMinutes(LookbackMinutes))) _fullAt = null;
+        }
+    }
+
     /// <summary>Chamado várias vezes por segundo; só consulta o que já venceu.</summary>
     public Task TickAsync() => TickAsync(false);
 
@@ -45,7 +61,7 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
             var full = Game == null || Due(_fullAt, TimeSpan.FromSeconds(settings.FullSeconds));
             if (full) work.Add(RunAsync($"game{id}", () => LoadGameAsync(id)));
             // a lista completa já traz os desbloqueios; os dois juntos só quando o usuário pede
-            if (everything || !full && Due(_recentAt, TimeSpan.FromSeconds(settings.UnlockSeconds)))
+            if (everything || _frequent && !full && Due(_recentAt, TimeSpan.FromSeconds(settings.UnlockSeconds)))
                 work.Add(RunAsync("recent", LoadRecentAsync));
         }
         await Task.WhenAll(work);
@@ -113,6 +129,7 @@ public sealed class Watcher(ApiClient api, SettingsData settings, TimeProvider? 
         if (settings.GameId == 0) return (Left(_profileAt, TimeSpan.FromSeconds(settings.ProfileSeconds)), false);
         var recent = Left(_recentAt, TimeSpan.FromSeconds(settings.UnlockSeconds));
         var full = Left(_fullAt, TimeSpan.FromSeconds(settings.FullSeconds)); // também traz os desbloqueios
+        if (!_frequent) return (full, false);
         return (recent < full ? recent : full, false);
     }
 

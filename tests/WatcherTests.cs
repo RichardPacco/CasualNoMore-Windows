@@ -161,6 +161,44 @@ public class WatcherTests
     }
 
     [Fact]
+    public async Task Fora_de_Jogando_os_desbloqueios_so_vem_com_a_lista_completa_ou_a_pedido()
+    {
+        _data.ProfileSeconds = 900;
+        await _watcher.TickAsync();
+        _watcher.Frequent = false;
+        _site.Games[1][1]["DateEarnedHardcore"] = "2026-12-23 12:00:00";
+        for (var i = 0; i < 29; i++) { _time.Advance(10); await _watcher.TickAsync(); }
+        Assert.Equal((0, 1, 1), (Count(Recent), Count(Full), Count(ProfileCall)));
+        Assert.Equal((10.0, false), (_watcher.Next().Left.TotalSeconds, _watcher.Next().Retry)); // a contagem é a da lista completa
+        _time.Advance(10);
+        await _watcher.TickAsync();
+        Assert.Equal((0, 2), (Count(Recent), Count(Full)));
+        Assert.Equal([2], _unlocked); // e o aviso sai mesmo assim
+        await _watcher.RefreshAsync(); // o botão Atualizar
+        Assert.Equal(1, Count(Recent));
+        // de volta a Jogando: confere na hora, e continua conferindo
+        _time.Advance(60);
+        _watcher.Frequent = true;
+        await _watcher.TickAsync();
+        Assert.Equal(2, Count(Recent));
+        _time.Advance(15);
+        await _watcher.TickAsync();
+        Assert.Equal((3, 3), (Count(Recent), Count(Full)));
+    }
+
+    [Fact]
+    public async Task Voltar_a_Jogando_depois_de_muito_tempo_confere_a_lista_completa()
+    {
+        _data.FullSeconds = 1800;
+        await _watcher.TickAsync();
+        _watcher.Frequent = false;
+        _time.Advance(21 * 60); // os recentes só voltam 20 minutos
+        _watcher.Frequent = true;
+        await _watcher.TickAsync();
+        Assert.Equal((0, 2), (Count(Recent), Count(Full)));
+    }
+
+    [Fact]
     public async Task Um_segundo_e_um_segundo_mesmo_com_o_site_demorando()
     {
         _data.UnlockSeconds = 1;

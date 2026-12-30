@@ -45,7 +45,7 @@ Em **O que aparece**, no rodapé, cada parte liga e desliga: a fila, a descriç�
 
 ## Lista: para planejar
 
-- **Aviso de desbloqueio:** faixa, [som](#som-da-conquista) e destaque na barra de tarefas quando você desbloqueia uma conquista.
+- **Aviso de desbloqueio:** faixa, [som](#som-da-conquista) e destaque na barra de tarefas quando você desbloqueia uma conquista. Fora de Jogando, ele chega com a lista completa, a cada 5 minutos, ou no **Atualizar**.
 - **Set masterizado:** quando sai a última que faltava, uma faixa dourada comemora e mostra em quantos dias você terminou e qual foi a mais rara.
 - **Fixadas:** as que você está tentando, sempre no topo. **Limpar** desfixa todas as do jogo atual, e **Desfazer** as traz de volta.
 - **Perdíveis:** as marcadas como *missable* no site e ainda não obtidas. Uma perdível fixada aparece nos dois lugares.
@@ -113,7 +113,7 @@ Em **Configurações**. O rodapé mostra quanto falta para a próxima.
 
 | O que atualiza | Opções | Padrão |
 |---|---|---|
-| Conquistas desbloqueadas | 1 a 30 segundos | 5 segundos |
+| Conquistas desbloqueadas, só com **Jogando** aberta | 1 a 30 segundos | 5 segundos |
 | Jogo atual e atividade | 15 segundos a 5 minutos | 1 minuto |
 | Lista completa do jogo | 1 a 30 minutos | 5 minutos |
 
@@ -130,7 +130,7 @@ O Mural só consulta enquanto está aberto. Ele faz uma consulta para saber os p
 
 O perfil faz duas ao abrir, guardadas por 10 minutos: uma com os jogos e outra com a atividade. Quem tem mais de 500 jogos, ou mais de 500 conquistas em 14 semanas, gasta uma a mais a cada 500. Uma conquista nova com o perfil aberto as refaz.
 
-O seu tempo de jogo vem junto com a lista completa, então desligá-lo não economiza nada. A maior parte das consultas vem das conquistas desbloqueadas: a cada 5 segundos, são 720 por hora; a cada 30, são 120.
+O seu tempo de jogo vem junto com a lista completa, então desligá-lo não economiza nada. A maior parte das consultas vem das conquistas desbloqueadas: a cada 5 segundos, são 720 por hora; a cada 30, são 120. Por isso ela só acontece com **Jogando** aberta. Nas outras abas e no perfil, os desbloqueios chegam com a lista completa ou no **Atualizar**.
 
 É pela atividade que Jogando sabe se você está jogando, então um intervalo maior em "Jogo atual e atividade" faz a tela demorar mais para perceber.
 

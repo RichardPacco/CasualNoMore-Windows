@@ -326,7 +326,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <!-- largura mínima: o texto ao lado não anda quando os números mudam -->
-        <TextBlock x:Name="CountdownText" Grid.Row="1" Text="{Binding Countdown}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" MinWidth="188" Margin="0,0,14,0" />
+        <TextBlock x:Name="CountdownText" Grid.Row="1" Text="{Binding Countdown}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" MinWidth="196" Margin="0,0,14,0" />
         <!-- o tempo de jogo ou, se algo deu errado com o site, o que houve -->
         <TextBlock x:Name="Clock" Grid.Row="1" Grid.Column="1" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" AutomationProperties.LiveSetting="Polite" />
         <WrapPanel x:Name="Options" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center">

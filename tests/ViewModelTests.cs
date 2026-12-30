@@ -124,6 +124,10 @@ public sealed class ViewModelTests : IDisposable
         time.Advance(49);
         await watcher.TickAsync();
         Assert.Equal("Próxima atualização em 3 s", Now()); // a lista completa vence antes
+        // fora de Jogando, a espera é de minutos
+        (_settings.Data.FullSeconds, watcher.Frequent) = (300, false);
+        Assert.Equal("Próxima atualização em 4 min", Now());
+        (_settings.Data.FullSeconds, watcher.Frequent) = (60, true);
         _site.Status = System.Net.HttpStatusCode.TooManyRequests;
         time.Advance(3);
         await watcher.TickAsync();

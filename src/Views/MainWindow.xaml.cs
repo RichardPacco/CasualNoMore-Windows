@@ -161,6 +161,7 @@ public partial class MainWindow : Window
         (OptionsButton.IsEnabled, HideUnlockedBox.IsEnabled) = (!list, list);
         if (list) HideUnlockedBox.ClearValue(ToolTipProperty); else HideUnlockedBox.SetResourceReference(ToolTipProperty, "T_onlyList");
         (_play.IsOpen, _profile.IsOpen, _want.IsOpen, _feed.IsOpen) = (play, profile, area == WantArea, area == FeedArea);
+        _watcher.Frequent = play; // olhar as outras telas não é jogar
         ArrangeHeader();
     }
 
