@@ -130,11 +130,12 @@ public sealed class PlayViewModel : IDisposable
     /// <summary>O site não respondeu: tenta de novo sozinho daqui a pouco.</summary>
     public bool CommentsFailed => Focus is { } focus && _failed.ContainsKey(focus.Id);
 
+    /// <summary>Se é perdível e quando costuma sair, ou vazio. A taxa de desbloqueio fica sempre embaixo do ícone.</summary>
     string Note(AchievementItem item)
     {
-        var text = TimeOf(item) is not { } time ? Lang.T("unlockRate", item.Rarity)
+        var text = TimeOf(item) is not { } time ? ""
             : Lang.T(time.Seconds >= Played.TotalSeconds * 0.9 ? "around" : "usually", Span(TimeSpan.FromSeconds(time.Seconds)));
-        return item.Missable ? $"{Lang.T("missable")}, {text}" : text;
+        return !item.Missable ? text : text == "" ? Lang.T("missable") : $"{Lang.T("missable")}, {text}";
     }
 
     /// <summary>"6 h 40", "9 h" ou "25 min".</summary>

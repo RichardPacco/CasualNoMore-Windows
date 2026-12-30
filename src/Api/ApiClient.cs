@@ -67,20 +67,30 @@ public sealed class ApiClient : IDisposable
     public Task<List<GameProgress>> GamesProgressAsync() => PagesAsync(GameProgress.Parse, "GetUserCompletionProgress", ("u", Username));
 
     /// <summary>O que o usuário ganhou em hardcore nesse período, do mais novo para o mais antigo.</summary>
-    public async Task<List<EarnedUnlock>> EarnedSinceAsync(DateTime from, DateTime to)
+    public async Task<List<EarnedUnlock>> EarnedSinceAsync(DateTime from, DateTime to) =>
+        (await EarnedAsync(Username, from, to, EarnedUnlock.Parse, u => u.Id)).OrderByDescending(u => u.At).ToList();
+
+    /// <summary>Quem a conta da chave segue, com os pontos de cada um.</summary>
+    public Task<List<Followed>> FollowingAsync() => PagesAsync(Followed.Parse, "GetUsersIFollow");
+
+    /// <summary>O que alguém ganhou nesse período, em hardcore ou não.</summary>
+    /// <param name="user">O nome ou o <see cref="Followed.Id"/>.</param>
+    public Task<List<FeedUnlock>> UnlocksAsync(string user, DateTime from, DateTime to) => EarnedAsync(user, from, to, FeedUnlock.Parse, u => u.Key);
+
+    async Task<List<T>> EarnedAsync<T, TKey>(string user, DateTime from, DateTime to, Func<JsonElement, T?> parse, Func<T, TKey> key) where T : class where TKey : notnull
     {
         // o site devolve no máximo 500 linhas, das mais antigas para as mais novas: se vier cheio, continua de onde parou
         const int page = 500, pages = 10;
-        var all = new Dictionary<int, EarnedUnlock>();
+        var all = new Dictionary<TKey, T>();
         for (var i = 0; i < pages; i++)
         {
             var (rows, last) = await ReadAsync(e => (e.Items().ToList(), e.Items().Select(r => r.Date("Date")).Max()),
-                "GetAchievementsEarnedBetween", ("u", Username), ("f", new DateTimeOffset(from).ToUnixTimeSeconds()), ("t", new DateTimeOffset(to).ToUnixTimeSeconds()));
-            foreach (var row in rows) if (EarnedUnlock.Parse(row) is { } one) all[one.Id] = one;
+                "GetAchievementsEarnedBetween", ("u", user), ("f", new DateTimeOffset(from).ToUnixTimeSeconds()), ("t", new DateTimeOffset(to).ToUnixTimeSeconds()));
+            foreach (var row in rows) if (parse(row) is { } one) all[key(one)] = one;
             if (rows.Count < page || last is not { } next || next <= from) break;
             from = next;
         }
-        return all.Values.OrderByDescending(u => u.At).ToList();
+        return [.. all.Values];
     }
 
     public Task<List<GameEntry>> RecentGamesAsync() => ReadAsync(e => e.Items()

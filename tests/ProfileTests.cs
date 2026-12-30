@@ -138,6 +138,13 @@ public sealed class ProfileTests : IDisposable
         _site.Status = HttpStatusCode.ServiceUnavailable;
         await _profile.LoadAsync(true);
         Assert.Equal((7, true), (_profile.Games.Count, _profile.GamesError != null));
+        // e a tela sabe que ele é de antes
+        Assert.Equal(ApiErrorKind.Server, _profile.Stale!.Kind);
+        var at = _profile.UpdatedAt;
+        _site.Status = HttpStatusCode.OK;
+        _now += TimeSpan.FromMinutes(1);
+        await _profile.LoadAsync(true);
+        Assert.Equal((null, at + TimeSpan.FromMinutes(1)), (_profile.Stale, _profile.UpdatedAt));
     }
 
     [Fact]

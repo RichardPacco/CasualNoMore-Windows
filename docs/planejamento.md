@@ -1,6 +1,6 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 27/12/2026, versão **0.8.0**.
+O que foi feito, por que foi feito assim e o que falta. Situação em 30/12/2026, versão **0.10.0**.
 
 Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
 
@@ -12,8 +12,10 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Modo streamer | Saiu: virou o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode) |
 | Segunda tela (aba Jogando) | Pronta na 0.8.0. **Falta** conferir com uma conta e emuladores de verdade |
 | Perfil, ao clicar no avatar | Pronto na 0.8.0. **Falta** conferir com uma conta de verdade |
-| Quero jogar, a lista do site com tempos e dificuldade | Pronto no branch `quero-jogar`. **Falta** conferir com uma conta de verdade e juntar à `main` |
-| Releases 0.4.0 a 0.8.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
+| Quero jogar, a lista do site com tempos e dificuldade | Pronto na 0.9.0. **Falta** terminar de conferir com uma conta de verdade |
+| Mural, as conquistas de quem a pessoa segue | Pronto na 0.10.0. **Falta** conferir com uma conta de verdade |
+| O site por baixo dos panos | **Guardado para depois.** Estudo pronto em [site-no-app.md](site-no-app.md) |
+| Releases 0.4.0 a 0.10.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
 
@@ -66,6 +68,12 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - **Som da conquista**, com um arquivo da pessoa.
 - Barra de tamanho no lugar de P, M, G, GG e XG, e a descrição em Por vir.
 
+### 0.10.0: o que os amigos conquistaram
+- Aba **Mural**, com as conquistas de quem a pessoa segue.
+- **Atualizar** dentro do Mural e do perfil, com a hora dos dados e o motivo quando não dá.
+- A taxa de desbloqueio sempre à vista em Por vir, embaixo do ícone.
+- Correção: o perfil não dizia que uma atualização tinha falhado.
+
 ## Decisões e motivos
 
 | Decisão | Motivo |
@@ -95,8 +103,10 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 RetroAchievements ──> Watcher ──> MainViewModel ──> Lista
                          ├──────> PlayViewModel ──> Jogando
                          ├──────> ProfileViewModel ──> perfil
-                         └──────> WantViewModel ──> Quero jogar
-                                       └── StatsFetcher ──> GameStatsStore
+                         ├──────> WantViewModel ──> Quero jogar
+                         │             └── StatsFetcher ──> GameStatsStore
+                         └──────> FeedViewModel ──> Mural
+                                       └── FeedPlan, FeedStore
 ```
 
 - **Watcher:** decide o que consultar e quando, e avisa os desbloqueios e o set masterizado.
@@ -104,6 +114,7 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> Lista
 - **PlayViewModel:** o que a tela Jogando mostra: a conquista em foco, a fila, os avisos e a sessão.
 - **WantViewModel:** a lista Quero jogar, com os filtros, a ordem e o que falta buscar.
 - **StatsFetcher:** busca os dados de cada jogo, um por vez, e sabe esperar o site e o jogo da pessoa. **GameStatsStore** os guarda em `desktop_stats.json`.
+- **FeedViewModel:** o Mural: quem aparece, a fila de consultas e as linhas. **FeedPlan** decide de quem buscar e de que período. **FeedStore** guarda o que veio em `desktop_feed.json`.
 - **UnlockSound:** o som que a pessoa escolheu para a conquista. Guarda uma cópia, e a de um OGG é um WAV, porque o tocador do Windows não conhece OGG.
 - **Settings:** o que fica salvo, com a chave cifrada.
 
@@ -150,6 +161,7 @@ Três caminhos foram desenhados: **Foco** (uma conquista grande), **Roteiro** (a
 | Os tempos são ditos como estimativa ("costuma sair com") | O app não sabe em que ponto do jogo a pessoa está |
 | **Pular** no lugar de escolher uma conquista na fila | Com o controle na mão, um gesto só é mais fácil. É a mesma ideia que já existia no modo streamer |
 | Para tentar uma em especial, fixá-la na Lista | A fixada já vinha primeiro. Assim não há duas formas de escolher |
+| Em Por vir, a taxa de desbloqueio fica embaixo do ícone | Ela dividia a linha com o tempo em que a conquista costuma sair, e um tirava o outro |
 | A descrição em Por vir é opcional, e vem desligada | Com ela, cabem menos conquistas. Se uma descrição não couber nem sozinha, a fila mostra só os nomes |
 | Uma barra no lugar de P, M, G, GG e XG | Numa tela de 1440p, faltava tamanho entre um e outro e além do maior. O que estava escolhido antes vira a porcentagem mais próxima |
 | A conquista que sai não cobre mais a tela | Tomava a tela toda por 8 segundos. No quadro dela, a fila e os comentários continuam à vista |
@@ -266,13 +278,60 @@ O resto é igual: os filtros, **Me surpreenda**, "poucos dados" com menos de 5 j
 - [ ] Se os números batem com os do app mobile.
 - [ ] A lista de alguém que a pessoa segue e que a segue de volta.
 
+## Mural
+
+Situação: **pronto na 0.10.0**. Falta conferir com uma conta de verdade.
+
+### Por que
+É a tela "Mural" do app mobile (*Feed*, em inglês). O site não tem um mural de quem a pessoa segue, então o app o monta: uma consulta por pessoa e período.
+
+### O que veio do mobile e o que mudou
+| No mobile | Aqui |
+|---|---|
+| Uma aba dentro de Amigos | Uma aba própria. A tela de amigos não veio |
+| As pessoas num painel que sobe | Ao lado do mural. Numa janela estreita, um botão as mostra no lugar dele |
+| Tocar abre o jogo | Um clique abre dois botões: acompanhar o jogo e ver a conquista no site |
+| Escondida, a pessoa continua sendo consultada | Não gasta consulta. Ao voltar, completa o que faltou |
+| Cada busca volta 14 dias | 30 dias: o preço é por consulta, e não por dia |
+| A própria conta é sempre consultada | Só se os pontos dela mudaram, porque o app já os sabe |
+| Atualiza ao abrir e ao puxar | Também a cada 5 minutos com a aba aberta. Dá para desligar |
+| "Você" | O nome: o usuário acompanhado pode ser outra pessoa |
+
+O resto é igual: a ordem, os dias, a pessoa uma vez por sequência, a etiqueta de softcore, consultar só quem teve os pontos mudados, nunca deixar um buraco no período e apagar quem a pessoa deixou de seguir.
+
+### Decisões e motivos
+| Decisão | Motivo |
+|---|---|
+| Uma pessoa por segundo, e nada com a aba fechada | O limite de consultas do site é um só, e o aviso de desbloqueio vem primeiro |
+| Guarda 60 dias no computador, sem nomes e sem o usuário acompanhado | Abrir de novo só consulta quem mudou, e o app não guarda quem já foi acompanhado |
+| Mostra só desde quando está completo para todos | Antes disso faltaria alguém, sem aviso |
+| O que chega em cima não move a lista de quem desceu | Senão, a pessoa perderia o lugar. No alto, o novo aparece |
+| Clicar não tira o foco do emulador | Não há nada para digitar aqui |
+
+### Limites
+- Uma conquista de 0 pontos, ou feita sem internet e enviada mais de um dia depois, pode não aparecer. É o mesmo limite do mobile.
+- Seguir muita gente deixa a primeira busca lenta: 100 pessoas levam cerca de 2 minutos.
+
+### A conferir com dados de verdade
+- [ ] A primeira busca, sem o site pedir para esperar.
+- [ ] Se as conquistas batem com as do mural do mobile.
+- [ ] Acompanhar outro usuário com o mural aberto.
+
+## Guardado para depois: o site por baixo dos panos
+
+O estudo está pronto em [site-no-app.md](site-no-app.md), e nada foi programado. Em resumo:
+
+- O RAdmin liberou a integração direta, segundo o dono do projeto. Falta guardar o texto da resposta.
+- A ideia é um navegador escondido que só abre para fazer algo no site. Medido sem conta: cerca de 65 MB durante a ação e 0 MB depois.
+- Para retomar: passar para o .NET 10, fazer um programa de teste com login e perguntar ao RAdmin se dá para dispensar o navegador.
+
 ## O que falta
 
 ### Conferir
-- [ ] Releases 0.4.0 a 0.9.0 publicadas, com o `.exe` anexado.
+- [ ] Releases 0.4.0 a 0.10.0 publicadas, com o `.exe` anexado.
 
 ### Ideias, ainda sem decisão
 - Coleção: todos os jogos do perfil, com filtros por situação e por console. Está nos mocks do perfil.
 - Roteiro: a linha do jogo inteira, com "você está aqui", como mais uma visão de Jogando.
-- Passar para o .NET 10. Foi cogitado e adiado, porque o SDK instalado é o 9.
+- Passar para o .NET 10. Foi cogitado e adiado, porque o SDK instalado é o 9. Ficou mais importante: o 9 deixou de receber correções em 10/11/2026.
 - Remover as tags antigas que não tiverem release (v0.2.0, v0.3.0 e v0.3.1 são as prováveis).

@@ -27,6 +27,17 @@
         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Legendary"><Setter Property="BorderBrush" Value="{DynamicResource RarityLegendary}" /></DataTrigger>
       </Style.Triggers>
     </Style>
+    <!-- a taxa de desbloqueio, na mesma cor -->
+    <Style x:Key="RareText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource RarityPearlescent}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Common"><Setter Property="Foreground" Value="{DynamicResource RarityCommon}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Uncommon"><Setter Property="Foreground" Value="{DynamicResource RarityUncommon}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Rare"><Setter Property="Foreground" Value="{DynamicResource RarityRare}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Epic"><Setter Property="Foreground" Value="{DynamicResource RarityEpic}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="Legendary"><Setter Property="Foreground" Value="{DynamicResource RarityLegendary}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
     <Style x:Key="Number" TargetType="TextBlock" BasedOn="{StaticResource Big}"><Setter Property="FontSize" Value="44" /></Style>
     <Style x:Key="Unit" TargetType="TextBlock"><Setter Property="FontSize" Value="21" /><Setter Property="Foreground" Value="{DynamicResource Soft}" /><Setter Property="Margin" Value="0,2,0,0" /></Style>
     <Style x:Key="Option" TargetType="DockPanel"><Setter Property="MinHeight" Value="56" /></Style>
@@ -197,17 +208,21 @@
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:ColumnsPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <DockPanel Margin="0,12">
-                        <Border Style="{StaticResource Rare}" Tag="{Binding Item.Tier}" Width="88" Height="88" CornerRadius="15" BorderThickness="3" VerticalAlignment="Center">
-                          <Border CornerRadius="12" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Item.Badge.Source}" Stretch="UniformToFill" /></Border.Background></Border>
-                        </Border>
+                      <DockPanel Margin="0,10">
+                        <!-- largura fixa: os nomes ficam alinhados com qualquer porcentagem -->
+                        <StackPanel Width="84" VerticalAlignment="Center">
+                          <Border Style="{StaticResource Rare}" Tag="{Binding Item.Tier}" Width="76" Height="76" CornerRadius="13" BorderThickness="3">
+                            <Border CornerRadius="10" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Item.Badge.Source}" Stretch="UniformToFill" /></Border.Background></Border>
+                          </Border>
+                          <TextBlock x:Name="Rate" Text="{Binding Item.Rarity}" Style="{StaticResource RareText}" Tag="{Binding Item.Tier}" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,2,0,0" ToolTip="{DynamicResource T_rarityTip}" />
+                        </StackPanel>
                         <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Item.Title}" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap" />
                           <TextBlock x:Name="Text" Text="{Binding Text}" FontSize="24" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,2,0,0" />
                           <TextBlock x:Name="Note" Text="{Binding Note}" FontSize="24" Foreground="{DynamicResource Dim}" TextWrapping="Wrap" Margin="0,7,0,0" />
                         </StackPanel>
                       </DockPanel>
-                      <DataTemplate.Triggers><DataTrigger Binding="{Binding Text}" Value=""><Setter TargetName="Text" Property="Visibility" Value="Collapsed" /><Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Soft}" /><Setter TargetName="Note" Property="Margin" Value="0,2,0,0" /></DataTrigger><DataTrigger Binding="{Binding Missable}" Value="True"><Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger></DataTemplate.Triggers>
+                      <DataTemplate.Triggers><DataTrigger Binding="{Binding Text}" Value=""><Setter TargetName="Text" Property="Visibility" Value="Collapsed" /><Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Soft}" /><Setter TargetName="Note" Property="Margin" Value="0,2,0,0" /></DataTrigger><DataTrigger Binding="{Binding Note}" Value=""><Setter TargetName="Note" Property="Visibility" Value="Collapsed" /></DataTrigger><DataTrigger Binding="{Binding Missable}" Value="True"><Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger></DataTemplate.Triggers>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

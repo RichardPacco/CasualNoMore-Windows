@@ -60,7 +60,8 @@
         <StackPanel x:Name="Screens" Orientation="Horizontal" HorizontalAlignment="Center">
           <RadioButton x:Name="TabPlay" GroupName="Screens" Style="{StaticResource Tab}" Content="{DynamicResource T_tabPlay}" Margin="0,0,4,0" Click="Tab_Click" />
           <RadioButton x:Name="TabList" GroupName="Screens" Style="{StaticResource Tab}" Content="{DynamicResource T_tabList}" IsChecked="True" Margin="0,0,4,0" Click="Tab_Click" />
-          <RadioButton x:Name="TabWant" GroupName="Screens" Style="{StaticResource Tab}" Content="{DynamicResource T_tabWant}" Margin="0" Click="Tab_Click" />
+          <RadioButton x:Name="TabWant" GroupName="Screens" Style="{StaticResource Tab}" Content="{DynamicResource T_tabWant}" Margin="0,0,4,0" Click="Tab_Click" />
+          <RadioButton x:Name="TabFeed" GroupName="Screens" Style="{StaticResource Tab}" Content="{DynamicResource T_tabFeed}" Margin="0" Click="Tab_Click" />
         </StackPanel>
         <DockPanel LastChildFill="False">
           <Button x:Name="ChooseButton" Click="Choose_Click" Style="{StaticResource Tool}" AutomationProperties.Name="{DynamicResource T_chooseGame}">
@@ -170,7 +171,7 @@
     <!-- em Jogando, com a pessoa parada, escurece junto com o resto -->
     <Border x:Name="HeaderShade" Background="#000000" Opacity="0.72" IsHitTestVisible="False" Visibility="Collapsed" />
   </Grid>
-  <!-- avisos, na Lista, em Quero jogar e no perfil; Jogando mostra os dela -->
+  <!-- avisos, na Lista, em Quero jogar, no Mural e no perfil; Jogando mostra os dela -->
   <StackPanel x:Name="Notices" Grid.Row="1">
     <local:MasteryBanner x:Name="MasteryArea" Margin="20,14,20,0" />
     <Border CornerRadius="10" Background="{DynamicResource GoldSoft}" BorderBrush="{DynamicResource Gold}" BorderThickness="1" Padding="14,10" Margin="20,14,20,0">
@@ -191,6 +192,7 @@
   <local:PlayView x:Name="PlayArea" Grid.Row="2" Visibility="Collapsed" />
   <local:ProfileView x:Name="ProfileArea" Grid.Row="2" Visibility="Collapsed" />
   <local:WantView x:Name="WantArea" Grid.Row="2" Visibility="Collapsed" />
+  <local:FeedView x:Name="FeedArea" Grid.Row="2" Visibility="Collapsed" />
   <!-- a lista -->
   <DockPanel x:Name="Home" Grid.Row="2">
     <Grid x:Name="Body" Margin="20,16,20,10" SizeChanged="Body_SizeChanged">

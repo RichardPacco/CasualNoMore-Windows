@@ -1,0 +1,197 @@
+<UserControl x:Class="CasualNoMore.FeedView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CasualNoMore">
+  <UserControl.Resources>
+    <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Display}" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style x:Key="Small" TargetType="TextBlock"><Setter Property="FontSize" Value="13" /><Setter Property="Foreground" Value="{DynamicResource Dim}" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+
+    <DataTemplate DataType="{x:Type local:FeedView+DayRow}">
+      <TextBlock Text="{Binding Text}" Style="{StaticResource Head}" FontSize="17" Margin="16,22,16,2" />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type local:FeedView+PersonRow}">
+      <DockPanel Margin="16,14,16,4">
+        <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Card}" VerticalAlignment="Center"><Border CornerRadius="14" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border></Border>
+        <TextBlock x:Name="Name" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+      <DataTemplate.Triggers><DataTrigger Binding="{Binding IsMe}" Value="True"><Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Accent}" /></DataTrigger></DataTemplate.Triggers>
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type local:FeedView+UnlockRow}">
+      <Border x:Name="Line" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Margin="16,0">
+        <StackPanel>
+          <Grid x:Name="Whole" Background="Transparent" MouseLeftButtonUp="Row_Click">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <Border Width="50" Height="50" CornerRadius="10" Margin="0,11" Background="{DynamicResource Card}" VerticalAlignment="Top"><Border CornerRadius="10" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Badge.Source}" /></Border.Background></Border></Border>
+            <StackPanel Grid.Column="1" Margin="13,10,12,10" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock x:Name="Description" Text="{Binding Description}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" Margin="0,2,0,0" />
+              <DockPanel Margin="0,4,0,0" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding Points}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Gold}" Margin="0,0,8,0" />
+                <TextBlock x:Name="Softcore" Text="softcore" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Dim}" Margin="0,0,8,0" />
+                <Border x:Name="GameBox" Width="16" Height="16" CornerRadius="3" Background="{DynamicResource Card}" VerticalAlignment="Top" Margin="0,0,6,0"><Border CornerRadius="3" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding GamePicture.Source}" /></Border.Background></Border></Border>
+                <TextBlock Text="{Binding Game}" FontSize="12" Foreground="{DynamicResource Dim}" TextWrapping="Wrap" />
+              </DockPanel>
+            </StackPanel>
+            <TextBlock Grid.Column="2" Text="{Binding Time}" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,13,0,0" />
+          </Grid>
+          <WrapPanel x:Name="Actions" Margin="63,0,0,6">
+            <Button x:Name="Track" Style="{StaticResource Primary}" Content="{DynamicResource T_feedTrack}" Margin="0,0,8,8" Click="Track_Click" />
+            <TextBlock x:Name="Now" Text="{DynamicResource T_onScreen}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="0,0,14,8" />
+            <Button x:Name="Site" Content="{DynamicResource T_viewSite}" Margin="0,0,0,8" Click="Site_Click" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Description}" Value=""><Setter TargetName="Description" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding Hardcore}" Value="True"><Setter TargetName="Softcore" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding Last}" Value="True"><Setter TargetName="Line" Property="BorderThickness" Value="0" /></DataTrigger>
+        <DataTrigger Binding="{Binding IsOpen}" Value="False"><Setter TargetName="Actions" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter TargetName="Track" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding IsCurrent}" Value="False"><Setter TargetName="Now" Property="Visibility" Value="Collapsed" /></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <!-- o fim da lista: buscando mais, um botão ou o começo do mural -->
+    <DataTemplate DataType="{x:Type local:FeedView+EndRow}">
+      <StackPanel Margin="24,26,24,30">
+        <TextBlock x:Name="Text" Text="{Binding Text}" Style="{StaticResource Small}" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="More" Content="{Binding Button}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="More_Click" />
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Text}" Value=""><Setter TargetName="Text" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding Button}" Value=""><Setter TargetName="More" Property="Visibility" Value="Collapsed" /></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <Style x:Key="RowBox" TargetType="ListBoxItem">
+      <!-- largura amarrada à da lista: senão, as linhas fora da tela guardariam a de antes e esticariam as visíveis -->
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Focusable" Value="{Binding CanOpen}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Back" Background="Transparent">
+              <Grid><ContentPresenter /><Rectangle x:Name="Ring" Stroke="{DynamicResource Accent}" StrokeThickness="2" RadiusX="6" RadiusY="6" Margin="2" IsHitTestVisible="False" Visibility="Collapsed" /></Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions><Condition Binding="{Binding CanOpen}" Value="True" /><Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" /></MultiDataTrigger.Conditions>
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Card}" />
+              </MultiDataTrigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <DataTemplate x:Key="Person">
+      <DockPanel MinHeight="46" Margin="0,0,10,0">
+        <CheckBox x:Name="Show" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding IsShown, Mode=OneWay}" VerticalAlignment="Center" Click="Person_Click" AutomationProperties.Name="{Binding Name}" />
+        <Border Width="30" Height="30" CornerRadius="15" Background="{DynamicResource Card}" VerticalAlignment="Center"><Border CornerRadius="15" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border></Border>
+        <StackPanel Margin="10,4,8,4" VerticalAlignment="Center">
+          <TextBlock x:Name="Name" Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock x:Name="Count" Text="{Binding Count}" FontSize="12" Foreground="{DynamicResource Dim}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsMe}" Value="True"><Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Accent}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Count}" Value=""><Setter TargetName="Count" Property="Visibility" Value="Collapsed" /></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Background="{DynamicResource Ground}">
+    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+    <DockPanel x:Name="Page" Margin="20,16,20,16">
+      <DockPanel.LayoutTransform><ScaleTransform x:Name="Zoom" /></DockPanel.LayoutTransform>
+      <!-- sem lugar para as pessoas ao lado: elas entram no lugar do mural -->
+      <Button x:Name="PeopleButton" DockPanel.Dock="Top" Background="{DynamicResource Panel}" Margin="0,0,0,12" Click="People_Click">
+        <StackPanel Orientation="Horizontal">
+          <Path Style="{StaticResource Icon}" Data="M9,11 A3.5,3.5 0 1 0 9,4 A3.5,3.5 0 1 0 9,11 M2.5,20 C2.5,16 5,14 9,14 C13,14 15.5,16 15.5,20 M15.5,4.4 A3.5,3.5 0 0 1 15.5,10.6 M18,14.6 C20.3,15.4 21.5,17.2 21.5,20" Stroke="{DynamicResource Accent}" StrokeThickness="1.6" Width="18" Height="15" />
+          <TextBlock x:Name="PeopleText" Margin="8,0,0,0" />
+        </StackPanel>
+      </Button>
+      <!-- o andamento da busca, ou o que deu errado -->
+      <Border x:Name="Strip" DockPanel.Dock="Top" CornerRadius="12" Background="{DynamicResource Panel}" Padding="18,10,12,10" Margin="0,0,0,14">
+        <DockPanel>
+          <Button x:Name="StripGo" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0" Content="{DynamicResource T_retry}" Click="More_Click" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="StripTitle" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="StripText" FontSize="13" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            <Border x:Name="StripBar" Height="5" CornerRadius="2.5" Background="{DynamicResource Line}" Margin="0,8,0,2">
+              <Grid><Grid.ColumnDefinitions><ColumnDefinition x:Name="StripDone" /><ColumnDefinition x:Name="StripRest" /></Grid.ColumnDefinitions><Border CornerRadius="2.5" Background="{DynamicResource Accent}" /></Grid>
+            </Border>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Border x:Name="PeopleArea" DockPanel.Dock="Right" CornerRadius="12" Background="{DynamicResource Panel}" Padding="16,14,6,10">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Margin="0,0,10,6">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{DynamicResource T_feedPeople}" Style="{StaticResource Head}" FontSize="16" VerticalAlignment="Center" />
+              <local:HelpTip Text="{DynamicResource T_feedPeopleHelp}" />
+              <TextBlock x:Name="PeopleCount" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="8,0,0,0" />
+            </StackPanel>
+            <WrapPanel Margin="-10,4,0,0">
+              <Button x:Name="ShowAll" Style="{StaticResource Tool}" FontSize="13" Foreground="{DynamicResource Accent}" Content="{DynamicResource T_feedShowAll}" Click="ShowAll_Click" />
+              <Button x:Name="HideAll" Style="{StaticResource Tool}" FontSize="13" Foreground="{DynamicResource Accent}" Content="{DynamicResource T_feedHideAll}" Click="HideAll_Click" />
+            </WrapPanel>
+          </StackPanel>
+          <ItemsControl x:Name="PeopleList" ItemTemplate="{StaticResource Person}" Focusable="False" VirtualizingPanel.ScrollUnit="Pixel">
+            <ItemsControl.Template><ControlTemplate TargetType="ItemsControl"><ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><ItemsPresenter /></ScrollViewer></ControlTemplate></ItemsControl.Template>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </DockPanel>
+      </Border>
+      <Border x:Name="Wall" CornerRadius="12" Background="{DynamicResource Panel}" SizeChanged="Room_SizeChanged">
+        <DockPanel>
+          <Border x:Name="Header" DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,4,8,4">
+            <!-- o lugar do botão fica guardado: a lista não anda quando ele aparece -->
+            <DockPanel>
+              <local:RefreshButton x:Name="Update" DockPanel.Dock="Right" Click="Update_Click" />
+              <Button x:Name="ToTop" DockPanel.Dock="Right" Style="{StaticResource Tool}" FontSize="13" Foreground="{DynamicResource Accent}" Content="{DynamicResource T_feedTop}" Visibility="Hidden" Click="ToTop_Click" />
+              <TextBlock x:Name="Since" Style="{StaticResource Small}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Border>
+          <Grid>
+            <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource RowBox}" PreviewKeyDown="Rows_KeyDown"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="{DynamicResource T_tabFeed}">
+              <ListBox.Template>
+                <ControlTemplate TargetType="ListBox">
+                  <ScrollViewer x:Name="Scroll" CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False" ScrollChanged="Rows_ScrollChanged"><ItemsPresenter /></ScrollViewer>
+                </ControlTemplate>
+              </ListBox.Template>
+            </ListBox>
+            <!-- carregando, vazio, com erro ou sem ninguém -->
+            <ScrollViewer x:Name="MessageArea" VerticalScrollBarVisibility="Auto" Focusable="False">
+              <StackPanel VerticalAlignment="Center" Margin="24,40">
+                <TextBlock x:Name="MessageTitle" Style="{StaticResource Head}" FontSize="24" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="MessageText" FontSize="15" Foreground="{DynamicResource Soft}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480" Margin="0,10,0,0" />
+                <Button x:Name="MessageButton" Style="{StaticResource Primary}" HorizontalAlignment="Center" Margin="0,20,0,0" Click="Message_Click" />
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- opções: numa janela larga, empurram a página, para dar para ver o que cada uma muda -->
+    <Border x:Name="Drawer" Grid.Column="1" Width="380" HorizontalAlignment="Right" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Visibility="Collapsed">
+      <DockPanel Margin="22,14,16,14">
+        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,4">
+          <TextBlock Text="{DynamicResource T_playOptions}" Style="{StaticResource Head}" FontSize="20" VerticalAlignment="Center" />
+          <Button x:Name="CloseOptions" DockPanel.Dock="Right" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="CloseOptions_Click" ToolTip="{DynamicResource T_close}" AutomationProperties.Name="{DynamicResource T_close}">
+            <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Ink}" Width="12" Height="12" />
+          </Button>
+        </DockPanel>
+        <ScrollViewer x:Name="OptionsScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+          <StackPanel Margin="0,0,6,0">
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,2"><TextBlock Text="{DynamicResource T_playSize}" Style="{StaticResource Head}" FontSize="16" /><local:HelpTip Text="{DynamicResource T_feedSizeHelp}" /></StackPanel>
+            <!-- fora do que é refeito: senão, soltaria o mouse de quem arrasta -->
+            <local:SizeSlider x:Name="SizeOption" />
+            <StackPanel x:Name="OptionList" Margin="0,14,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

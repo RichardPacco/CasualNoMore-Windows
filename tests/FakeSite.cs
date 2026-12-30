@@ -49,6 +49,16 @@ sealed class FakeSite : HttpMessageHandler
         MedianTimeToBeatHardcore = beat.Hours > 0 ? (int?)(beat.Hours * 3600) : null, TimesUsedInHardcoreBeatMedian = beat.Samples,
         Achievements = achievements.Select((a, i) => new { ID = i + 1, Points = 10, TrueRatio = a.Retro, Type = a.Missable ? "missable" : null, NumAwarded = a.Awarded, NumAwardedHardcore = a.Awarded / 2 }).ToList(),
     };
+    /// <summary>Quem a conta da chave segue.</summary>
+    public List<Followed> Follows { get; } = [];
+    public sealed record Win(DateTime At, int Id, bool Hardcore = true, string Title = "", string Description = "", int Points = 10, int Game = 1, string GameTitle = "Jogo de exemplo", string Console = "PlayStation 2");
+    /// <summary>O que cada um deles ganhou, pelo Id.</summary>
+    public Dictionary<string, List<Win>> WonBy { get; } = [];
+    /// <summary>De quem as conquistas foram pedidas, e de quando até quando.</summary>
+    public List<(string User, DateTime From, DateTime To)> Periods { get; } = [];
+    /// <summary>Quem dá erro ao ser consultado.</summary>
+    public HashSet<string> Broken { get; } = [];
+
     /// <summary>De quais jogos os números foram pedidos, em ordem.</summary>
     public List<int> Asked { get; } = [];
 
@@ -107,7 +117,9 @@ sealed class FakeSite : HttpMessageHandler
         var asked = query["u"] ?? "";
         if (asked != "") lock (UsersAsked) UsersAsked.Add(asked);
         var friend = Friend != "" && asked.Equals(Friend, StringComparison.OrdinalIgnoreCase);
-        if (asked != "" && !friend && !asked.Equals("jogador", StringComparison.OrdinalIgnoreCase)) return new(HttpStatusCode.NotFound);
+        var follow = Follows.Find(f => f.Id == asked);
+        if (Broken.Contains(asked)) return new(HttpStatusCode.ServiceUnavailable);
+        if (asked != "" && !friend && follow == null && !asked.Equals("jogador", StringComparison.OrdinalIgnoreCase)) return new(HttpStatusCode.NotFound);
         object body;
         switch (name)
         {
@@ -133,6 +145,10 @@ sealed class FakeSite : HttpMessageHandler
                 var part = Progress.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).ToList();
                 body = new { Count = part.Count, Total = Progress.Count, Results = part };
                 break;
+            case "GetUsersIFollow":
+                var known = Follows.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).Select(f => new { f.User, ULID = f.Id, f.Points, PointsSoftcore = f.Softcore, IsFollowingMe = false }).ToList();
+                body = new { Count = known.Count, Total = Follows.Count, Results = known };
+                break;
             case "GetUserWantToPlayList":
                 if (friend) return new(HttpStatusCode.Unauthorized);
                 var some = Wanted.Skip(int.Parse(query["o"]!)).Take(int.Parse(query["c"]!)).ToList();
@@ -140,6 +156,14 @@ sealed class FakeSite : HttpMessageHandler
                 break;
             case "GetAchievementsEarnedBetween":
                 // como o site: no máximo 500, das mais antigas para as mais novas
+                DateTime Limit(string key) => DateTimeOffset.FromUnixTimeSeconds(long.Parse(query[key]!)).UtcDateTime;
+                Periods.Add((asked, Limit("f"), Limit("t")));
+                if (WonBy.TryGetValue(asked, out var wins))
+                {
+                    body = wins.Where(w => w.At >= Limit("f") && w.At <= Limit("t")).OrderBy(w => w.At).Take(500).Select(w => new { Date = w.At.ToString("yyyy-MM-dd HH:mm:ss"), HardcoreMode = w.Hardcore ? 1 : 0, AchievementID = w.Id,
+                        Title = w.Title != "" ? w.Title : $"Conquista {w.Id}", w.Description, BadgeName = "00136", w.Points, GameID = w.Game, w.GameTitle, GameIcon = "/Images/085573.png", ConsoleName = w.Console });
+                    break;
+                }
                 string When(string key) => DateTimeOffset.FromUnixTimeSeconds(long.Parse(query[key]!)).ToString("yyyy-MM-dd HH:mm:ss");
                 body = Won.Where(w => string.CompareOrdinal(w.Date, When("f")) >= 0 && string.CompareOrdinal(w.Date, When("t")) <= 0).OrderBy(w => w.Date, StringComparer.Ordinal).Take(500)
                     .Select(w => new { w.Date, HardcoreMode = w.Hardcore ? 1 : 0, AchievementID = w.Id, Title = $"Conquista {w.Id}", BadgeName = "00136", Points = 10, GameTitle = "Jogo de exemplo", GameID = 1 });

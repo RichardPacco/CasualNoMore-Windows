@@ -64,6 +64,10 @@ public sealed class ProfileViewModel : IDisposable
     public ApiException? GamesError { get; private set; }
     public ApiException? EarnedError { get; private set; }
     public bool IsLoading => _loading > 0;
+    /// <summary>Quando tudo o que aparece ficou em dia pela última vez.</summary>
+    public DateTime? UpdatedAt { get; private set; }
+    /// <summary>A última atualização falhou, e o que está na tela é o de antes.</summary>
+    public ApiException? Stale => IsLoading ? null : (WantsGames && Games != null ? GamesError : null) ?? (WantsEarned && Earned != null ? EarnedError : null);
     public int CurrentGame => _settings.Data.GameId;
     public DateTime Now => _now();
 
@@ -112,7 +116,7 @@ public sealed class ProfileViewModel : IDisposable
     void Forget()
     {
         _turn++;
-        (Games, Earned, GamesError, EarnedError, _gamesAt, _earnedAt) = (null, null, null, null, null, null);
+        (Games, Earned, GamesError, EarnedError, _gamesAt, _earnedAt, UpdatedAt) = (null, null, null, null, null, null, null);
         if (_open) _ = LoadAsync();
     }
 
@@ -157,6 +161,7 @@ public sealed class ProfileViewModel : IDisposable
         Changed?.Invoke();
         try { await Task.WhenAll(work); }
         finally { _loading--; }
+        if (turn == _turn && !(WantsGames && GamesError != null) && !(WantsEarned && EarnedError != null)) UpdatedAt = Now;
         Changed?.Invoke();
     }
 

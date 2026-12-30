@@ -62,13 +62,14 @@
     <Geometry x:Key="TrophyIcon">M7,4 L17,4 17,9 A5,5 0 0 1 7,9 L7,4 M7,6 L4,6 C4,9 5,11 7,11 M17,6 L20,6 C20,9 19,11 17,11 M12,14 L12,18 M8,20 L16,20</Geometry>
     <Style x:Key="Tab" TargetType="RadioButton">
       <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="Padding" Value="14,0" />
       <Setter Property="Foreground" Value="{DynamicResource Ink}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Back" CornerRadius="6" Padding="14,0" Height="36" Background="Transparent">
+            <Border x:Name="Back" CornerRadius="6" Padding="{TemplateBinding Padding}" Height="36" Background="Transparent">
               <ContentPresenter VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>

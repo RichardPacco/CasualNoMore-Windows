@@ -35,7 +35,7 @@ public class UiTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(300)), "A interface travou.");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(600)), "A interface travou.");
         if (error != null) throw new Exception(error.ToString());
     }
 
@@ -181,6 +181,7 @@ public class UiTests
             CheckProfile(window, model, watcher, site, settings, shots);
         }
         if (string.IsNullOrEmpty(group) || group == "quero") CheckWant(window, model, watcher, site, settings, shots);
+        if (string.IsNullOrEmpty(group) || group == "mural") CheckFeed(window, model, watcher, site, settings, shots);
         if (string.IsNullOrEmpty(group) || group == "set") CheckScene(Path.Combine(folder.Path, "img"), shots);
         if (string.IsNullOrEmpty(group) || group.StartsWith("jogando")) CheckPlay(window, model, watcher, site, settings, shots);
 
@@ -634,6 +635,29 @@ public class UiTests
         if (shots != null) Save(window, shots, "perfil_todos");
         Press("ShelfAll");
         Assert.Equal(some, Part<ItemsControl>("Shelf").Items.Count);
+
+        // Atualizar, na própria tela: pede tudo de novo, mostra que está pedindo e diz a hora; se falhar, avisa, e o que havia continua
+        var (update, said) = (Part<RefreshButton>("Update"), Part<TextBlock>("UpdateNote"));
+        Assert.StartsWith("Atualizado às ", said.Text);
+        asked = site.Calls.Count;
+        Press("Update");
+        Assert.True(update.IsBusy && !update.IsEnabled);
+        Assert.Contains("Atualizando...", FindAll<TextBlock>(update).Select(t => t.Text));
+        Fits("atualizando");
+        Wait(() => !update.IsBusy);
+        Assert.True(site.Calls.Count >= asked + 5, "a lista de jogos, a atividade, o perfil, o jogo e os desbloqueios");
+        site.Offline = true;
+        Press("Update");
+        Wait(() => profile.Stale != null && !update.IsBusy);
+        Pause(40);
+        Assert.StartsWith("Não deu para atualizar. ", said.Text);
+        Assert.True(Part<ItemsControl>("Near").Items.Count > 0 && update.IsEnabled);
+        foreach (var (w, h) in new[] { (500, 480), (1360, 860) }) { (window.Width, window.Height) = (w, h); Pause(60); Fits($"perfil sem internet {w}x{h}"); if (shots != null) Save(window, shots, $"perfil_falhou_{w}"); }
+        site.Offline = false;
+        Press("Update");
+        Wait(() => profile.Stale == null && !profile.IsLoading && !update.IsBusy);
+        Pause(40);
+        Assert.StartsWith("Atualizado às ", said.Text);
 
         // as opções empurram a página, e cada parte some sozinha
         Press("OptionsButton");
@@ -1123,6 +1147,288 @@ public class UiTests
         }
     }
 
+    /// <summary>O Mural em cada janela, nos dois idiomas e nos tamanhos dos extremos, com nomes curtos e compridos: nada cortado, nada para fora e nada em cima de nada.</summary>
+    static void CheckFeed(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string? shots)
+    {
+        var (view, feed, o) = ((FeedView)window.FindName("FeedArea"), window.Feed, settings.Data.Feed);
+        T Part<T>(string name) => (T)view.FindName(name);
+        bool Shown(string name) => Part<UIElement>(name).IsVisible;
+        void Hit(ButtonBase button)
+        {
+            Assert.True(button.IsVisible && button.IsEnabled, $"{button.Name} {button.Content} não está à vista");
+            if (button is ToggleButton toggle) toggle.IsChecked = button is RadioButton || toggle.IsChecked != true;
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pause(50);
+        }
+        void Press(string name) => Hit(view.FindName(name) as ButtonBase ?? window.FindName(name) as ButtonBase ?? FindAll<ButtonBase>(view).First(b => b.Name == name && b.IsVisible));
+        void Pass(int seconds) { for (var i = 0; i < seconds; i++) { Later += TimeSpan.FromSeconds(1); feed.Tick(); Pause(1); } Pause(40); }
+        (window.Width, window.Height) = (1360, 860);
+        Lang.Use("pt");
+        settings.Data.Username = "jogador";
+        window.ShowPlay(false);
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count > 0);
+
+        // o próximo meio-dia: as conquistas caem sempre nos mesmos dias, e o relógio não volta
+        var noon = (DateTime.UtcNow + Later).ToLocalTime().AddHours(12).Date.AddHours(12);
+        Later += noon - (DateTime.UtcNow + Later).ToLocalTime();
+        DateTime At(double hours) => noon.AddHours(-hours).ToUniversalTime();
+        site.Follows.Clear();
+        site.Periods.Clear();
+        site.Follows.AddRange([new("P1", "Exploradora", 9000, 0), new("P2", "Zeca", 120, 40), new("P3", "UmNomeDeUsuarioBemComprido", 98300, 0), .. Enumerable.Range(1, 14).Select(i => new Followed("Q" + i, "Jogador" + i, i, 0))]);
+        site.WonBy["jogador"] = [new(At(1.2), 1, Title: "Resgate silencioso", Description: "Salve o prisioneiro antes que o alarme toque na fase 2")];
+        site.WonBy["P1"] =
+        [
+            new(At(0.4), 11, Title: "Sem olhar para trás", Description: "Atravesse a ponte sem parar", Points: 5, Game: 2, GameTitle: "Couraça", Console: "SNES/Super Famicom"),
+            new(At(0.9), 12, Title: "Colecionadora", Description: "Encontre todos os segredos da floresta", Points: 25, Game: 2, GameTitle: "Couraça", Console: "SNES/Super Famicom"),
+            new(At(26), 13, Title: "Primeiro passo", Description: "Termine o tutorial", Points: 1, Game: 2, GameTitle: "Couraça", Console: "SNES/Super Famicom"),
+        ];
+        site.WonBy["P2"] = [new(At(2.5), 21, Hardcore: false, Title: "Maré cheia", Description: "", Game: 5, GameTitle: "~Hack~ Maré baixa", Console: "Game Boy Color")];
+        site.WonBy["P3"] = [new(At(3), 31, Title: "A conquista de título mais comprido de toda a coleção, que não caberia numa linha só de uma janela estreita (parte dois)", Points: 100, Game: 6, Console: "NES/Famicom",
+            Description: "Termine a fase 7 sem levar dano, sem usar nenhum item, com todos os aliados vivos e em menos de quatro minutos no relógio do jogo, a partir do começo da fase [Desativado com trapaças]",
+            GameTitle: "O jogo de nome mais comprido de toda a coleção, com subtítulo, parte dois e tudo [Subset - Sem levar dano]"),
+            .. Enumerable.Range(0, 40).Select(i => new FakeSite.Win(At(50 + i * 12), 100 + i, GameTitle: "Deriva", Console: "Dreamcast", Description: $"Tarefa {i}"))];
+        (o.Open, o.Zoom, o.Text, o.Softcore, o.Auto) = (false, 100, true, true, true);
+        o.Hidden.Clear();
+
+        // a aba abre e busca; a barra e o rodapé ficam onde estavam
+        string Bar() => string.Join("|", new[] { "Header", "Footer" }.SelectMany(n => FindAll<FrameworkElement>((DependencyObject)window.FindName(n))).Where(e => e.IsVisible && e.Name != "" && e.Name != "CountdownText" && Parent<RadioButton>(e) == null)
+            .Select(e => $"{e.Name} {e.TransformToAncestor(window).Transform(new())} {e.RenderSize}"));
+        window.Play.Tick();
+        Pause(80); // a barra de progresso e o tempo de jogo terminam de mudar
+        var bar = Bar();
+        Press("TabFeed");
+        Wait(() => feed.Following != null);
+        Pass(3);
+        Assert.True(view.IsVisible && !((UIElement)window.FindName("Home")).IsVisible);
+        Assert.True(bar == Bar(), "a barra ou o rodapé mudaram com o Mural aberto: " + string.Join("; ", bar.Split('|').Except(Bar().Split('|')).Concat(Bar().Split('|').Except(bar.Split('|')))));
+        Assert.True(new Settings(settings.Folder).Data is { Feed.Open: true, Want.Open: false, Play.Open: false }); // é a que abre na próxima vez
+        Assert.True(Shown("Strip") && Shown("StripBar") && !Shown("StripGo") && Part<TextBlock>("StripTitle").Text.EndsWith("18 pessoas") && Part<TextBlock>("StripTitle").Text.StartsWith("Buscando o que há de novo"), Part<TextBlock>("StripTitle").Text);
+        if (shots != null) { Pause(300); Save(window, shots, "mural_buscando"); }
+        Pass(20);
+        Assert.False(feed.IsRunning || Shown("Strip"));
+        var rows = Part<ListBox>("Rows");
+        string Kinds(int count) => string.Join(" ", rows.Items.Cast<FeedView.Row>().Take(count).Select(r => r switch { FeedView.DayRow d => d.Text, FeedView.PersonRow p => p.Name, FeedView.UnlockRow u => u.Unlock.Id.ToString(), _ => "fim" }));
+        Assert.Equal("Hoje Exploradora 11 12 Jogador 1 Zeca 21 UmNomeDeUsuarioBemComprido 31 Ontem Exploradora 13", Kinds(13));
+        FeedView.UnlockRow Row(int id) => rows.Items.OfType<FeedView.UnlockRow>().Single(r => r.Unlock.Id == id);
+        Assert.Equal(("5 pontos", "Couraça · SNES", true), (Row(11).Points, Row(11).Game, Row(1).IsCurrent));
+        Assert.Equal("Maré baixa · Hack · Game Boy Color", Row(21).Game);
+        Assert.Equal(("1 ponto", false), (Row(13).Points, Row(21).Hardcore));
+        Assert.StartsWith("Exploradora desbloqueou Sem olhar para trás em Couraça, ", Row(11).Spoken);
+        Assert.StartsWith("Desde ", Part<TextBlock>("Since").Text);
+        Assert.Contains("atualizado às ", Part<TextBlock>("Since").Text);
+        Assert.Equal("18", Part<TextBlock>("PeopleCount").Text);
+
+        // abrir uma: acompanhar o jogo ou ver no site
+        var opened = "";
+        view.OpenSite = address => opened = address;
+        void Open(int id) { Click(FindAll<Grid>(rows).First(g => g.Name == "Whole" && ((FeedView.UnlockRow)g.DataContext).Unlock.Id == id), Mouse.MouseUpEvent); Pause(60); }
+        bool Seen(string name) => FindAll<FrameworkElement>(rows).Any(e => e.Name == name && e.IsVisible);
+        Click(FindAll<Grid>(rows).First(g => g.Name == "Whole" && ((FeedView.UnlockRow)g.DataContext).Unlock.Id == 11), Mouse.MouseUpEvent);
+        Pause(60);
+        Assert.True(Row(11).IsOpen && Seen("Track") && !Seen("Now"));
+        if (shots != null) { Pause(300); Save(window, shots, "mural_aberta"); }
+        Press("Site");
+        Assert.Equal("https://retroachievements.org/achievement/11", opened);
+        Press("Track");
+        Wait(() => watcher.Game?.Id == 2);
+        Pause(60);
+        Assert.Equal((false, true, false), (settings.Data.FollowCurrent, Row(11).IsCurrent, Seen("Track")));
+        Open(1); // abrir outra fecha a de antes
+        Assert.Equal((false, true), (Row(11).IsOpen, Row(1).IsOpen));
+        Escape(window);
+        Assert.True(!Row(1).IsOpen && view.IsVisible);
+        _ = watcher.WatchAsync(1);
+        Wait(() => watcher.Game?.Id == 1);
+
+        // cada janela, nos dois idiomas, no tamanho de fábrica e nos extremos
+        foreach (var (w, h) in new[] { (1360, 860), (1920, 1080), (1120, 700), (900, 700), (600, 1000), (500, 620) })
+            foreach (var language in new[] { "en", "pt" })
+                foreach (var zoom in new[] { 100, 80, 200 })
+                {
+                    if (zoom != 100 && language == "en") continue;
+                    Lang.Use(language);
+                    o.Zoom = zoom;
+                    (window.Width, window.Height) = (w, h);
+                    feed.Save();
+                    Pause(70);
+                    var where = $"{w}x{h} {language} {zoom}%";
+                    CheckHeader(window, "mural " + where);
+                    Fits(where);
+                    if (zoom != 100) continue;
+                    Click(FindAll<Grid>(rows).First(g => g.Name == "Whole"), Mouse.MouseUpEvent);
+                    Pause(50);
+                    Fits(where + " aberta");
+                    if (shots != null && language == "pt") { Pause(150); Save(window, shots, $"mural_{w}x{h}"); }
+                    Escape(window);
+                    if (Shown("PeopleButton"))
+                    {
+                        Press("PeopleButton");
+                        Assert.True(Shown("PeopleArea") && !Shown("Wall"));
+                        Fits(where + " pessoas");
+                        if (shots != null && language == "pt") { Pause(150); Save(window, shots, $"mural_pessoas_{w}x{h}"); }
+                        Escape(window);
+                    }
+                    Assert.True(Shown("Wall") && !Shown("PeopleArea") == Shown("PeopleButton"), where);
+                    Press("OptionsButton");
+                    Assert.True(Shown("Drawer"));
+                    Fits(where + " opções");
+                    if (shots != null && language == "pt" && w is 1360 or 500) { Pause(150); Save(window, shots, $"mural_opcoes_{w}x{h}"); }
+                    Escape(window);
+                    Assert.False(Shown("Drawer"));
+                }
+        (o.Zoom, window.Width, window.Height) = (100, 1360, 860);
+        feed.Save();
+        Pause(80);
+
+        // o outro tema
+        SendTheme(window, light: !Theme.IsLight);
+        Fits("outro tema");
+        if (shots != null) { Pause(200); Save(window, shots, "mural"); }
+        SendTheme(window, light: !Theme.IsLight);
+
+        // as pessoas: esconder, mostrar e ninguém
+        void Person(string name) => Hit(FindAll<CheckBox>(Part<ItemsControl>("PeopleList")).Single(c => ((FeedView.PersonLine)c.DataContext).Name == name));
+        Person("Exploradora");
+        Assert.Equal("Hoje Jogador 1 Zeca 21", Kinds(5));
+        Assert.Equal("17 de 18", Part<TextBlock>("PeopleCount").Text);
+        Press("HideAll");
+        Assert.True(Shown("MessageArea") && !Shown("Rows") && Part<TextBlock>("MessageTitle").Text == "Ninguém escolhido");
+        if (shots != null) Save(window, shots, "mural_ninguem");
+        var asked = site.Periods.Count;
+        Press("MessageButton");
+        Pass(3);
+        Assert.Equal(("Hoje Exploradora 11 12", asked), (Kinds(4), site.Periods.Count)); // já estava tudo em dia
+
+        // as opções
+        Press("OptionsButton");
+        Press("Set_feedSoftcore");
+        Assert.DoesNotContain(rows.Items.OfType<FeedView.UnlockRow>(), r => !r.Hardcore);
+        Press("Set_feedSoftcore");
+        Press("Set_feedText");
+        Assert.Equal("", Row(11).Description);
+        Press("Set_feedText");
+        SlideAt(Part<SizeSlider>("SizeOption"), () => o.Zoom, FeedOptions.LeastZoom);
+        o.Zoom = 100;
+        feed.Save();
+        Press("CloseOptions");
+
+        // descer busca as mais antigas; o que chega em cima não tira a pessoa do lugar
+        var scroll = Find<ScrollViewer>(rows, _ => true);
+        site.WonBy["P2"].AddRange(Enumerable.Range(0, 30).Select(i => new FakeSite.Win(At(24 * 35 + i), 300 + i, GameTitle: "Bigorna azul", Console: "Mega Drive")));
+        Assert.False(Shown("ToTop"));
+        scroll.ScrollToBottom();
+        Pause(60);
+        scroll.ScrollToBottom();
+        Wait(() => feed.IsRunning && feed.IsOlder);
+        Pass(2);
+        Assert.StartsWith("Buscando as mais antigas: ", rows.Items.OfType<FeedView.EndRow>().Single().Text);
+        Assert.True(Shown("ToTop") && !Shown("Strip"));
+        if (shots != null) { Pause(200); Save(window, shots, "mural_descendo"); }
+        Pass(20);
+        Assert.Contains(rows.Items.OfType<FeedView.UnlockRow>(), r => r.Unlock.Id == 300);
+        Assert.Equal("Buscar mais antigas", rows.Items.OfType<FeedView.EndRow>().Single().Button);
+        scroll.ScrollToVerticalOffset(1200);
+        Pause(80);
+        // qual é a primeira à vista, e em que altura: mais de um ponto de diferença já seria um pulo
+        (int, double) First() => FindAll<Grid>(rows).Where(g => g.Name == "Whole" && g.IsVisible).Select(g => (((FeedView.UnlockRow)g.DataContext).Unlock.Id, Y: g.TransformToAncestor(rows).Transform(new()).Y)).Where(g => g.Y >= 0).MinBy(g => g.Y);
+        var first = First();
+        site.WonBy["P1"].Add(new(At(-0.1), 14, Title: "Chegou agora", Game: 2, GameTitle: "Couraça", Console: "SNES"));
+        site.Follows[0] = site.Follows[0] with { Points = 9010 };
+        Later += TimeSpan.FromMinutes(20);
+        _ = feed.LoadAsync(true);
+        Pass(4);
+        Assert.Equal("Hoje Exploradora 14", Kinds(3));
+        Assert.True(first.Item1 == First().Item1 && Math.Abs(first.Item2 - First().Item2) <= 1, $"a lista pulou de {first} para {First()}");
+        Press("ToTop");
+        Pause(60);
+        Assert.True(scroll.VerticalOffset < 1 && !Shown("ToTop"));
+        // no alto, o que chega aparece
+        site.WonBy["P1"].Add(new(At(-0.2), 15, Title: "E mais uma", Game: 2, GameTitle: "Couraça", Console: "SNES"));
+        site.Follows[0] = site.Follows[0] with { Points = 9020 };
+        Press("RefreshButton"); // o botão da barra também atualiza o mural
+        Wait(() => !feed.IsLoading);
+        Pass(4);
+        Assert.Equal(("Hoje Exploradora 15 14", true), (Kinds(4), scroll.VerticalOffset < 1));
+
+        // o botão da própria tela, com o que o usuário acabou de ganhar
+        site.WonBy["jogador"].Add(new(At(-0.3), 16, Title: "A minha"));
+        var update = Part<RefreshButton>("Update");
+        Wait(() => !update.IsBusy);
+        Press("Update");
+        Assert.True(update.IsBusy && !update.IsEnabled);
+        Pass(4);
+        Wait(() => !update.IsBusy);
+        Assert.Equal("Hoje Jogador 16", Kinds(3));
+
+        // sem internet: o que já veio continua, com o aviso e o botão
+        site.Offline = true;
+        _ = feed.LoadAsync(true);
+        Wait(() => feed.Error != null);
+        Pause(50);
+        Assert.True(Shown("Strip") && Shown("StripGo") && Shown("Rows") && Part<TextBlock>("StripTitle").Text == "Não deu para atualizar o mural");
+        Fits("sem internet");
+        if (shots != null) Save(window, shots, "mural_sem_internet");
+        site.Offline = false;
+        Press("StripGo");
+        Wait(() => !feed.IsLoading);
+        Pass(3);
+        Assert.False(Shown("Strip"));
+
+        // quem não segue ninguém
+        site.Follows.Clear();
+        site.WonBy["jogador"].Clear();
+        o.Hidden.Clear();
+        feed.IsOpen = false;
+        _ = watcher.SwitchAsync(watcher.Api.For("jogador"));
+        feed.IsOpen = true;
+        Wait(() => !feed.IsLoading);
+        Pass(3);
+        Assert.Equal("Você ainda não segue ninguém", Part<TextBlock>("MessageTitle").Text);
+        if (shots != null) Save(window, shots, "mural_vazio");
+        Press("MessageButton");
+        Assert.Equal("https://retroachievements.org", opened);
+        site.WonBy.Clear();
+        window.ShowPlay(false);
+        settings.Data.FollowCurrent = false;
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count > 0);
+
+        void Fits(string where)
+        {
+            Assert.Null(LayoutInformation.GetLayoutClip(Part<FrameworkElement>("Page")));
+            var screen = Rect.Inflate(new Rect(view.RenderSize), 0.6, 0.6);
+            Rect Area(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new Rect(e.RenderSize));
+            var viewport = Find<ScrollViewer>(rows, _ => true);
+            foreach (var text in FindAll<TextBlock>(view).Where(t => t.IsVisible && t.Text != "" && t.ActualWidth > 0 && t.Text[0] is < '\uE000' or > '\uF8FF')) // sem as setas da barra de rolagem
+            {
+                var area = Area(text);
+                Assert.True(area.Left >= screen.Left && area.Right <= screen.Right, $"{where}: \"{text.Text}\" para fora, em {area}");
+                Assert.True(LayoutInformation.GetLayoutClip(text) == null || text.TextTrimming != TextTrimming.None, $"{where}: \"{text.Text}\" cortado");
+                // o tamanho da letra na tela
+                Assert.True(text.Text == "?" || text.FontSize * area.Height / text.ActualHeight >= 9.5, $"{where}: \"{text.Text}\" pequeno demais");
+            }
+            void Apart(IEnumerable<FrameworkElement> all, string what)
+            {
+                var areas = all.Where(e => e.IsVisible && e.ActualWidth > 0).Select(e => (e, Area: Rect.Inflate(Area(e), -0.6, -0.6))).Where(a => !a.Area.IsEmpty).ToList();
+                for (var i = 0; i < areas.Count; i++)
+                    for (var k = i + 1; k < areas.Count; k++)
+                        Assert.False(areas[i].Area.IntersectsWith(areas[k].Area), $"{where}: em {what}, {areas[i].e.Name} {(areas[i].e as TextBlock)?.Text} sobre {areas[k].e.Name} {(areas[k].e as TextBlock)?.Text}");
+            }
+            Apart(new[] { "Since", "ToTop", "Update" }.Select(Part<FrameworkElement>), "o alto do mural");
+            Apart(new[] { "PeopleButton", "Strip", "PeopleArea", "Wall" }.Select(Part<FrameworkElement>), "a página");
+            Apart(FindAll<ButtonBase>(Part<Border>("PeopleArea")).Where(b => Parent<ScrollBar>(b) == null).Cast<FrameworkElement>().Concat(FindAll<TextBlock>(Part<Border>("PeopleArea")).Where(t => Parent<ButtonBase>(t) == null && Parent<HelpTip>(t) == null)).Where(e => Area(e).Bottom < screen.Bottom - 20), "as pessoas");
+            Assert.True(!Shown("PeopleArea") || Area(Part<FrameworkElement>("PeopleArea")).Bottom <= screen.Bottom, $"{where}: as pessoas passam do rodapé");
+            if (!Shown("Rows")) return;
+            foreach (var row in FindAll<ListBoxItem>(rows).Where(r => r.IsVisible))
+            {
+                Assert.True(Math.Abs(row.ActualWidth - viewport.ViewportWidth) < 1, $"{where}: linha de {row.ActualWidth:0} numa lista de {viewport.ViewportWidth:0}");
+                Apart(FindAll<TextBlock>(row).Where(t => t.Text != ""), "uma linha");
+            }
+            Assert.True(FindAll<Grid>(rows).Any(g => g.Name == "Whole" && Area(g).Top >= Area(rows).Top - 1 && Area(g).Top < Area(rows).Bottom - 30), $"{where}: nenhuma conquista à vista");
+        }
+    }
+
     /// <summary>
     /// A tela Jogando, em cada formato e situação, nos dois idiomas, com textos curtos e com os mais compridos do site: nada cortado, nada para fora
     /// e letra que dá para ler. E os botões, as opções, o momento da conquista, a sessão que acaba e o que ela pede à janela.
@@ -1276,6 +1582,24 @@ public class UiTests
         if (shots != null) Save(window, shots, "jogando_agora");
         var rows = Part<ItemsControl>("Queue").Items.Cast<PlayViewModel.Row>().ToList();
         Assert.Equal((63, "por volta de 6 h 55"), (rows[0].Item.Id, rows[0].Note));
+        // a taxa de desbloqueio embaixo de cada ícone, na cor da raridade, com e sem o tempo em que cada uma costuma sair
+        void Rates()
+        {
+            var shown = FindAll<TextBlock>(Part<ItemsControl>("Queue")).Where(t => t.Name == "Rate").ToList();
+            var coming = Part<ItemsControl>("Queue").Items.Cast<PlayViewModel.Row>().ToList();
+            Assert.Equal(coming.Select(r => r.Item.Rarity), shown.Select(t => t.Text));
+            Assert.All(shown, t => Assert.True(t.IsVisible && t.Foreground == view.FindResource("Rarity" + ((PlayViewModel.Row)t.DataContext).Item.Tier) && t.ActualWidth <= 84));
+        }
+        Rates();
+        o.Typical = false;
+        play.Save();
+        Pause(60);
+        Rates();
+        Assert.DoesNotContain(Part<ItemsControl>("Queue").Items.Cast<PlayViewModel.Row>(), r => r.Note.Contains("volta de") || r.Note.Contains('%'));
+        if (shots != null) Save(window, shots, "jogando_sem_tempo");
+        o.Typical = true;
+        play.Save();
+        Pause(60);
         Assert.True(rows.Count >= 4, $"só {rows.Count} na fila");
 
         // as abas: a barra do alto e o rodapé são os mesmos, no mesmo lugar, e só muda o que está no meio

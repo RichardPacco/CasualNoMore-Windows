@@ -128,7 +128,7 @@ public sealed class PlayViewModelTests : IDisposable
         Assert.Equal((PlayState.Focus, "3 5 4 6 7 2"), (_play.State, Order));
         Assert.Equal((3, false), (_play.Focus!.Id, _play.IsChosen));
         _play.Snooze(); // sem o aviso, só a ordem
-        Assert.Equal(["por volta de 6 h 40", "por volta de 9 h", "50,0% de desbloqueio", "40,0% de desbloqueio", "costuma sair com 3 h"], _play.Queue.Select(Text));
+        Assert.Equal(["por volta de 6 h 40", "por volta de 9 h", "", "", "costuma sair com 3 h"], _play.Queue.Select(Text)); // sem o tempo, nada: a taxa fica no ícone
         _model.TogglePin(_model.Find(4)!);
         Assert.Equal(("4 3 5 6 7 2", 4, true), (Order, _play.Focus!.Id, _play.IsChosen));
         Assert.Equal("Perdível, por volta de 6 h 20", _play.Queue.First().Note);
@@ -139,7 +139,7 @@ public sealed class PlayViewModelTests : IDisposable
         _play.Save();
         Assert.Equal("4 2 6 7 5 3", Order);
         Lang.Use("en");
-        Assert.Contains("90.0% unlock rate", _play.Queue.Select(Text).Prepend(Lang.T("unlockRate", _model.Find(2)!.Rarity)));
+        Assert.Equal("90.0% unlock rate", Lang.T("unlockRate", _model.Find(2)!.Rarity));
     }
 
     [Fact]

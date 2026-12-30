@@ -34,6 +34,7 @@ public partial class ProfileView : UserControl
     /// <summary>A pessoa vai digitar: a janela precisa do teclado, que durante o jogo fica com o emulador.</summary>
     public Action? KeyboardRequested { get; set; }
     public Action? OptionsClosed { get; set; }
+    public Action? RefreshRequested { get; set; }
 
     public ProfileView() => InitializeComponent();
 
@@ -72,6 +73,7 @@ public partial class ProfileView : UserControl
         var user = _profile.User;
         (Motto.Text, Motto.Visibility) = (user?.Motto ?? "", Show(user is { Motto: not "" }));
         (Since.Text, Since.Visibility) = (user?.Since is { } since ? Lang.T("memberSince", since.ToLocalTime()) : "", Show(user?.Since != null));
+        ShowUpdate();
         ShowNumbers();
         Arrange();
         var empty = _profile.Games is { Count: 0 };
@@ -88,6 +90,17 @@ public partial class ProfileView : UserControl
         ShowLatest(Rows(LatestHeight, ActivityArea, Drawer.IsVisible ? 1 : 2));
         if (Drawer.IsVisible) ShowOptions();
     }
+
+    /// <summary>De quando são os dados, ou por que não deu para atualizar.</summary>
+    void ShowUpdate()
+    {
+        Update.Show(_profile.IsLoading);
+        var stale = _profile.Stale;
+        UpdateNote.Text = stale != null ? Lang.T("refreshFailed", stale.Message) : !_profile.IsLoading && _profile.UpdatedAt is { } at ? Lang.T("refreshedAt", at.ToLocalTime().ToString("t", Lang.Culture)) : "";
+        UpdateNote.SetResourceReference(TextBlock.ForegroundProperty, stale != null ? "Gold" : "Dim");
+    }
+
+    void Update_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
 
     void ShowNumbers()
     {

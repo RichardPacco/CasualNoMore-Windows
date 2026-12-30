@@ -132,7 +132,7 @@ public partial class PlayView : UserControl
     /// <summary>Altura a partir da qual a sessão cabe embaixo da conquista, e a fila fica com a lateral inteira.</summary>
     const double Roomy = 1000;
     /// <summary>A altura de uma linha da fila com o título numa linha só.</summary>
-    const double RowHeight = 112;
+    const double RowHeight = 120;
 
     /// <summary>
     /// Escolhe o formato pela janela, e quanto ampliar pelo tamanho que a pessoa escolheu: a mesma letra em qualquer janela, e só menor se não couber.

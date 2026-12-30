@@ -34,6 +34,7 @@ public sealed class SettingsData
     public PlayOptions Play { get; set; } = new();
     public ProfileOptions Profile { get; set; } = new();
     public WantOptions Want { get; set; } = new();
+    public FeedOptions Feed { get; set; } = new();
     /// <summary>O que uma versão anterior gravou e esta não usa, como a moldura do modo streamer: fica como estava, em vez de se perder ao salvar.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Unused { get; set; }
 }
@@ -69,6 +70,24 @@ public sealed class WantOptions
     public bool Auto { get; set; } = true;
     public string Order { get; set; } = WantOrder.Mastery;
     public bool Down { get; set; }
+}
+
+/// <summary>O Mural.</summary>
+public sealed class FeedOptions
+{
+    /// <summary>Foi a aba aberta por último.</summary>
+    public bool Open { get; set; }
+    public const int LeastZoom = 80;
+    /// <summary>O tamanho, em porcentagem.</summary>
+    public int Zoom { get; set; } = SizeSlider.Default;
+    /// <summary>O que cada conquista pede.</summary>
+    public bool Text { get; set; } = true;
+    /// <summary>As obtidas em softcore, com uma etiqueta.</summary>
+    public bool Softcore { get; set; } = true;
+    /// <summary>Atualiza sozinho enquanto está aberto.</summary>
+    public bool Auto { get; set; } = true;
+    /// <summary>Quem não aparece, pelo <see cref="Followed.Id"/>; vazio = o usuário acompanhado.</summary>
+    public HashSet<string> Hidden { get; set; } = [];
 }
 
 /// <summary>A tela Jogando, para a segunda tela.</summary>
@@ -145,6 +164,9 @@ public sealed class Settings
         Data.Want ??= new();
         Data.Want.Columns ??= [.. WantOptions.DefaultColumns];
         if (!WantOrder.All.Contains(Data.Want.Order)) (Data.Want.Order, Data.Want.Down) = (WantOrder.Mastery, false);
+        Data.Feed ??= new();
+        Data.Feed.Hidden ??= [];
+        Data.Feed.Zoom = Math.Clamp(Data.Feed.Zoom, FeedOptions.LeastZoom, SizeSlider.Most);
         Data.Play.Trying ??= [];
         Data.Play.Skipped ??= [];
         if (!PlayOrder.All.Contains(Data.Play.Order)) Data.Play.Order = PlayOrder.ByTime;
