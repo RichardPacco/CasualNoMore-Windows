@@ -1,6 +1,6 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 01/01/2027, versão **0.12.0**.
+O que foi feito, por que foi feito assim e o que falta. Situação em 01/01/2027, versão **1.0.0**.
 
 Como usar o programa está no [README](../README.md) e no [guia](guia.md). A descrição da última versão está em [novidades.md](novidades.md).
 
@@ -15,9 +15,9 @@ Como usar o programa está no [README](../README.md) e no [guia](guia.md). A des
 | Coleção, todos os jogos da pessoa | Pronta na 0.12.0. **Falta** conferir com uma conta de verdade |
 | Quero jogar, a lista do site com tempos e dificuldade | Pronto na 0.9.0. **Falta** terminar de conferir com uma conta de verdade |
 | Mural, as conquistas de quem a pessoa segue | Pronto na 0.10.0. **Falta** conferir com uma conta de verdade |
-| Tema RetroAchievements, parecido com o site | Pronto, sai na próxima versão. **Falta** conferir com uma conta de verdade |
+| Tema RetroAchievements, parecido com o site | Pronto na 1.0.0. **Falta** conferir com uma conta de verdade |
 | O site por baixo dos panos | **Guardado para depois.** Estudo pronto em [site-no-app.md](site-no-app.md) |
-| Releases 0.4.0 a 0.12.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
+| Releases 0.4.0 a 1.0.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
 
@@ -86,9 +86,10 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - Ordem e filtros para os jogos, e uma ordem das conquistas que vale para todos eles.
 - Os jogos vêm da mesma consulta do perfil.
 
-### Próxima versão: o visual do site
+### 1.0.0: o visual do site
 - **Tema RetroAchievements**, opcional. O do app continua sendo o padrão, e igual ao que era.
 - Correção: as dicas seguem o tamanho escolhido em cada aba. Elas abrem numa janela própria, e ficavam sempre em 100%.
+- README novo, com imagens de cada parte, e o [guia](guia.md) à parte.
 
 ## Decisões e motivos
 
@@ -148,10 +149,10 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> Lista
 ## Publicar uma versão
 
 1. Suba a `<Version>` em `src/CasualNoMore.csproj`, escreva em `docs/novidades.md` o que mudou (vira a descrição da release), faça commit e push.
-2. Crie e envie a tag, que precisa bater com a versão. Por exemplo, para a 0.13.0:
+2. Crie e envie a tag, que precisa bater com a versão. Por exemplo, para a 1.1.0:
 
-       git tag v0.13.0
-       git push origin v0.13.0
+       git tag v1.1.0
+       git push origin v1.1.0
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 
@@ -390,7 +391,7 @@ O resto é igual: a ordem, os dias, a pessoa uma vez por sequência, a etiqueta 
 
 ## Tema RetroAchievements
 
-Situação: **pronto, sai na próxima versão**. Falta conferir com uma conta de verdade.
+Situação: **pronto na 1.0.0**. Falta conferir com uma conta de verdade.
 Mocks: [CasualNoMore: tema RetroAchievements](https://claude.ai/artifact/R3SqDAyYTcZuHeYjW62x3r) (só abre para quem é dono).
 
 ### Como funciona
@@ -422,7 +423,7 @@ O estudo está pronto em [site-no-app.md](site-no-app.md), e nada foi programado
 ## O que falta
 
 ### Conferir
-- [ ] Releases 0.4.0 a 0.12.0 publicadas, com o `.exe` anexado.
+- [ ] Releases 0.4.0 a 1.0.0 publicadas, com o `.exe` anexado.
 - [ ] Na bandeja, com uma conta de verdade: o menu do botão direito e o aviso do Windows quando sai uma conquista.
 
 ### Ideias, ainda sem decisão
