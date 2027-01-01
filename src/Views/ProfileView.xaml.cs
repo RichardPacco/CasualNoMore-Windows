@@ -42,6 +42,7 @@ public partial class ProfileView : UserControl
     {
         (_profile, _model, _settings) = (profile, model, settings);
         profile.Changed += Refresh;
+        Theme.Changed += Refit;
         Map.DayChanged += day => DayText.Text = day != "" ? day : Lang.T("hoverDay");
         IsVisibleChanged += (_, _) =>
         {
@@ -51,7 +52,17 @@ public partial class ProfileView : UserControl
         PreviewMouseDown += (_, e) => { if (IsTyping && !SwitchArea.IsMouseOver && !SwitchOpen.IsMouseOver) CloseSwitch(); };
     }
 
-    internal void Detach() => _profile.Changed -= Refresh;
+    internal void Detach()
+    {
+        _profile.Changed -= Refresh;
+        Theme.Changed -= Refit;
+    }
+
+    /// <summary>Quantos jogos numa situação.</summary>
+    public sealed record Tally(Standing Standing, string Name, string Count);
+
+    /// <summary>No tema do site, as bordas e a linha embaixo de cada título ocupam um pouco da altura.</summary>
+    static double Lines => Skin.Now.IsSite ? 9 : 0;
 
     static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
     bool IsNarrow => ActualWidth < Narrow;
@@ -84,7 +95,7 @@ public partial class ProfileView : UserControl
         ShowActivity();
         UpdateLayout();
         // o que sobra da altura vira mais linhas; numa coluna só, um tanto fixo, e a página rola
-        var room = Page.MinHeight - Identity.ActualHeight - Gap - CardEdges;
+        var room = Page.MinHeight - Identity.ActualHeight - Gap - CardEdges - Lines;
         int Rows(double height, Border other, int least) => IsNarrow ? NarrowRows : Math.Max(least, (int)((room - (other.IsVisible ? other.ActualHeight + Gap : 0)) / height));
         ShowNear(Rows(GameHeight, ShelfArea, Drawer.IsVisible ? 2 : 3));
         ShowLatest(Rows(LatestHeight, ActivityArea, Drawer.IsVisible ? 1 : 2));
@@ -113,10 +124,14 @@ public partial class ProfileView : UserControl
             if (icon != null)
             {
                 var glyph = new System.Windows.Shapes.Path { Style = (Style)FindResource("Icon"), Data = (Geometry)FindResource(icon), Width = 19, Height = 17, Margin = new(0, 0, 8, 0) };
-                if (gold) glyph.Stroke = Theme.Brush("#F5B120"); else glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Soft");
+                glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, gold ? "Trophy" : "Soft");
                 number.Children.Add(glyph);
             }
-            number.Children.Add(new TextBlock { Text = value, FontFamily = (FontFamily)FindResource("Display"), FontSize = 26, FontWeight = FontWeights.Bold });
+            var figure = new TextBlock { Text = value, FontSize = 26 };
+            figure.SetResourceReference(TextBlock.FontFamilyProperty, "Display");
+            figure.SetResourceReference(TextBlock.FontWeightProperty, "HeadWeight");
+            figure.SetResourceReference(TextBlock.ForegroundProperty, "FigureInk");
+            number.Children.Add(figure);
             var words = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 2, 0, 0) };
             var name = new TextBlock { Text = unit, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
             name.SetResourceReference(TextBlock.ForegroundProperty, "Soft");
@@ -161,7 +176,7 @@ public partial class ProfileView : UserControl
         Grid.SetColumnSpan(Numbers, low ? 3 : 1);
         Numbers.Margin = new(0, low ? 14 : 0, 0, 0);
         var picture = narrow ? 66 : 84;
-        (Avatar.Width, Avatar.Height, Avatar.CornerRadius, AvatarPicture.CornerRadius) = (picture, picture, new(picture / 2), new(picture / 2));
+        (Avatar.Width, Avatar.Height, Avatar.CornerRadius, AvatarPicture.CornerRadius) = (picture, picture, new(Skin.Now.IsSite ? 2 : picture / 2), new(Skin.Now.IsSite ? 2 : picture / 2));
         Page.Margin = narrow ? new(16, 14, 16, 14) : new(20, 16, 20, 16);
         // as opções: ao lado ou, sem lugar para as duas coisas, por cima
         Grid.SetColumn(Drawer, narrow ? 0 : 1);
@@ -196,6 +211,8 @@ public partial class ProfileView : UserControl
         var width = (IsNarrow || !RightSide.IsVisible ? Body.ActualWidth : Body.ActualWidth - RightSide.Width - Gap) - 36;
         var fits = Math.Max(1, (int)((width + 12) / IconWidth));
         ShelfCount.Text = _profile.Games == null ? "" : mastered.Count.ToString("N0", Lang.Culture);
+        Standings.Content = !Skin.Now.IsSite || _profile.Games is not { } games ? null : new[] { (Standing.Playing, "colPlaying"), (Standing.Beaten, "colBeaten"), (Standing.Mastered, "masteredGames") }
+            .Select(s => new Tally(s.Item1, Lang.T(s.Item2), games.Count(g => Collected.Counts(g) && new Collected(g).Standing == s.Item1).ToString("N0", Lang.Culture))).ToList();
         ShelfAll.Visibility = Show(mastered.Count > fits);
         ShelfAll.Content = Lang.T(_everyMastered ? "showLess" : "showAll");
         Shelf.ItemsSource = mastered.Take(_everyMastered ? int.MaxValue : fits).Select(Row).ToList();

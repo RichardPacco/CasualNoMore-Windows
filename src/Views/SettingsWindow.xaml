@@ -1,13 +1,14 @@
 <Window x:Class="CasualNoMore.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:CasualNoMore"
         Icon="/CasualNoMore;component/Assets/app.ico" Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}"
-        FontFamily="{StaticResource Body}" FontSize="14" ShowInTaskbar="False"
+        FontFamily="{DynamicResource Body}" FontSize="14" ShowInTaskbar="False"
         Title="{DynamicResource T_settings}" Width="1000" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner">
   <Window.Resources>
     <Style x:Key="Title" TargetType="TextBlock">
       <Setter Property="FontSize" Value="18" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontFamily" Value="{StaticResource Display}" />
+      <Setter Property="FontWeight" Value="{DynamicResource SectionWeight}" />
+      <Setter Property="FontFamily" Value="{DynamicResource Display}" />
+      <Setter Property="Foreground" Value="{DynamicResource HeadInk}" />
     </Style>
     <Style x:Key="Tile" TargetType="RadioButton">
       <Setter Property="MinWidth" Value="0" />
@@ -17,19 +18,41 @@
           <ControlTemplate TargetType="RadioButton">
             <StackPanel Background="Transparent">
               <!-- miniatura: o fundo, um cartão e a cor de destaque atual -->
-              <Border x:Name="Frame" Height="52" CornerRadius="12" BorderThickness="2" Background="{Binding Back}" BorderBrush="{Binding Line}">
+              <Border x:Name="Frame" Height="52" CornerRadius="{DynamicResource R12}" BorderThickness="2" Background="{Binding Back}" BorderBrush="{Binding Line}">
                 <Border Height="14" CornerRadius="4" Background="{Binding Card}" VerticalAlignment="Bottom" Margin="6">
                   <Ellipse Width="6" Height="6" Fill="{Binding Dot}" HorizontalAlignment="Left" Margin="4,0" />
                 </Border>
               </Border>
-              <TextBlock x:Name="Label" Text="{Binding Label}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Dim}"
+              <TextBlock x:Name="Label" Text="{Binding Label}" FontSize="12" FontWeight="{DynamicResource ButtonWeight}" Foreground="{DynamicResource Dim}"
                          HorizontalAlignment="Center" Margin="0,6,0,0" />
             </StackPanel>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource PickInk}" /></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Ink}" />
-                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" />
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource PickInk}" />
+                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource PickInk}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- o tema: uma amostra de como ele é, sempre nas cores dele -->
+    <Style x:Key="SkinTile" TargetType="RadioButton">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <StackPanel Background="Transparent">
+              <Border x:Name="Frame" Height="58" CornerRadius="{DynamicResource R12}" BorderThickness="2" BorderBrush="{DynamicResource TipLine}" Background="{TemplateBinding Background}"><ContentPresenter /></Border>
+              <TextBlock x:Name="Label" Text="{TemplateBinding Tag}" FontSize="13" FontWeight="{DynamicResource ButtonWeight}" Foreground="{DynamicResource Dim}" HorizontalAlignment="Center" Margin="0,5,0,0" />
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource PickInk}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource PickInk}" /><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource PickInk}" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -42,8 +65,39 @@
     <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="11*" /><ColumnDefinition Width="40" /><ColumnDefinition Width="9*" /></Grid.ColumnDefinitions>
       <StackPanel>
-        <TextBlock Text="{DynamicResource T_appearance}" Style="{StaticResource Title}" />
-        <DockPanel Margin="0,16,0,8">
+        <Border Style="{StaticResource HeadRow}"><TextBlock Text="{DynamicResource T_appearance}" Style="{StaticResource Title}" /></Border>
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,7"><TextBlock Text="{DynamicResource T_theme}" FontWeight="SemiBold" /><local:HelpTip Text="{DynamicResource T_themeHelp}" /></StackPanel>
+        <UniformGrid Rows="1" Margin="-6,0" AutomationProperties.Name="{DynamicResource T_theme}">
+          <RadioButton x:Name="SkinApp" GroupName="Skin" Style="{StaticResource SkinTile}" Tag="CasualNoMore" Background="#000000" Margin="6,0" Click="SkinApp_Click" AutomationProperties.Name="CasualNoMore">
+            <StackPanel Margin="9,8">
+              <Border Height="12" CornerRadius="4" Background="#151920"><Border Width="74" Height="5" CornerRadius="2.5" Background="#F1F5F9" HorizontalAlignment="Left" Margin="5,0" /></Border>
+              <Border Height="22" CornerRadius="5" Background="#151920" Margin="0,4,0,0">
+                <DockPanel Margin="5,0"><Border Width="14" Height="14" CornerRadius="4" BorderThickness="1.5" BorderBrush="#60A5FA" Background="#222833" /><StackPanel Margin="7,0,0,0" VerticalAlignment="Center"><Border Width="72" Height="4" CornerRadius="2" Background="#E8EEF6" HorizontalAlignment="Left" /><Border Width="46" Height="4" CornerRadius="2" Background="#64748B" HorizontalAlignment="Left" Margin="0,4,0,0" /></StackPanel></DockPanel>
+              </Border>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton x:Name="SkinSite" GroupName="Skin" Style="{StaticResource SkinTile}" Tag="RetroAchievements" Background="#1A1A1A" Margin="6,0" Click="SkinSite_Click" AutomationProperties.Name="RetroAchievements">
+            <StackPanel Margin="9,8">
+              <Border Height="12" BorderBrush="#2C97FA" BorderThickness="0,0,0,1"><Border Width="74" Height="5" Background="#2C97FA" HorizontalAlignment="Left" /></Border>
+              <Border Height="22" Background="#282828" Margin="0,4,0,0">
+                <DockPanel Margin="5,0"><Border Width="14" Height="14" BorderThickness="1.5" BorderBrush="#FFD700" Background="#7C2F45" /><Ellipse DockPanel.Dock="Right" Width="9" Height="9" Fill="#FACC15" /><StackPanel Margin="7,0,0,0" VerticalAlignment="Center"><Border Width="72" Height="4" Background="#CC9900" HorizontalAlignment="Left" /><Border Width="46" Height="4" Background="#2C97FA" HorizontalAlignment="Left" Margin="0,4,0,0" /></StackPanel></DockPanel>
+              </Border>
+            </StackPanel>
+          </RadioButton>
+        </UniformGrid>
+        <!-- o tema do site tem só as cores dele -->
+        <StackPanel x:Name="SiteColors" Visibility="Collapsed">
+          <TextBlock Text="{DynamicResource T_background}" FontWeight="SemiBold" Margin="0,16,0,2" />
+          <ItemsControl x:Name="SiteTiles" Focusable="False" Margin="-5,0" AutomationProperties.Name="{DynamicResource T_background}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate><RadioButton Style="{StaticResource Tile}" GroupName="SiteBackground" Margin="5,6" IsChecked="{Binding Selected, Mode=OneWay}" Click="SiteTile_Click" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding Tip}" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{DynamicResource T_siteColorsNote}" FontSize="13" Foreground="{DynamicResource Dim}" TextWrapping="Wrap" Margin="0,12,0,0" />
+        </StackPanel>
+        <StackPanel x:Name="AppColors">
+        <DockPanel Margin="0,14,0,2">
           <TextBlock x:Name="AccentName" DockPanel.Dock="Right" Foreground="{DynamicResource Dim}" />
           <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource T_accentColor}" FontWeight="SemiBold" /><local:HelpTip Text="{DynamicResource T_colorBarHint}" /></StackPanel>
         </DockPanel>
@@ -87,7 +141,10 @@
             </Slider.Template>
           </Slider>
         </DockPanel>
-        <TextBlock Text="{DynamicResource T_background}" FontWeight="SemiBold" Margin="0,20,0,4" />
+        <DockPanel Margin="0,8,0,0" MinHeight="32">
+          <Button x:Name="RestoreColors" DockPanel.Dock="Right" Style="{StaticResource LinkTool}" FontSize="13" Margin="0,0,-10,0" Content="{DynamicResource T_restoreColors}" Click="RestoreColors_Click" />
+          <TextBlock Text="{DynamicResource T_background}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
         <ItemsControl x:Name="Tiles" Focusable="False" Margin="-5,0" AutomationProperties.Name="{DynamicResource T_background}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -97,14 +154,14 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button x:Name="RestoreColors" Content="{DynamicResource T_restoreColors}" Click="RestoreColors_Click" Margin="0,10,0,0" />
+        </StackPanel>
       </StackPanel>
       <StackPanel Grid.Column="2">
         <DockPanel>
           <local:LanguageSelector x:Name="Languages" DockPanel.Dock="Right" />
           <TextBlock Text="{DynamicResource T_language}" Style="{StaticResource Title}" VerticalAlignment="Center" />
         </DockPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,20,0,8"><TextBlock Text="{DynamicResource T_updateTime}" Style="{StaticResource Title}" /><local:HelpTip Text="{DynamicResource T_updateHelp}" /></StackPanel>
+        <Border Style="{StaticResource HeadRow}"><StackPanel Orientation="Horizontal" Margin="{DynamicResource TimeHead}"><TextBlock Text="{DynamicResource T_updateTime}" Style="{StaticResource Title}" /><local:HelpTip Text="{DynamicResource T_updateHelp}" /></StackPanel></Border>
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="140" /></Grid.ColumnDefinitions>
           <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
@@ -116,7 +173,7 @@
           <ComboBox x:Name="FullBox" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" Margin="0,5" SelectionChanged="Interval_Changed" AutomationProperties.Name="{DynamicResource T_everyFull}" />
         </Grid>
         <Button x:Name="RestoreTimes" Content="{DynamicResource T_restoreTimes}" Click="RestoreTimes_Click" Margin="0,10,0,0" />
-        <TextBlock Text="{DynamicResource T_window}" Style="{StaticResource Title}" Margin="0,8,0,4" />
+        <Border Style="{StaticResource HeadRow}"><TextBlock Text="{DynamicResource T_window}" Style="{StaticResource Title}" Margin="{DynamicResource WindowHead}" /></Border>
         <DockPanel MinHeight="36">
           <CheckBox x:Name="TraySwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Click="Tray_Click" AutomationProperties.Name="{DynamicResource T_toTray}" />
           <StackPanel Orientation="Horizontal"><TextBlock Text="{DynamicResource T_toTray}" VerticalAlignment="Center" /><local:HelpTip Text="{DynamicResource T_toTrayHelp}" /></StackPanel>
@@ -124,10 +181,10 @@
       </StackPanel>
     </Grid>
     <!-- o som da conquista -->
-    <DockPanel LastChildFill="False" Margin="0,4,0,0">
+    <Border Style="{StaticResource HeadRow}"><DockPanel LastChildFill="False" Margin="0,10,0,0">
       <TextBlock Text="{DynamicResource T_unlockSound}" Style="{StaticResource Title}" VerticalAlignment="Center" />
       <local:HelpTip Text="{DynamicResource T_unlockSoundHelp}" />
-    </DockPanel>
+    </DockPanel></Border>
     <Grid MinHeight="46" Margin="0,4,0,0">
       <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
       <TextBlock x:Name="SoundName" FontWeight="Medium" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38" Margin="0,0,16,0" />

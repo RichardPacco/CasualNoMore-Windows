@@ -57,7 +57,8 @@ public class UiTests
             FakeSite.Item(7, "progression", title: "Primeiros passos", description: "Complete a primeira fase", points: 3, awarded: 81, awardedHardcore: 60, hardcore: "2026-12-23 22:37:00"),
             FakeSite.Item(8, "progression", title: "A torre", description: "Chegue ao topo da torre", awarded: 40, awardedHardcore: 30),
         ];
-        var settings = new Settings(folder.Path) { Data = { Sound = false } };
+        // as mesmas verificações valem nos dois temas: CNM_TEMA=site roda tudo no do site
+        var settings = new Settings(folder.Path) { Data = { Sound = false, Skin = Skin.Normalize(Environment.GetEnvironmentVariable("CNM_TEMA")) } };
         settings.Data.Play.Open = settings.Data.Play.AutoOpen = false; // começa pela lista
         ScreenGuard.Ask = _ => 0; // nem mexe na energia do computador
         Lang.Use("pt");
@@ -78,6 +79,7 @@ public class UiTests
         Assert.Contains("Antes da ponte cair", model.Banner);
         Assert.Equal((2, 2), (model.Missable.Count, model.UnlockedCount));
         if (shots != null) { Pause(2500); Save(window, shots, "main"); }
+        Skins(window, settings, shots, "lista");
 
         // Clicar no cartão abre os comentários; clicar no alfinete, não; Esc fecha
         site.Comments[1] =
@@ -442,7 +444,7 @@ public class UiTests
             }
         }
         Assert.Equal(all["pt"].Count, all["en"].Count);
-        Assert.Equal(6, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance
+        Assert.Equal(Skin.Now.IsSite ? 6 : 7, all["pt"].Distinct().Count()); // nenhuma ficou fora do alcance; a cor de destaque é só do tema do app
         Lang.Use("pt");
     }
 
@@ -760,6 +762,7 @@ public class UiTests
         // outro tema, e a dica de cada "?"
         SendTheme(window, light: !Theme.IsLight);
         if (shots != null) Save(window, shots, "perfil_tema");
+        Skins(window, settings, shots, "perfil");
         SendTheme(window, light: !Theme.IsLight);
         Assert.All(FindAll<HelpTip>(view), t => Assert.False(string.IsNullOrEmpty(t.Text)));
         site.Rank = 4210;
@@ -962,6 +965,7 @@ public class UiTests
         Assert.Equal("Couraça", List().Single().Name);
         Fits("com filtros");
         if (shots != null) Save(window, shots, "quero_filtros");
+        Skins(window, settings, shots, "quero");
         Part<TextBox>("FindBox").Text = "nada disso";
         Pause(60);
         Assert.True(Shown("MessageArea") && !Shown("Side") && !Shown("Header") && Part<TextBlock>("MessageTitle").Text == "Nenhum jogo passa nesses filtros");
@@ -1027,6 +1031,7 @@ public class UiTests
             var shown = Math.Min(percent, Math.Max(100, 100 * Math.Min(view.ActualWidth / 480, view.ActualHeight / 345)));
             Assert.Equal(whole, shown >= percent);
             Assert.True(Math.Abs(Letter() / 14 * 100 - shown) <= 1 && Shown("ColumnHeads") == table, $"{percent}% em {w}x{h}: ficou em {Letter() / 14:P0}, com tabela {Shown("ColumnHeads")}");
+            TipsGrow(Part<FrameworkElement>("Page"), Letter() / 14, $"quero {percent}% {w}x{h}");
             if (shots != null) { Pause(200); Save(window, shots, $"quero_{percent}_{w}x{h}"); }
         }
         // arrastar com as opções abertas muda a lista na hora, e o painel não sai do lugar
@@ -1292,6 +1297,7 @@ public class UiTests
         Assert.Equal(("da primeira à última conquista", "5,0%", "a sua mais rara: Conquista número 1"), (Of(503).Details!.Facts[1].Label, Of(503).Details!.Facts[2].Value, Of(503).Details!.Facts[2].Label));
         Fits("a lista aberto");
         if (shots != null) { Pause(700); Save(window, shots, "colecao_lista_aberto"); }
+        Skins(window, settings, shots, "colecao_lista");
         Hit(FindAll<Button>(rows).First(b => b.IsVisible && b.Content is "Ver no site"));
         Assert.Equal("https://retroachievements.org/game/503", opened);
         Open(501);
@@ -1329,7 +1335,7 @@ public class UiTests
         foreach (var light in new[] { Theme.IsLight, !Theme.IsLight })
         {
             SendTheme(window, light);
-            Tip(503, 0, "ganha_" + (light ? "claro" : "escuro"), "Gold");
+            Tip(503, 0, "ganha_" + (light ? "claro" : "escuro"), "WhenInk");
         }
         SendTheme(window, !Theme.IsLight);
 
@@ -1380,6 +1386,7 @@ public class UiTests
         Assert.Equal((59, 504, true, true), (Tiles().Count(), Below()!.Id, Shown("PickedMore"), Shown("GroupBox")));
         Fits("a estante aberto");
         if (shots != null) { Pause(400); Save(window, shots, "colecao_estante_aberto"); }
+        Skins(window, settings, shots, "colecao_estante");
         Escape(window);
         Assert.Equal((false, 504), (Shown("PickedMore"), Below()!.Id));
         Escape(window);
@@ -1431,6 +1438,7 @@ public class UiTests
         Assert.False(Shown("PickedArea"));
         Fits("a linha do tempo");
         if (shots != null) { Pause(300); Save(window, shots, "colecao_linha"); }
+        Skins(window, settings, shots, "colecao_linha");
         var years = Part<ItemsControl>("RailList").Items.Cast<CollectionView.YearLine>().ToList();
         Assert.Equal((56, true), (years.Sum(y => int.Parse(y.Text)), years[0].IsHere));
         var far = years[2].Year;
@@ -1507,12 +1515,41 @@ public class UiTests
                 Pause(60);
                 scroll.ScrollToTop();
                 Fits($"{look} {percent}% {w}x{h}");
+                TipsGrow(Part<FrameworkElement>("Page"), Part<ScaleTransform>("Zoom").ScaleX, $"{look} {percent}% {w}x{h}");
                 var shown = Math.Min(percent, Math.Max(100, 100 * Math.Min(view.ActualWidth / 480, view.ActualHeight / 345)));
                 var letter = Part<ComboBox>("ConsoleBox").TransformToAncestor(view).TransformBounds(new(0, 0, 0, 100)).Height;
                 Assert.True(Math.Abs(letter - shown) <= 1, $"{look} {percent}% em {w}x{h}: ficou em {letter}%");
                 if (shots != null) { Pause(120); Save(window, shots, $"colecao_{look}_{percent}_{w}x{h}"); }
             }
         }
+        // com um jogo aberto, a mesma dica de conquista abre grande, pequena e normal, conforme o tamanho da hora
+        (window.Width, window.Height) = (2560, 1405);
+        Press("View_list");
+        foreach (var percent in new[] { 200, 80, 100 })
+        {
+            o.Zoom = percent;
+            games.Save();
+            Pause(60);
+            scroll.ScrollToTop();
+            if (!Of(503).IsOpen) { Open(503); Wait(() => Of(503).Details is { Badges.Count: 36 }); }
+            Pause(60);
+            Assert.NotEmpty(FindAll<Border>(rows).Where(b => b.ToolTip is ToolTip));
+            TipsGrow(Part<FrameworkElement>("Page"), percent / 100.0, $"jogo aberto em {percent}%");
+            if (shots == null) continue;
+            var badge = FindAll<Border>(rows).First(b => b.ToolTip is ToolTip);
+            var big = (ToolTip)badge.ToolTip;
+            big.Opacity = 1;
+            big.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            big.Arrange(new(big.DesiredSize));
+            big.UpdateLayout();
+            var room = new DrawingVisual();
+            using (var d = room.RenderOpen()) d.DrawRectangle(new VisualBrush(big), null, new(big.DesiredSize));
+            var image = new RenderTargetBitmap((int)Math.Ceiling(big.DesiredSize.Width), (int)Math.Ceiling(big.DesiredSize.Height), 96, 96, PixelFormats.Pbgra32);
+            image.Render(room);
+            using var file = File.Create(Path.Combine(shots, $"dica_em_{percent}.png"));
+            new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } }.Save(file);
+        }
+        Open(503);
         (window.Width, window.Height, o.Zoom) = (1360, 860, 100);
         Press("View_list");
 
@@ -1659,6 +1696,7 @@ public class UiTests
             Assert.True(list.ViewportHeight >= 100, $"{where}: sobraram {list.ViewportHeight:0} de altura para os jogos");
             if (open || o.View != "list") return;
             var visible = FindAll<ListBoxItem>(rows).Count(r => Seen(At(r)));
+            if (shots != null && visible < 2) Save(window, shots, "poucos_jogos");
             Assert.True(visible >= Math.Min(where == "com o erro 500x620" ? 1 : 2, rows.Items.Count), $"{where}: só {visible} jogos à vista"); // na menor janela, o aviso ocupa o lugar de um
         }
     }
@@ -1744,6 +1782,7 @@ public class UiTests
         Pause(60);
         Assert.True(Row(11).IsOpen && Seen("Track") && !Seen("Now"));
         if (shots != null) { Pause(300); Save(window, shots, "mural_aberta"); }
+        Skins(window, settings, shots, "mural");
         Press("Site");
         Assert.Equal("https://retroachievements.org/achievement/11", opened);
         Press("Track");
@@ -2093,9 +2132,10 @@ public class UiTests
         Assert.False(play.Session.IsOver);
         Wait(() => play.State == PlayState.Focus && play.Comments != null);
         if (shots != null) { Wait(() => play.Art.Source != null); Pause(1200); }
-        Assert.Equal(("Resgate silencioso", "Próxima", "Costuma sair com 6 h 40 de jogo. Você está com 6 h 12."), (Part<TextBlock>("FocusTitle").Text, Part<TextBlock>("FocusLabel").Text, new TextRange(Part<TextBlock>("TimingText").ContentStart, Part<TextBlock>("TimingText").ContentEnd).Text));
+        Assert.Equal(("Resgate silencioso", "Próxima", "Costuma sair com 6 h 40 de jogo. Você está com 6 h 12."), (Plain(Part<TextBlock>("FocusTitle").Text), Part<TextBlock>("FocusLabel").Text, new TextRange(Part<TextBlock>("TimingText").ContentStart, Part<TextBlock>("TimingText").ContentEnd).Text));
         Assert.Equal(("6 h 12 de jogo", false), (Shared<TextBlock>("Clock").Text, Shown("Bottom"))); // o progresso já está na barra
         if (shots != null) Save(window, shots, "jogando_agora");
+        Skins(window, settings, shots, "jogando");
         var rows = Part<ItemsControl>("Queue").Items.Cast<PlayViewModel.Row>().ToList();
         Assert.Equal((63, "por volta de 6 h 55"), (rows[0].Item.Id, rows[0].Note));
         // a taxa de desbloqueio embaixo de cada ícone, na cor da raridade, com e sem o tempo em que cada uma costuma sair
@@ -2147,9 +2187,9 @@ public class UiTests
         // Pular passa para a seguinte, sem ter o que escolher na fila; desfazer é por passo, e um clique traz todas
         Assert.Empty(FindAll<ButtonBase>(Part<ItemsControl>("Queue")));
         Press("SkipButton");
-        Assert.Equal(("Colecionador de mapas", "Próxima", "Puladas: 1", true), (Part<TextBlock>("FocusTitle").Text, Part<TextBlock>("FocusLabel").Text, Part<TextBlock>("SkippedText").Text, Shown("SkippedButton")));
+        Assert.Equal(("Colecionador de mapas", "Próxima", "Puladas: 1", true), (Plain(Part<TextBlock>("FocusTitle").Text), Part<TextBlock>("FocusLabel").Text, Part<TextBlock>("SkippedText").Text, Shown("SkippedButton")));
         Press("SkipButton");
-        Assert.Equal(("Guardião da torre", 2), (Part<TextBlock>("FocusTitle").Text, play.SkippedCount));
+        Assert.Equal(("Guardião da torre", 2), (Plain(Part<TextBlock>("FocusTitle").Text), play.SkippedCount));
         Everywhere("pulou", all: true);
         // numa janela pequena, Pular e Desfazer aparecem com o mouse em cima, junto do resto
         foreach (var lang in new[] { "pt", "en" })
@@ -2175,9 +2215,9 @@ public class UiTests
         (window.Width, window.Height) = (1920, 1080);
         Pause(40);
         Press("UndoButton");
-        Assert.Equal(("Colecionador de mapas", 1), (Part<TextBlock>("FocusTitle").Text, play.SkippedCount));
+        Assert.Equal(("Colecionador de mapas", 1), (Plain(Part<TextBlock>("FocusTitle").Text), play.SkippedCount));
         Press("SkippedButton");
-        Assert.Equal(("Resgate silencioso", 0, false), (Part<TextBlock>("FocusTitle").Text, play.SkippedCount, Shown("SkippedButton")));
+        Assert.Equal(("Resgate silencioso", 0, false), (Plain(Part<TextBlock>("FocusTitle").Text), play.SkippedCount, Shown("SkippedButton")));
 
         // os textos mais compridos, em cada tamanho
         Bring(67);
@@ -2233,6 +2273,7 @@ public class UiTests
             window.Width = w;
             Pause(40);
             Fits($"fila {size} {w}x{h}", least: 9.5);
+            TipsGrow(Part<FrameworkElement>("Body"), Math.Max(0.8, Part<ScaleTransform>("Zoom").ScaleX / 0.8), $"jogando {size}% {w}x{h}");
             if (shots != null) Save(window, shots, $"jogando_fila_{size}_{w}x{h}");
             return (Part<ItemsControl>("Queue").Items.Count, Part<ScaleTransform>("Zoom").ScaleX);
         }
@@ -2267,12 +2308,12 @@ public class UiTests
         _ = watcher.RefreshAsync();
         Wait(() => Shown("WarnBar"));
         Pause(40);
-        Assert.Equal(("Resgate silencioso", "Outras perdíveis", true), (Part<TextBlock>("FocusTitle").Text, Part<TextBlock>("QueueTitle").Text, Shown("SessionArea")));
+        Assert.Equal(("Resgate silencioso", "Outras perdíveis", true), (Plain(Part<TextBlock>("FocusTitle").Text), Part<TextBlock>("QueueTitle").Text, Shown("SessionArea")));
         Assert.StartsWith("Ela costuma sair daqui a uns 2", Part<TextBlock>("WarnText").Text);
         Everywhere("perdivel", all: true);
         Later += TimeSpan.FromMinutes(1); // o que se pulou antes já não se desfaz
         Press("WarnSkip");
-        Assert.Equal((false, "Colecionador de mapas", 1, true), (Shown("WarnBar"), Part<TextBlock>("FocusTitle").Text, play.SkippedCount, Shown("UndoButton")));
+        Assert.Equal((false, "Colecionador de mapas", 1, true), (Shown("WarnBar"), Plain(Part<TextBlock>("FocusTitle").Text), play.SkippedCount, Shown("UndoButton")));
         Fits("desfazer");
         if (shots != null) Save(window, shots, "jogando_desfazer");
         Press("UndoButton");
@@ -2281,7 +2322,7 @@ public class UiTests
         // ganhou: acende no próprio quadro, um clique passa para a próxima, e a sessão conta. Várias vêm uma de cada vez
         PlayView.Pace = 1000;
         var wonLabel = Lang.T("momentUnlocked");
-        string Card() => Part<TextBlock>("FocusTitle").Text;
+        string Card() => Plain(Part<TextBlock>("FocusTitle").Text);
         List<string> Lined(string list) => Part<ItemsControl>(list).Items.OfType<PlayViewModel.Row>().Select(r => r.Item.Title).ToList();
         void Click() { Part<UIElement>("FocusArea").RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent }); Pause(30); }
         void Win(params int[] indexes)
@@ -2907,7 +2948,8 @@ public class UiTests
         Assert.Equal("2 seconds", Find<ComboBox>("UnlockBox").SelectedItem!.ToString());
 
         // cores: fundo fixo ignora o Windows; a barra escolhe o tom; a branca fica fora dela
-        options.Pick(background: "forest");
+        var skin = settings.Data.Skin;
+        options.Pick(background: "forest", skin: Skin.App);
         SendTheme(window, light: true);
         Assert.Equal("#FF0A1411", window.Background.ToString());
         Assert.Equal("#FF0A1411", options.Background.ToString());
@@ -2930,6 +2972,30 @@ public class UiTests
         Assert.Equal(Visibility.Visible, ((UIElement)bar.Template.FindName("Marker", bar)).Visibility);
         options.Pick("white", "windows");
         Assert.Equal(Visibility.Hidden, Find<Button>("RestoreColors").Visibility);
+
+        // o tema do site: troca na hora, tem os fundos dele, e o que foi escolhido no do app continua guardado
+        void Choose(string name) { Find<RadioButton>(name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pause(60); }
+        options.Pick("210", "forest");
+        Choose("SkinSite");
+        Assert.Equal((Skin.Site, true, true, false), (settings.Data.Skin, Skin.Now.IsSite, Find<UIElement>("SiteColors").IsVisible, Find<UIElement>("AppColors").IsVisible));
+        foreach (var (light, color) in new[] { (false, "#FF1A1A1A"), (true, "#FFF8F8F8") })
+        {
+            SendTheme(window, light);
+            Assert.Equal((color, color, light), (window.Background.ToString(), options.Background.ToString(), Theme.IsLight));
+        }
+        foreach (var (back, color) in new[] { ("dark", "#FF1A1A1A"), ("light", "#FFF8F8F8"), ("black", "#FF0A0A0A") })
+        {
+            var tile = FindAll<RadioButton>(Find<ItemsControl>("SiteTiles")).First(t => ((SettingsWindow.Tile)t.DataContext).Id == back);
+            tile.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pause(40);
+            Assert.Equal((back, color, true), (settings.Data.SiteBackground, window.Background.ToString(), ((SettingsWindow.Tile)tile.DataContext).Selected));
+            foreach (var language in new[] { "pt", "en" }) { Lang.Use(language); Fits(); if (shots != null) Save(options, shots, $"settings_site_{back}_{language}"); }
+        }
+        Assert.Equal(("210", "forest"), (settings.Data.Accent, settings.Data.Background));
+        Choose("SkinApp");
+        Assert.Equal((false, "#FF0A1411", true, false), (Skin.Now.IsSite, window.Background.ToString(), Find<UIElement>("AppColors").IsVisible, Find<UIElement>("SiteColors").IsVisible));
+        options.Pick("white", "windows", skin, "windows");
+        SendTheme(window, true);
 
         Lang.Use("pt");
         settings.Data.Username = "jogador"; // nestes testes, a janela abre sem passar pela entrada
@@ -2969,6 +3035,68 @@ public class UiTests
         Assert.True(options.ResetRequested && !options.IsVisible && !options.LogoutRequested); // quem apaga é o App, depois de fechar tudo
         Assert.Equal(("white", "windows"), (Saved().Data.Accent, Saved().Data.Background));
     }
+
+    /// <summary>
+    /// Troca para o tema do site com a tela aberta, em cada versão dele, e volta. Nenhum texto é cortado, e no fim tudo está no lugar de antes.
+    /// </summary>
+    static void Skins(Window window, Settings settings, string? shots, string name)
+    {
+        if (Skin.Now.IsSite) return; // já está tudo rodando nele
+        Wait(() => FindAll<RefreshButton>(window).All(b => !b.IsBusy));
+        Pause(150); // um aviso pode estar acabando de entrar
+        // os que podem terminar em "…" e os que rolam para fora da vista ficam de fora
+        List<TextBlock> Words() => FindAll<TextBlock>(window).Where(t => t.IsVisible && t.ActualWidth > 0 && t.TextTrimming == TextTrimming.None).ToList();
+        // só o que está à vista: fora dela, a lista pode ter montado uma linha a mais ou a menos
+        bool Seen(TextBlock t)
+        {
+            for (DependencyObject at = t; (at = VisualTreeHelper.GetParent(at)) != null;)
+                if (at is ScrollViewer s) return new Rect(s.RenderSize).Contains(new Rect(t.TranslatePoint(default, s), t.RenderSize));
+            return true;
+        }
+        string Places() => string.Join("\n", Words().Where(t => t.Name is not ("CountdownText" or "Clock") && t.TemplatedParent is not ButtonBase { TemplatedParent: ScrollBar } && Seen(t)).Select(t => $"{t.Text} {t.TranslatePoint(default, window):0} {t.FontSize} {t.Foreground}"));
+        var before = Places();
+        foreach (var back in Palette.SiteBackgrounds)
+        {
+            (settings.Data.Skin, settings.Data.SiteBackground) = (Skin.Site, back.Id);
+            Theme.Sync();
+            Pause(120);
+            Assert.Equal((Theme.Color(back.Bg), back.Light), (((SolidColorBrush)window.Background).Color, Theme.IsLight));
+            Assert.All(Words(), t => Assert.True(LayoutInformation.GetLayoutClip(t) == null, $"{name}, {back.Id}: \"{t.Text}\" cortado"));
+            Assert.All(Words(), t => Assert.True(t.FontFamily.FamilyMaps.Count > 0 || t.FontFamily.Source.Contains("Icons") || t.FontFamily.Source.Contains("MDL2"), $"{name}: \"{t.Text}\" em {t.FontFamily}"));
+            if (shots != null) Save(window, shots, $"site_{name}_{back.Id}");
+        }
+        (settings.Data.Skin, settings.Data.SiteBackground) = (Skin.App, Palette.DefaultBackground);
+        Theme.Sync();
+        Pause(120);
+        Assert.Equal(before, Places());
+    }
+
+    /// <summary>As dicas abrem fora do que a tela amplia: a comum, a das conquistas e a do "?" têm que seguir o tamanho dela. Só desenhadas, sem abrir.</summary>
+    static void TipsGrow(FrameworkElement page, double scale, string where)
+    {
+        void Same(Transform grow, string what) => Assert.True(Math.Abs(grow.Value.M11 - scale) < 0.012 && grow.Value.M11 == grow.Value.M22, $"{where}: {what} em {grow.Value.M11:P0}, e a tela em {scale:P0}");
+        var at = FindAll<TextBlock>(page).First(t => t.IsVisible);
+        var tip = new ToolTip { Content = "texto de uma dica", PlacementTarget = at };
+        tip.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+        Same(tip.LayoutTransform, "a dica comum");
+        var plain = new ToolTip { Content = "texto de uma dica" };
+        plain.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+        Assert.True(Math.Abs(tip.DesiredSize.Width / plain.DesiredSize.Width - scale) < 0.03, $"{where}: dica de {tip.DesiredSize.Width:0}, e em 100% ela tem {plain.DesiredSize.Width:0}");
+        foreach (var owner in FindAll<FrameworkElement>(page).Where(e => e.ToolTip is ToolTip).Take(3))
+        {
+            // aberta de verdade, como com o mouse, mas invisível: a mesma dica já abriu em outro tamanho
+            var own = (ToolTip)owner.ToolTip;
+            (own.Opacity, own.IsHitTestVisible, own.PlacementTarget) = (0, false, owner);
+            own.IsOpen = true;
+            Pause(20);
+            Same(own.LayoutTransform, "a dica da conquista");
+            own.IsOpen = false;
+        }
+        foreach (var help in FindAll<HelpTip>(page).Where(h => h.IsVisible)) Same(help.Bubble().LayoutTransform, "a do ?");
+    }
+
+    /// <summary>O título de uma conquista: no tema do site, os pontos vêm junto dele.</summary>
+    static string Plain(string text) => Skin.Now.IsSite ? System.Text.RegularExpressions.Regex.Replace(text, @" \(\d+\)$", "") : text;
 
     static void SendTheme(Window window, bool light)
     {

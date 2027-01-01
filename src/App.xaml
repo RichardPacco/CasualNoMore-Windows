@@ -2,19 +2,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CasualNoMore"
              ShutdownMode="OnExplicitShutdown">
   <Application.Resources>
-    <!-- As cores vêm de Palette.cs (Theme.cs aplica) e os textos, de Lang.cs -->
-    <FontFamily x:Key="Body">pack://application:,,,/CasualNoMore;component/Assets/Fonts/#Inter, Segoe UI</FontFamily>
-    <FontFamily x:Key="Display">pack://application:,,,/CasualNoMore;component/Assets/Fonts/#Space Grotesk, Segoe UI</FontFamily>
+    <!-- As cores vêm de Palette.cs; a letra, os cantos e as bordas, de Skin.cs (Theme.cs aplica os dois); os textos, de Lang.cs -->
     <Style x:Key="FocusRing">
       <Setter Property="Control.Template">
-        <Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="11" RadiusY="11" Stroke="{DynamicResource Accent}" StrokeThickness="2" /></ControlTemplate></Setter.Value>
+        <Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="{DynamicResource FocusRound}" RadiusY="{DynamicResource FocusRound}" Stroke="{DynamicResource Accent}" StrokeThickness="2" /></ControlTemplate></Setter.Value>
       </Setter>
     </Style>
     <Style TargetType="Button">
-      <Setter Property="Background" Value="{DynamicResource Card}" />
-      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-      <Setter Property="Tag" Value="{DynamicResource Hover}" />
-      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Background" Value="{DynamicResource ButtonBack}" />
+      <Setter Property="Foreground" Value="{DynamicResource ButtonInk}" />
+      <Setter Property="Tag" Value="{DynamicResource ButtonHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ButtonLine}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource ButtonEdge}" />
+      <Setter Property="FontWeight" Value="{DynamicResource ButtonWeight}" />
       <Setter Property="Padding" Value="14,0" />
       <Setter Property="Height" Value="36" />
       <Setter Property="HorizontalAlignment" Value="Left" />
@@ -22,7 +22,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Back" CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Back" CornerRadius="{DynamicResource R8}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
@@ -34,17 +34,54 @@
       </Setter>
     </Style>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="Tag" Value="{DynamicResource AccentHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Background" Value="{DynamicResource PrimaryBack}" />
+      <Setter Property="Tag" Value="{DynamicResource PrimaryHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryInk}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
+      <Setter Property="FontWeight" Value="{DynamicResource NameWeight}" />
     </Style>
     <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Tag" Value="{DynamicResource Card}" />
+      <Setter Property="Background" Value="{DynamicResource ToolBack}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolInk}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ToolLine}" />
+      <Setter Property="Tag" Value="{DynamicResource ToolHover}" />
       <Setter Property="Padding" Value="10,0" />
       <Setter Property="Height" Value="32" />
     </Style>
+    <!-- os da barra do alto e do rodapé, e os que são só um texto: nunca têm borda -->
+    <Style x:Key="NavTool" TargetType="Button" BasedOn="{StaticResource Tool}">
+      <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource NavInk}" /><Setter Property="Tag" Value="{DynamicResource NavOver}" />
+    </Style>
+    <Style x:Key="LinkTool" TargetType="Button" BasedOn="{StaticResource NavTool}"><Setter Property="Foreground" Value="{DynamicResource ToolInk}" /></Style>
+    <!-- um título com o que vem ao lado dele; no tema do site, tem uma linha embaixo -->
+    <Style x:Key="HeadRow" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource HeadRule}" /><Setter Property="BorderThickness" Value="{DynamicResource HeadEdge}" />
+      <Setter Property="Padding" Value="{DynamicResource HeadPad}" /><Setter Property="Margin" Value="{DynamicResource HeadGap}" />
+    </Style>
+    <!-- uma área da tela -->
+    <Style x:Key="Box" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource BoxBack}" /><Setter Property="BorderBrush" Value="{DynamicResource BoxLine}" /><Setter Property="BorderThickness" Value="{DynamicResource BoxEdge}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource R12}" />
+    </Style>
+    <!-- o que só o tema do site mostra, e o que ele esconde. O modelo vem no Tag, e só é montado quando aparece -->
+    <Style x:Key="OnlySite" TargetType="ContentControl">
+      <Setter Property="Focusable" Value="False" /><Setter Property="Visibility" Value="Collapsed" />
+      <Style.Triggers><DataTrigger Binding="{Binding IsSite, Source={x:Static local:Skin.Now}}" Value="True"><Setter Property="Visibility" Value="Visible" /><Setter Property="ContentTemplate" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" /></DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="NotSite" TargetType="FrameworkElement"><Style.Triggers><DataTrigger Binding="{Binding IsSite, Source={x:Static local:Skin.Now}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style>
+    <!-- os pontos ao lado do título, como no site -->
+    <Style x:Key="SitePoints" TargetType="Run">
+      <Setter Property="Foreground" Value="{DynamicResource PointsInk}" />
+      <Style.Triggers><DataTrigger Binding="{Binding IsSite, Source={x:Static local:Skin.Now}}" Value="True"><Setter Property="Text" Value="{Binding PointsShort, Mode=OneWay}" /></DataTrigger></Style.Triggers>
+    </Style>
+    <!-- a taxa de desbloqueio, como no site: a parte dourada é a do hardcore -->
+    <DataTemplate x:Key="SiteRate">
+      <StackPanel ToolTip="{DynamicResource T_rateTip}">
+        <local:RateBar Height="5" Hard="{Binding PercentHardcore}" All="{Binding Percent}" />
+        <TextBlock FontSize="12" Foreground="{DynamicResource Soft}" HorizontalAlignment="Center" Margin="0,4,0,0"><Run Text="{Binding Rarity, Mode=OneWay}" /> <Run Text="{Binding RarityHardcore, Mode=OneWay, StringFormat=({0})}" FontWeight="Bold" /></TextBlock>
+      </StackPanel>
+    </DataTemplate>
     <Geometry x:Key="GameIcon">M7,7 L17,7 A5,5 0 0 1 17,17 L7,17 A5,5 0 0 1 7,7 M8,10 L8,14 M6,12 L10,12 M15,13 L15,13.2 M17.5,11 L17.5,11.2</Geometry>
     <Geometry x:Key="RefreshIcon">M20,11 A8,8 0 1 0 18,17 M20,5 L20,11 14,11</Geometry>
     <Geometry x:Key="SettingsIcon">M4,7 L11,7 M15,7 L20,7 M13,4.5 L13,9.5 M4,17 L7,17 M11,17 L20,17 M9,14.5 L9,19.5</Geometry>
@@ -63,33 +100,35 @@
     <Style x:Key="Tab" TargetType="RadioButton">
       <Setter Property="Margin" Value="0,0,8,0" />
       <Setter Property="Padding" Value="14,0" />
-      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource NavInk}" />
+      <Setter Property="FontWeight" Value="{DynamicResource NameWeight}" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Back" CornerRadius="6" Padding="{TemplateBinding Padding}" Height="36" Background="Transparent">
+            <Border x:Name="Back" CornerRadius="{DynamicResource R6}" Padding="{TemplateBinding Padding}" Height="36" Background="Transparent">
               <ContentPresenter VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Card}" /></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Line}" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource NavOver}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource NavOn}" /><Setter Property="Foreground" Value="{DynamicResource NavOnInk}" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- a mesma, trocando o que uma lista mostra -->
+    <Style x:Key="ListTab" TargetType="RadioButton" BasedOn="{StaticResource Tab}"><Setter Property="Foreground" Value="{DynamicResource SegInk}" /></Style>
     <!-- uma opção num grupo compacto: as faixas de tempo de Quero jogar, o jeito de ver da Coleção -->
     <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource Tab}">
-      <Setter Property="Margin" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="FontSize" Value="13" />
+      <Setter Property="Margin" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="FontSize" Value="13" /><Setter Property="Foreground" Value="{DynamicResource SegInk}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Back" CornerRadius="6" Padding="10,0" Height="28" Background="Transparent"><ContentPresenter VerticalAlignment="Center" /></Border>
+            <Border x:Name="Back" CornerRadius="{DynamicResource R6}" Padding="10,0" Height="28" Background="Transparent"><ContentPresenter VerticalAlignment="Center" /></Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Card}" /></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Line}" /></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource ToolHover}" /></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource SegOn}" /><Setter Property="Foreground" Value="{DynamicResource SegOnInk}" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -145,13 +184,18 @@
     </Style>
     <!-- Dicas: as que aparecem com o mouse em cima e as do "?" têm a mesma aparência -->
     <ControlTemplate x:Key="BubbleBox" TargetType="ContentControl">
-      <Border MaxWidth="340" CornerRadius="10" Padding="13,10" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" SnapsToDevicePixels="True">
-        <TextBlock Text="{TemplateBinding Content}" FontFamily="{StaticResource Body}" FontSize="13" LineHeight="19" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
+      <Border MaxWidth="340" CornerRadius="{DynamicResource R10}" Padding="13,10" Background="{DynamicResource TipBack}" BorderBrush="{DynamicResource TipLine}" BorderThickness="1" SnapsToDevicePixels="True">
+        <TextBlock Text="{TemplateBinding Content}" FontFamily="{DynamicResource Body}" FontSize="13" LineHeight="19" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
       </Border>
     </ControlTemplate>
     <Style x:Key="Bubble" TargetType="ContentControl"><Setter Property="Template" Value="{StaticResource BubbleBox}" /></Style>
+    <local:TipSize x:Key="TipGrow" />
     <Style TargetType="ToolTip">
       <Setter Property="HasDropShadow" Value="False" />
+      <!-- abre fora da tela ampliada: o tamanho vem do lugar em que ela está, conferido a cada vez que abre -->
+      <Setter Property="LayoutTransform">
+        <Setter.Value><MultiBinding Converter="{StaticResource TipGrow}"><Binding Path="PlacementTarget" RelativeSource="{RelativeSource Self}" /><Binding Path="IsOpen" RelativeSource="{RelativeSource Self}" /></MultiBinding></Setter.Value>
+      </Setter>
       <Setter Property="Template">
         <Setter.Value><ControlTemplate TargetType="ToolTip"><ContentControl Content="{TemplateBinding Content}" Template="{StaticResource BubbleBox}" /></ControlTemplate></Setter.Value>
       </Setter>
@@ -169,7 +213,7 @@
           <ControlTemplate TargetType="local:HelpTip">
             <Border Background="Transparent" Padding="5">
               <Border x:Name="Circle" Width="16" Height="16" CornerRadius="8" BorderThickness="1.4" BorderBrush="{TemplateBinding Foreground}">
-                <TextBlock x:Name="Mark" Text="?" FontFamily="{StaticResource Body}" FontSize="10.5" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock x:Name="Mark" Text="?" FontFamily="{DynamicResource Body}" FontSize="10.5" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
             </Border>
             <ControlTemplate.Triggers>
@@ -187,12 +231,12 @@
       <Setter Property="MinWidth" Value="0" />
       <Setter Property="Margin" Value="0,0,6,0" />
       <Setter Property="FontSize" Value="13" />
-      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="Foreground" Value="{DynamicResource SegInk}" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Back" MinHeight="36" CornerRadius="9" BorderThickness="2" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Panel}">
+            <Border x:Name="Back" MinHeight="36" CornerRadius="{DynamicResource R9}" BorderThickness="2" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Panel}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
@@ -215,8 +259,9 @@
     </Style>
     <Style x:Key="Section" TargetType="TextBlock">
       <Setter Property="FontSize" Value="16" />
-      <Setter Property="FontFamily" Value="{StaticResource Display}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontFamily" Value="{DynamicResource Display}" />
+      <Setter Property="FontWeight" Value="{DynamicResource SectionWeight}" />
+      <Setter Property="Foreground" Value="{DynamicResource HeadInk}" />
       <Setter Property="Margin" Value="8,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>

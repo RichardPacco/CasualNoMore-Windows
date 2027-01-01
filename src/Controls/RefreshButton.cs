@@ -28,7 +28,7 @@ public sealed class RefreshButton : Button
         var glyph = new Glyph { StrokeThickness = 1.6, Width = 14, Height = 14, RenderTransformOrigin = new(0.5, 0.5), RenderTransform = _angle };
         glyph.SetResourceReference(StyleProperty, "Icon");
         glyph.SetResourceReference(Glyph.DataProperty, "RefreshIcon");
-        glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
+        glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ToolGlyph");
         Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, _text } };
         _hold.Tick += (_, _) => { _hold.Stop(); if (!_wanted) Set(false); };
         Set(false);

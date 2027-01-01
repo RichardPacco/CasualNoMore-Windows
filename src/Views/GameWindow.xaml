@@ -1,6 +1,6 @@
 <Window x:Class="CasualNoMore.GameWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Icon="/CasualNoMore;component/Assets/app.ico" Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}"
-        FontFamily="{StaticResource Body}" FontSize="14" ShowInTaskbar="False"
+        FontFamily="{DynamicResource Body}" FontSize="14" ShowInTaskbar="False"
         Title="{DynamicResource T_chooseGame}" Width="640" Height="640" MinWidth="460" MinHeight="420" WindowStartupLocation="CenterOwner">
   <DockPanel Margin="20">
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">

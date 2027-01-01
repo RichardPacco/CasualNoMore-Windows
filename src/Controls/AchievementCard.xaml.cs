@@ -11,6 +11,8 @@ public partial class AchievementCard : UserControl
 
     public static readonly DependencyProperty DescriptionHeightProperty = Register(nameof(DescriptionHeight), double.PositiveInfinity);
 
+    public static readonly DependencyProperty StripeProperty = DependencyProperty.Register(nameof(Stripe), typeof(int), typeof(AchievementCard));
+
     static DependencyProperty Register(string name, double value) =>
         DependencyProperty.Register(name, typeof(double), typeof(AchievementCard), new PropertyMetadata(value));
 
@@ -20,6 +22,9 @@ public partial class AchievementCard : UserControl
     /// <summary>Altura máxima da descrição; o que não couber fica na dica do mouse.</summary>
     public double DescriptionHeight { get => (double)GetValue(DescriptionHeightProperty); set => SetValue(DescriptionHeightProperty, value); }
 
+    /// <summary>0 ou 1, conforme a linha: no tema do site, elas mudam de cor.</summary>
+    public int Stripe { get => (int)GetValue(StripeProperty); set => SetValue(StripeProperty, value); }
+
     public AchievementCard() => InitializeComponent();
 
     /// <summary>Estreito: porcentagens embaixo do texto e alfinete embaixo do ícone, para o texto não ficar espremido.</summary>
@@ -27,6 +32,7 @@ public partial class AchievementCard : UserControl
     {
         // Pelo espaço disponível: a largura final já vem empurrada pelo conteúdo.
         SetNarrow(available.Width < 320);
+        SiteRate.Width = available.Width is > 620 and < double.PositiveInfinity ? 170 : 104; // com lugar, a barra da taxa cresce
         return base.MeasureOverride(available);
     }
 

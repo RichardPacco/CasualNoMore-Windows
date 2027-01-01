@@ -11,30 +11,30 @@ public partial class SettingsWindow : Window
 {
     readonly Settings _settings;
     readonly UnlockSound _sound;
-    readonly List<Tile> _tiles;
+    readonly List<Tile> _tiles, _siteTiles;
     bool _filling;
 
     public bool LogoutRequested { get; private set; }
     public bool ResetRequested { get; private set; }
 
-    /// <summary>Miniatura de um fundo.</summary>
-    public sealed class Tile(string id) : Observable
+    /// <summary>Miniatura de um fundo, do tema do app ou do tema do site.</summary>
+    public sealed class Tile(string id, bool site = false) : Observable
     {
         public string Id => id;
         public string Label => Lang.T("bg_" + id);
         public string? Tip => id == "windows" ? Lang.T("windowsTip") : null;
-        public Brush Back { get; } = id == "windows" ? Split() : Theme.Brush(Surface(id).Bg);
-        public Brush Card { get; } = Theme.Brush(Surface(id).Card);
-        public Brush Line { get; } = Theme.Brush(Surface(id).Line);
+        public Brush Back { get; } = id == "windows" ? Split(site) : Theme.Brush(Surface(id, site).Bg);
+        public Brush Card { get; } = Theme.Brush(Surface(id, site).Card);
+        public Brush Line { get; } = Theme.Brush(Surface(id, site).Line);
         public Brush Dot { get; private set; } = Brushes.Transparent;
         public bool Selected { get; private set; }
 
-        static Palette.Surface Surface(string id) => Palette.Resolve(id, false);
+        static Palette.Surface Surface(string id, bool site) => site ? Palette.ResolveSite(id, false) : Palette.Resolve(id, false);
 
         /// <summary>Metade escura, metade clara.</summary>
-        static Brush Split()
+        static Brush Split(bool site)
         {
-            var (dark, light) = (Theme.Color(Surface("black").Bg), Theme.Color(Surface("light").Bg));
+            var (dark, light) = (Theme.Color(Surface("windows", site).Bg), Theme.Color(Surface("light", site).Bg));
             var brush = new LinearGradientBrush([new(dark, 0), new(dark, 0.5), new(light, 0.5), new(light, 1)], new(0, 0), new(1, 1));
             brush.Freeze();
             return brush;
@@ -43,7 +43,7 @@ public partial class SettingsWindow : Window
         public void Update(string accent, string background)
         {
             // a cor de destaque como ela fica neste fundo (no claro ela escurece)
-            Dot = Theme.Brush(Palette.Accent(accent, Surface(id).Light));
+            Dot = Theme.Brush(site ? Palette.BuildSite(Surface(id, true))["Accent"] : Palette.Accent(accent, Surface(id, false).Light));
             Selected = background == id;
             Raise("");
         }
@@ -58,6 +58,7 @@ public partial class SettingsWindow : Window
         MaxHeight = SystemParameters.WorkArea.Height;
         Languages.Settings = settings;
         Tiles.ItemsSource = _tiles = Palette.Backgrounds.Select(b => b.Id).Prepend(Palette.DefaultBackground).Select(id => new Tile(id)).ToList();
+        SiteTiles.ItemsSource = _siteTiles = Palette.SiteBackgrounds.Select(b => b.Id).Prepend(Palette.DefaultBackground).Select(id => new Tile(id, site: true)).ToList();
         ShowScheme();
         ShowIntervals();
         TraySwitch.IsChecked = settings.Data.ToTray;
@@ -89,6 +90,9 @@ public partial class SettingsWindow : Window
         _filling = true;
         var (accent, background) = (_settings.Data.Accent, _settings.Data.Background);
         var light = Theme.IsLight;
+        var site = _settings.Data.Skin == Skin.Site;
+        (SkinApp.IsChecked, SkinSite.IsChecked) = (!site, site);
+        (AppColors.Visibility, SiteColors.Visibility) = site ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
         White.IsChecked = accent == "white";
         White.Background = Theme.Brush(Palette.Accent("white", light));
         System.Windows.Automation.AutomationProperties.SetName(White, Lang.T(light ? "accentBlack" : "accentWhite"));
@@ -98,18 +102,25 @@ public partial class SettingsWindow : Window
         HueBar.Background = new LinearGradientBrush(new GradientStopCollection(stops), 0);
         AccentName.Text = Lang.T(accent != "white" ? "accentCustom" : light ? "accentBlack" : "accentWhite");
         foreach (var tile in _tiles) tile.Update(accent, background);
+        foreach (var tile in _siteTiles) tile.Update(accent, _settings.Data.SiteBackground);
         RestoreColors.Visibility = accent == Palette.DefaultAccent && background == Palette.DefaultBackground
             ? Visibility.Hidden : Visibility.Visible;
         _filling = false;
     }
 
-    internal void Pick(string? accent = null, string? background = null)
+    internal void Pick(string? accent = null, string? background = null, string? skin = null, string? siteBackground = null)
     {
+        _settings.Data.Skin = skin ?? _settings.Data.Skin;
+        _settings.Data.SiteBackground = siteBackground ?? _settings.Data.SiteBackground;
         _settings.Data.Accent = accent ?? _settings.Data.Accent;
         _settings.Data.Background = background ?? _settings.Data.Background;
         Theme.Sync();
         ShowScheme();
     }
+
+    void SkinApp_Click(object sender, RoutedEventArgs e) => Pick(skin: Skin.App);
+    void SkinSite_Click(object sender, RoutedEventArgs e) => Pick(skin: Skin.Site);
+    void SiteTile_Click(object sender, RoutedEventArgs e) => Pick(siteBackground: ((Tile)((FrameworkElement)sender).DataContext).Id);
 
     void White_Click(object sender, RoutedEventArgs e) => Pick(accent: "white");
 

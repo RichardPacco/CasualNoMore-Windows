@@ -26,7 +26,7 @@ public sealed class HelpTip : Button
     /// <summary>Os testes abrem as dicas sem que elas apareçam na tela da pessoa.</summary>
     internal static bool Invisible;
 
-    readonly Popup _popup = new() { AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Bottom, HorizontalOffset = -14, VerticalOffset = 2 };
+    readonly Popup _popup = new() { AllowsTransparency = true, StaysOpen = true, Placement = PlacementMode.Bottom, VerticalOffset = 2 };
     readonly DispatcherTimer _wait = new() { Interval = TimeSpan.FromMilliseconds(200) };
     Window? _window; // enquanto está aberta
 
@@ -50,7 +50,7 @@ public sealed class HelpTip : Button
     /// <summary>O balão, com a mesma aparência das outras dicas.</summary>
     internal FrameworkElement Bubble()
     {
-        var bubble = new ContentControl { Content = Text, Focusable = false, IsTabStop = false, Opacity = Invisible ? 0 : 1 };
+        var bubble = new ContentControl { Content = Text, Focusable = false, IsTabStop = false, Opacity = Invisible ? 0 : 1, LayoutTransform = TipSize.Of(this) };
         bubble.SetResourceReference(StyleProperty, "Bubble");
         bubble.MouseLeftButtonDown += (_, e) => { Close(); e.Handled = true; };
         return bubble;
@@ -62,6 +62,7 @@ public sealed class HelpTip : Button
         if (IsOpen || !IsVisible) return;
         _popup.PopupAnimation = SystemParameters.ClientAreaAnimation ? PopupAnimation.Fade : PopupAnimation.None;
         _popup.Child = Bubble();
+        _popup.HorizontalOffset = -14 * TipSize.GetScale(this);
         _popup.IsOpen = true;
         _window = Window.GetWindow(this);
         if (_window == null) return;

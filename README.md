@@ -119,9 +119,14 @@ Em **Configurações**, escolha um arquivo WAV, MP3 ou OGG para tocar quando sai
 
 O som toca por até 30 segundos. O app guarda uma cópia, então dá para mover ou apagar o arquivo original. **Som**, no rodapé, liga e desliga. OGG do tipo Opus não funciona.
 
-## Cores
+## Tema e cores
 
-Em **Configurações**, que abre de qualquer aba, com as mesmas opções do app mobile: 8 fundos e qualquer cor de destaque. O fundo **Windows**, que é o padrão, acompanha o sistema, inclusive com o app aberto: Preto no modo escuro e Claro no modo claro.
+Em **Configurações**, que abre de qualquer aba, há dois temas. A troca vale na hora, e as abas e o que cada uma mostra são os mesmos nos dois.
+
+- **CasualNoMore:** o padrão, com as mesmas opções do app mobile: 8 fundos e qualquer cor de destaque.
+- **RetroAchievements:** inspirado no site, com títulos azuis, links dourados, a letra Verdana, moldura dourada nas conquistas desbloqueadas e a barra com a taxa em hardcore e em softcore. Tem três fundos, **Escuro**, **Preto** e **Claro**. Não usa a cor de destaque nem as cores por raridade.
+
+Cada tema lembra o seu fundo. O fundo **Windows**, que é o padrão nos dois, acompanha o sistema, inclusive com o app aberto.
 
 ## Minimizar para a bandeja
 
@@ -187,7 +192,7 @@ src/
   ViewModels/   o que as telas mostram
   Views/        janelas e as telas Jogando, Coleção, Quero jogar, Mural e perfil
   Controls/     cartão de conquista, comentários, set masterizado, barra de tamanho e dicas
-  Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
+  Appearance/   cores (Palette), letra, cantos e bordas de cada tema (Skin), a troca (Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
 tests/          testes com um site falso, sem internet e sem os seus dados
 docs/           planejamento, descrição da próxima release, licenças de terceiros e as imagens deste README

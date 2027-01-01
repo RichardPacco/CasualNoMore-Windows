@@ -7,27 +7,27 @@
       <Setter Property="Padding" Value="0" />
     </Style>
   </UserControl.Resources>
-  <Border CornerRadius="12" Background="{DynamicResource Panel}" Padding="14,14,4,14">
+  <Border Style="{StaticResource Box}" Padding="14,14,4,14">
     <DockPanel>
-      <DockPanel DockPanel.Dock="Top" LastChildFill="False" MinHeight="32" Margin="0,0,10,0">
-        <Path Style="{StaticResource Icon}" Data="{StaticResource CommentIcon}" Stroke="{DynamicResource Accent}" />
+      <Border DockPanel.Dock="Top" Style="{StaticResource HeadRow}" Margin="{DynamicResource ListHead}"><DockPanel LastChildFill="False" MinHeight="32" Margin="{DynamicResource ListHeadRest}">
+        <Path Style="{StaticResource Icon}" Data="{StaticResource CommentIcon}" Stroke="{DynamicResource BoxGlyph}" />
         <TextBlock Text="{DynamicResource T_comments}" Style="{StaticResource Section}" />
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="{DynamicResource T_closeComments}"
                 AutomationProperties.Name="{DynamicResource T_closeComments}">
-          <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Soft}" Width="12" Height="12" StrokeThickness="1.6" />
+          <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource LinkInk}" Width="12" Height="12" StrokeThickness="1.6" />
         </Button>
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Reload_Click" ToolTip="{DynamicResource T_reloadComments}"
                 AutomationProperties.Name="{DynamicResource T_reloadComments}">
-          <Path Style="{StaticResource Icon}" Data="{StaticResource RefreshIcon}" Stroke="{DynamicResource Soft}" Width="15" Height="15" StrokeThickness="1.6" />
+          <Path Style="{StaticResource Icon}" Data="{StaticResource RefreshIcon}" Stroke="{DynamicResource LinkInk}" Width="15" Height="15" StrokeThickness="1.6" />
         </Button>
-      </DockPanel>
+      </DockPanel></Border>
       <!-- Conquista escolhida -->
       <DockPanel DockPanel.Dock="Top" Margin="0,10,10,10">
-        <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource Card}" VerticalAlignment="Top" Margin="0,0,12,0">
-          <Border CornerRadius="10" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Selected.Badge.Source}" /></Border.Background></Border>
+        <Border Width="44" Height="44" CornerRadius="{DynamicResource R10}" Background="{DynamicResource Card}" VerticalAlignment="Top" Margin="0,0,12,0">
+          <Border CornerRadius="{DynamicResource R10}" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Selected.Badge.Source}" /></Border.Background></Border>
         </Border>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="{Binding Selected.Title}" FontFamily="{StaticResource Display}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Selected.Title}" FontFamily="{DynamicResource Display}" FontSize="17" FontWeight="{DynamicResource HeadWeight}" Foreground="{DynamicResource TitleInk}" TextWrapping="Wrap" />
           <TextBlock Text="{Binding CountText}" FontSize="13" Foreground="{DynamicResource Dim}" />
         </StackPanel>
       </DockPanel>
@@ -35,11 +35,11 @@
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,10,0"
                   Visibility="{Binding HasPages, Converter={StaticResource Show}}">
         <Button Style="{StaticResource IconButton}" Click="Back_Click" IsEnabled="{Binding CanGoBack, Mode=OneWay}" AutomationProperties.Name="{DynamicResource T_previousPage}" ToolTip="{DynamicResource T_previousPage}">
-          <Path Style="{StaticResource Icon}" Data="M15,5 L8,12 15,19" Stroke="{DynamicResource Ink}" Height="13" Width="8" />
+          <Path Style="{StaticResource Icon}" Data="M15,5 L8,12 15,19" Stroke="{DynamicResource ToolInk}" Height="13" Width="8" />
         </Button>
         <TextBlock Text="{Binding PageText}" FontSize="13" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" TextAlignment="Center" MinWidth="110" />
         <Button Style="{StaticResource IconButton}" Click="Forward_Click" IsEnabled="{Binding CanGoForward, Mode=OneWay}" AutomationProperties.Name="{DynamicResource T_nextPage}" ToolTip="{DynamicResource T_nextPage}">
-          <Path Style="{StaticResource Icon}" Data="M9,5 L16,12 9,19" Stroke="{DynamicResource Ink}" Height="13" Width="8" />
+          <Path Style="{StaticResource Icon}" Data="M9,5 L16,12 9,19" Stroke="{DynamicResource ToolInk}" Height="13" Width="8" />
         </Button>
       </StackPanel>
       <TextBlock DockPanel.Dock="Top" Text="{Binding Hint}" Style="{StaticResource Hint}" Margin="0,16,10,8" AutomationProperties.LiveSetting="Polite" />
@@ -50,11 +50,11 @@
             <DataTemplate>
               <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,12">
                 <DockPanel>
-                  <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource Card}" VerticalAlignment="Top" Margin="0,0,12,0">
-                    <Border CornerRadius="17"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border>
+                  <Border Width="34" Height="34" CornerRadius="{DynamicResource Face17}" Background="{DynamicResource Card}" VerticalAlignment="Top" Margin="0,0,12,0">
+                    <Border CornerRadius="{DynamicResource Face17}"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border>
                   </Border>
                   <StackPanel>
-                    <TextBlock Text="{Binding User}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding User}" FontWeight="{DynamicResource NameWeight}" Foreground="{DynamicResource TitleInk}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Date}" FontSize="12" Foreground="{DynamicResource Dim}" />
                     <TextBlock Text="{Binding Text}" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" LineHeight="20" Margin="0,5,0,0" />
                   </StackPanel>

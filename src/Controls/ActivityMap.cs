@@ -25,7 +25,7 @@ public sealed class ActivityMap : FrameworkElement
 
     public ActivityMap()
     {
-        SetResourceReference(AccentProperty, "Accent");
+        SetResourceReference(AccentProperty, "Heat");
         SetResourceReference(EmptyProperty, "Hover"); // a "Card" quase some no fundo preto
         SetResourceReference(LabelProperty, "Dim");
     }

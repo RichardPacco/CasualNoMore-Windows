@@ -15,11 +15,14 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
     public bool Unlocked => Model.Unlocked;
     public AchievementType Type => Model.Type;
     public string Points => $"{Model.Points} pts";
+    /// <summary>Os pontos logo depois do título, como no site.</summary>
+    public string PointsShort => $" ({Model.Points})";
     public string Status { get; private set; } = "";
     public string Rarity { get; private set; } = "";
     public string RarityHardcore { get; private set; } = "";
     /// <summary>A mesma taxa de <see cref="Rarity"/>, em número.</summary>
     public double Percent { get; private set; }
+    public double PercentHardcore { get; private set; }
     public RarityTier Tier { get; private set; }
     public bool Missable => Model.Type == AchievementType.Missable && !Model.Unlocked;
     public bool CanPin => IsPinned || !Model.Unlocked;
@@ -58,12 +61,12 @@ public sealed class AchievementItem(int id, ImageCache cache) : Observable
         // Raridade como no site: todos os desbloqueios ÷ total de jogadores.
         var percent = Percent = Share(Math.Max(model.NumAwarded, model.NumAwardedHardcore), players);
         Rarity = Format(percent);
-        RarityHardcore = Format(Share(model.NumAwardedHardcore, players));
+        RarityHardcore = Format(PercentHardcore = Share(model.NumAwardedHardcore, players));
         Tier = TierOf(percent);
         Status = model.EarnedHardcore is { } at
             ? Lang.T("unlockedAt", at.ToLocalTime())
             : Lang.T(model.Earned != null ? "softcoreOnly" : "locked");
-        foreach (var name in new[] { nameof(Title), nameof(Description), nameof(Unlocked), nameof(Type), nameof(Points),
+        foreach (var name in new[] { nameof(Title), nameof(Description), nameof(Unlocked), nameof(Type), nameof(Points), nameof(PointsShort), nameof(Percent), nameof(PercentHardcore),
                      nameof(Status), nameof(Rarity), nameof(RarityHardcore), nameof(Tier), nameof(Missable),
                      nameof(CanPin), nameof(PinLabel) }) Raise(name);
     }

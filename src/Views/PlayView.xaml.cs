@@ -61,7 +61,7 @@ public partial class PlayView : UserControl
         play.Changed += Refresh;
         play.Unlocked += Celebrate;
         play.Art.PropertyChanged += Art_Changed;
-        Theme.Changed += Refresh;
+        Theme.Changed += Restyle;
         _momentTimer.Tick += (_, _) => NextMoment();
         _size.LayoutTransform = new ScaleTransform(1.4, 1.4); // como os outros controles deste painel
         _size.Picked += Resize;
@@ -76,7 +76,16 @@ public partial class PlayView : UserControl
         _play.Changed -= Refresh;
         _play.Unlocked -= Celebrate;
         _play.Art.PropertyChanged -= Art_Changed;
-        Theme.Changed -= Refresh;
+        Theme.Changed -= Restyle;
+    }
+
+    /// <summary>A letra, os cantos e as bordas podem ter mudado: tudo é medido de novo.</summary>
+    void Restyle()
+    {
+        Arrange();
+        Refresh();
+        Rest.Restyle();
+        Refit(all: true);
     }
 
     static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
@@ -149,6 +158,8 @@ public partial class PlayView : UserControl
         var zoom = Math.Min(size, most);
         _fits = (int)(Options.Zoom * most / size);
         (Zoom.ScaleX, Zoom.ScaleY) = (zoom, zoom);
+        TipSize.SetScale(Stage, Math.Min(Options.Zoom, _fits) / 100.0);
+        TipSize.SetScale(Drawer, 1); // as opções não mudam de tamanho
         (Stage.Width, Stage.Height) = (w / zoom, h / zoom);
         OverZoom.ScaleX = OverZoom.ScaleY = _page / zoom;
         MomentZoom.ScaleX = MomentZoom.ScaleY = RestZoom.ScaleX = RestZoom.ScaleY = 1 / zoom; // a tela do set se mede pelo espaço que tem
@@ -159,7 +170,7 @@ public partial class PlayView : UserControl
 
         var small = Form == Shape.Small;
         Body.Margin = new(small ? 0 : 28);
-        foreach (var border in new[] { FocusArea, ArtBack, ArtShade }) border.CornerRadius = new(small ? 0 : 24);
+        foreach (var border in new[] { FocusArea, ArtBack, ArtShade }) border.CornerRadius = new(small ? 0 : Skin.Now.IsSite ? 8 : 24);
         WarnBar.Padding = small ? new(30, 10, 30, 10) : new(44, 20, 44, 20);
 
         var stacked = Form == Shape.Tall;
@@ -180,7 +191,7 @@ public partial class PlayView : UserControl
         var (height, size, side, gap) = small ? (46, 19, 18, 10) : _talk ? (52, 21, 22, 14) : (64, 24, 28, 16);
         foreach (var button in WarnButtons.Children.OfType<Button>()) (button.Height, button.FontSize, button.Padding, button.Margin) = (height, size, new(side, 0, side, 0), new(0, 0, gap, 0));
         foreach (var button in new[] { SkipButton, UndoButton }) (button.Height, button.FontSize, button.Padding) = (height, size, new(side, 0, side, 0));
-        FocusTop.MinHeight = small ? 0 : height;
+        FocusLine.MinHeight = small ? 0 : height;
         FocusLabel.FontSize = small ? 21 : _talk ? 25 : 28;
         FocusTurn.FontSize = small ? 18 : 22;
         WarnButtons.Margin = new(0, small ? 12 : _talk ? 16 : 24, 0, 0);
@@ -260,7 +271,7 @@ public partial class PlayView : UserControl
 
         CommentsTitle.Text = _now || about == null ? Lang.T("comments") : Lang.T("commentsOf", about.Title); // sem a conquista à vista, diz de qual são
         QueueTitle.Text = Lang.T(warn ? "otherMissables" : "upcoming");
-        QueueTitle.SetResourceReference(ForegroundProperty, warn ? "Danger" : "Ink");
+        QueueTitle.SetResourceReference(ForegroundProperty, warn ? "Danger" : "HeadInk");
         SkippedButton.Visibility = Show(_play.SkippedCount > 0 && !warn);
         SkippedText.Text = Lang.T("skipped", _play.SkippedCount);
         QueueHelp.Text = Lang.T(_play.HasTimes && Options.Order == PlayOrder.ByTime ? "upcomingHelp" : "upcomingHelpPlain");
@@ -297,7 +308,7 @@ public partial class PlayView : UserControl
         var (won, chosen) = (_held != null, _held == null && _play.IsChosen);
         FocusTop.Visibility = Show(won || !small && !warn);
         FocusLabel.Text = _held?.Heading ?? Lang.T(chosen ? "tryingNow" : "nearby");
-        FocusLabel.SetResourceReference(ForegroundProperty, won || chosen ? "Gold" : "Ink");
+        FocusLabel.SetResourceReference(ForegroundProperty, won || chosen ? "Gold" : "HeadInk");
         (FocusTurn.Text, FocusTurn.Visibility) = (_held?.Turn ?? "", Show(_held is { Turn: not "" }));
         FocusGlyph.Data = (Geometry)FindResource(won ? "TrophyIcon" : chosen ? "PinIcon" : "FlagIcon");
         FocusGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, won || chosen ? "Gold" : "Soft");
@@ -305,7 +316,16 @@ public partial class PlayView : UserControl
         UndoButton.Visibility = Show(_play.CanUndo && !won);
         MissableChip.Visibility = Show(focus.Missable);
         Chips.Visibility = Show(!(small && warn)); // o aviso já diz o principal
-        RateText.Text = small ? focus.Rarity : Lang.T("unlockRate", focus.Rarity);
+        Badge.Style = (Style)FindResource(focus.Unlocked ? "Won" : "Rare");
+        // no tema do site, a barra e as duas taxas; os pontos já estão ao lado do título
+        var site = Skin.Now.IsSite;
+        RateChip.Padding = site ? new(0) : new(15, 7, 15, 7);
+        if (site) RateChip.Background = null; else RateChip.ClearValue(Border.BackgroundProperty);
+        FocusRate.Width = small ? 190 : 420; // pequena, a taxa cabe ao lado da barra
+        RateChip.VerticalAlignment = site ? VerticalAlignment.Center : VerticalAlignment.Stretch;
+        PointsChip.Visibility = Show(!site || won);
+        if (site) Fill(RateText, $"{focus.Rarity} {{0}}{(small ? "" : Lang.T("unlockRate", ""))}", ($"({focus.RarityHardcore})", "Ink"));
+        else RateText.Text = small ? focus.Rarity : Lang.T("unlockRate", focus.Rarity);
         RateText.SetResourceReference(ForegroundProperty, "Rarity" + focus.Tier);
         PointsText.Text = won && focus.Unlocked ? Lang.T("pointsWon", focus.Model.Points) : Lang.T(focus.Model.Points == 1 ? "point" : "points", focus.Model.Points);
 
@@ -317,7 +337,7 @@ public partial class PlayView : UserControl
             // só com o tempo da pessoa dá para dizer onde ela está
             Fill(TimingText, Lang.T(_play.Played > TimeSpan.Zero && !small ? "timing" : "timingAlone"), (PlayViewModel.Span(typical), focus.Missable ? "Danger" : "Ink"), (PlayViewModel.Span(_play.Played), "Ink"));
             Track.Visibility = Show(!small && _play.Played > TimeSpan.Zero);
-            TypicalMark.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, focus.Missable ? "Danger" : "Accent");
+            TypicalMark.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, focus.Missable ? "Danger" : "PlayedMark");
             PlaceMark();
             var minutes = (int)Math.Round((typical - _play.Played).TotalMinutes);
             WarnText.Text = small ? "" : minutes >= 2 ? Lang.T("warnSoon", PlayViewModel.Span(TimeSpan.FromMinutes(minutes))) : Lang.T("warnNow");
@@ -390,7 +410,7 @@ public partial class PlayView : UserControl
         DoneText.Text = $"{game?.NumUnlocked ?? 0}";
         TotalText.Text = Lang.T("ofTotal", game?.Achievements.Count ?? 0);
         PercentText.Text = _model.PercentText;
-        GameBar.SetResourceReference(Border.BackgroundProperty, _model.Mastered ? "Gold" : "Accent");
+        GameBar.SetResourceReference(Border.BackgroundProperty, _model.Mastered ? "BarWon" : "BarFill");
         PlaceBar();
     }
 
@@ -412,7 +432,7 @@ public partial class PlayView : UserControl
         foreach (var by in new[] { 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35 })
         {
             (Badge.Width, Badge.Height) = (badge * by, badge * by);
-            (Badge.CornerRadius, BadgeInner.CornerRadius, Badge.BorderThickness) = (new(badge * by * 0.16), new(badge * by * 0.13), new(Math.Max(3, badge * by / 34)));
+            (Badge.CornerRadius, BadgeInner.CornerRadius, Badge.BorderThickness) = (Skin.Corner(badge * by, 0.16), Skin.Corner(badge * by, 0.13), new(Math.Max(3, badge * by / 34)));
             (FocusTitle.FontSize, FocusTitle.LineHeight, FocusText.FontSize) = (title * by, title * by * 1.1, text * Math.Max(by, _talk ? 0.7 : 0.55));
             foreach (var one in new[] { RateText, PointsText }.Concat(((StackPanel)MissableChip.Child).Children.OfType<TextBlock>())) one.FontSize = chip * Math.Max(by, 0.7);
             TimingText.FontSize = Form == Shape.Small ? timing : timing * Math.Max(by, 0.8);
@@ -722,7 +742,7 @@ public partial class PlayView : UserControl
         // escura em qualquer tema: a ideia é a tela sumir do canto do olho
         Dimmer.Visibility = Show(Options.Dim);
         Over.Resources.Clear();
-        if (Options.Dim && Theme.IsLight) foreach (var (name, color) in Palette.Build(Palette.Resolve("black", false), _settings.Data.Accent)) Over.Resources[name] = Theme.Brush(color);
+        if (Options.Dim && Theme.IsLight) foreach (var (name, color) in Theme.Dark()) Over.Resources[name] = Theme.Brush(color);
         var small = Form == Shape.Small;
         (OverIdle.FontSize, OverTitle.FontSize, OverText.FontSize, OverHint.FontSize) = small ? (19, 44, 21, 17) : (30, 88, 36, 28);
         OverHint.MaxWidth = small ? 330 : 560;
@@ -743,7 +763,7 @@ public partial class PlayView : UserControl
         OverBadges.Children.Clear();
         foreach (var item in session.Unlocks.AsEnumerable().Reverse().Select(a => _model.Find(a.Id)).OfType<AchievementItem>().Take(small ? 4 : 8))
         {
-            var badge = new Border { Style = (Style)FindResource("Rare"), Tag = item.Tier, Width = small ? 54 : 112, Height = small ? 54 : 112, CornerRadius = new(small ? 9 : 18), BorderThickness = new(small ? 2 : 4), Margin = new(0, 0, small ? 10 : 22, 0), Child = new Border { CornerRadius = new(small ? 7 : 14), Background = MasteryScene.Picture(item.Badge) } };
+            var badge = new Border { Style = (Style)FindResource("Won"), Tag = item.Tier, Width = small ? 54 : 112, Height = small ? 54 : 112, CornerRadius = new(Skin.Now.IsSite ? 2 : small ? 9 : 18), BorderThickness = new(small ? 2 : 4), Margin = new(0, 0, small ? 10 : 22, 0), Child = new Border { CornerRadius = new(Skin.Now.IsSite ? 2 : small ? 7 : 14), Background = MasteryScene.Picture(item.Badge) } };
             AutomationProperties.SetName(badge, item.Title);
             OverBadges.Children.Add(badge);
         }

@@ -1,29 +1,28 @@
 <UserControl x:Class="CasualNoMore.CollectionView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CasualNoMore">
   <UserControl.Resources>
-    <SolidColorBrush x:Key="Trophy" Color="#F5B120" />
-    <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Display}" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontFamily" Value="{DynamicResource Display}" /><Setter Property="FontWeight" Value="{DynamicResource HeadWeight}" /><Setter Property="Foreground" Value="{DynamicResource HeadInk}" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
     <Style x:Key="Small" TargetType="TextBlock"><Setter Property="FontSize" Value="13" /><Setter Property="Foreground" Value="{DynamicResource Dim}" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
     <!-- some quando não há o que dizer -->
     <Style x:Key="Optional" TargetType="TextBlock" BasedOn="{StaticResource Small}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style>
 
     <DataTemplate x:Key="Picture">
-      <Border CornerRadius="8" Background="{DynamicResource Card}"><Border CornerRadius="8" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" Stretch="UniformToFill" /></Border.Background></Border></Border>
+      <Border CornerRadius="{DynamicResource Picture8}" Background="{DynamicResource Card}"><Border CornerRadius="{DynamicResource Picture8}" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" Stretch="UniformToFill" /></Border.Background></Border></Border>
     </DataTemplate>
     <!-- o ícone com a situação em volta: dourado, masterizado; cinza, zerado; uma barra embaixo, em andamento -->
     <DataTemplate x:Key="Framed">
       <Grid Width="60" Height="60">
-        <Border x:Name="Ring" CornerRadius="13" BorderThickness="3" BorderBrush="{StaticResource Trophy}" Padding="3">
+        <Border x:Name="Ring" CornerRadius="{DynamicResource Ring}" BorderThickness="{DynamicResource DoneEdge}" BorderBrush="{DynamicResource Trophy}" Padding="{DynamicResource DonePad}">
           <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Picture}" />
         </Border>
-        <Border x:Name="Bar" Height="5" CornerRadius="2.5" Background="{DynamicResource Line}" VerticalAlignment="Bottom" Margin="6,0" Visibility="Collapsed">
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Done}" /><ColumnDefinition Width="{Binding Rest}" /></Grid.ColumnDefinitions><Border CornerRadius="2.5" Background="{DynamicResource Accent}" /></Grid>
+        <Border x:Name="Bar" Height="5" CornerRadius="2.5" Background="{DynamicResource BarTrack}" VerticalAlignment="Bottom" Margin="{DynamicResource PlayingBar}" Visibility="Collapsed">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Done}" /><ColumnDefinition Width="{Binding Rest}" /></Grid.ColumnDefinitions><Border CornerRadius="2.5" Background="{DynamicResource BarFill}" /></Grid>
         </Border>
       </Grid>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Standing}" Value="Beaten"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Dim}" /><Setter TargetName="Ring" Property="BorderThickness" Value="2" /><Setter TargetName="Ring" Property="Padding" Value="4" /></DataTrigger>
+        <DataTrigger Binding="{Binding Standing}" Value="Beaten"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Beaten}" /><Setter TargetName="Ring" Property="BorderThickness" Value="2" /><Setter TargetName="Ring" Property="Padding" Value="{DynamicResource BeatenPad}" /></DataTrigger>
         <DataTrigger Binding="{Binding Standing}" Value="Playing">
-          <Setter TargetName="Ring" Property="BorderThickness" Value="0" /><Setter TargetName="Ring" Property="Padding" Value="6,3,6,9" /><Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+          <Setter TargetName="Ring" Property="BorderThickness" Value="0" /><Setter TargetName="Ring" Property="Padding" Value="{DynamicResource PlayingPad}" /><Setter TargetName="Bar" Property="Visibility" Value="Visible" />
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -31,19 +30,21 @@
     <!-- o nome, com as marcas do título -->
     <DataTemplate x:Key="Named">
       <WrapPanel>
-        <TextBlock Text="{Binding Name}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,0,10,0" />
-        <Border x:Name="Tag" CornerRadius="6" Padding="8,1" Background="{DynamicResource Line}" Margin="0,1" VerticalAlignment="Center"><TextBlock Text="{Binding Tag}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Soft}" TextWrapping="Wrap" /></Border>
+        <TextBlock Text="{Binding Name}" ToolTip="{Binding Title}" FontWeight="{DynamicResource NameWeight}" FontSize="15" Foreground="{DynamicResource TitleInk}" TextWrapping="Wrap" Margin="0,0,10,0" />
+        <Border x:Name="Tag" CornerRadius="{DynamicResource R6}" Padding="8,1" Background="{DynamicResource TagBack}" Margin="0,1" VerticalAlignment="Center"><TextBlock Text="{Binding Tag}" FontSize="12" FontWeight="{DynamicResource ButtonWeight}" Foreground="{DynamicResource TagInk}" TextWrapping="Wrap" /></Border>
       </WrapPanel>
       <DataTemplate.Triggers><DataTrigger Binding="{Binding Tag}" Value=""><Setter TargetName="Tag" Property="Visibility" Value="Collapsed" /></DataTrigger></DataTemplate.Triggers>
     </DataTemplate>
+    <DataTemplate x:Key="Dot"><local:StatusDot Standing="{Binding Standing}" Width="15" Height="15" Margin="3,0,11,0" /></DataTemplate>
     <DataTemplate x:Key="State">
       <StackPanel Orientation="Horizontal">
-        <Path x:Name="Glyph" Style="{StaticResource Icon}" Data="{StaticResource CrownIcon}" Stroke="{DynamicResource Gold}" Width="14" Height="13" Margin="0,0,8,0" />
-        <TextBlock x:Name="Text" Text="{Binding State}" FontWeight="SemiBold" Foreground="{DynamicResource Gold}" />
+        <ContentControl Content="{Binding}" Style="{StaticResource OnlySite}" Tag="{StaticResource Dot}" VerticalAlignment="Center" />
+        <Grid Style="{StaticResource NotSite}"><Path x:Name="Glyph" Style="{StaticResource Icon}" Data="{StaticResource CrownIcon}" Stroke="{DynamicResource Gold}" Width="14" Height="13" Margin="0,0,8,0" /></Grid>
+        <TextBlock x:Name="Text" Text="{Binding State}" FontWeight="{DynamicResource NameWeight}" Foreground="{DynamicResource Gold}" />
       </StackPanel>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Standing}" Value="Beaten"><Setter TargetName="Glyph" Property="Data" Value="{StaticResource FlagIcon}" /><Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Ink}" /><Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Ink}" /></DataTrigger>
-        <DataTrigger Binding="{Binding Standing}" Value="Playing"><Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" /><Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Soft}" /><Setter TargetName="Text" Property="FontWeight" Value="Medium" /></DataTrigger>
+        <DataTrigger Binding="{Binding Standing}" Value="Beaten"><Setter TargetName="Glyph" Property="Data" Value="{StaticResource FlagIcon}" /><Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource BeatenInk}" /><Setter TargetName="Text" Property="Foreground" Value="{DynamicResource BeatenInk}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Standing}" Value="Playing"><Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" /><Setter TargetName="Text" Property="Foreground" Value="{DynamicResource NoteInk}" /><Setter TargetName="Text" Property="FontWeight" Value="{DynamicResource ButtonWeight}" /></DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
     <!-- quantas conquistas; completo, sem a barra -->
@@ -53,33 +54,40 @@
           <TextBlock Text="{Binding Added}" ToolTip="{DynamicResource T_colAddedTip}" DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource Gold}" Margin="10,0,0,0" />
           <TextBlock Text="{Binding Count}" FontSize="13" Foreground="{DynamicResource Soft}" />
         </DockPanel>
-        <Border x:Name="Bar" Height="6" CornerRadius="3" Background="{DynamicResource Line}" Margin="0,6,0,1">
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Done}" /><ColumnDefinition Width="{Binding Rest}" /></Grid.ColumnDefinitions><Border x:Name="Fill" CornerRadius="3" Background="{DynamicResource Accent}" /></Grid>
+        <Border x:Name="Bar" Height="6" CornerRadius="3" Background="{DynamicResource BarTrack}" Margin="0,6,0,1">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Done}" /><ColumnDefinition Width="{Binding Rest}" /></Grid.ColumnDefinitions><Border x:Name="Fill" CornerRadius="3" Background="{DynamicResource BarFill}" /></Grid>
         </Border>
       </StackPanel>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Standing}" Value="Mastered"><Setter TargetName="Fill" Property="Background" Value="{StaticResource Trophy}" /></DataTrigger>
-        <DataTrigger Binding="{Binding IsWhole}" Value="True"><Setter TargetName="Bar" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding Standing}" Value="Mastered"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource BarDone}" /></DataTrigger>
+        <DataTrigger Binding="{Binding IsWhole}" Value="True"><Setter TargetName="Bar" Property="Visibility" Value="{DynamicResource WholeBar}" /></DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
 
+    <!-- a imagem de uma conquista -->
+    <DataTemplate x:Key="TipBadge">
+      <Border x:Name="Edge" Width="58" Height="58" CornerRadius="4" BorderThickness="2" BorderBrush="Transparent" Padding="2"><Border CornerRadius="2" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border></Border>
+      <DataTemplate.Triggers><DataTrigger Binding="{Binding Unlocked}" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource Trophy}" /></DataTrigger></DataTemplate.Triggers>
+    </DataTemplate>
     <!-- a dica de uma conquista: o título, o que ela pede e, separado, quando saiu -->
-    <Style x:Key="BadgeTip" TargetType="ToolTip">
+    <Style x:Key="BadgeTip" TargetType="ToolTip" BasedOn="{StaticResource {x:Type ToolTip}}">
       <Setter Property="DataContext" Value="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}" />
-      <Setter Property="HasDropShadow" Value="False" />
-      <Setter Property="FontFamily" Value="{StaticResource Body}" />
+      <Setter Property="FontFamily" Value="{DynamicResource Body}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToolTip">
-            <Border MaxWidth="340" CornerRadius="10" Padding="14,11,14,12" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" SnapsToDevicePixels="True">
+            <Border MaxWidth="340" CornerRadius="{DynamicResource R10}" Padding="14,11,14,12" Background="{DynamicResource TipBack}" BorderBrush="{DynamicResource TipLine}" BorderThickness="1" SnapsToDevicePixels="True">
+              <DockPanel>
+              <ContentControl DockPanel.Dock="Left" Content="{Binding}" Style="{StaticResource OnlySite}" Tag="{StaticResource TipBadge}" VerticalAlignment="Top" Margin="0,1,13,0" />
               <StackPanel>
-                <TextBlock Text="{Binding Title}" Style="{StaticResource Head}" FontSize="16" Foreground="{DynamicResource Ink}" />
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Head}" FontSize="16" Foreground="{DynamicResource TitleInk}" />
                 <TextBlock Text="{Binding Description}" Style="{StaticResource Optional}" LineHeight="19" Foreground="{DynamicResource Soft}" Margin="0,4,0,0" />
                 <DockPanel Margin="0,10,0,0">
                   <Path x:Name="Glyph" Style="{StaticResource Icon}" Data="{StaticResource TrophyIcon}" Stroke="{DynamicResource Gold}" Width="13" Height="13" Margin="0,0,7,0" />
-                  <TextBlock x:Name="When" Text="{Binding When}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Gold}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <TextBlock x:Name="When" Text="{Binding When}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WhenInk}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>
               </StackPanel>
+              </DockPanel>
             </Border>
             <ControlTemplate.Triggers>
               <DataTrigger Binding="{Binding Unlocked}" Value="False"><Setter TargetName="Glyph" Property="Data" Value="{StaticResource LockIcon}" /><Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource Dim}" /><Setter TargetName="When" Property="Foreground" Value="{DynamicResource Dim}" /></DataTrigger>
@@ -97,7 +105,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <StackPanel Margin="0,0,30,12" MaxWidth="300">
-                <TextBlock Text="{Binding Value}" Style="{StaticResource Head}" FontSize="19" />
+                <TextBlock Text="{Binding Value}" Style="{StaticResource Head}" FontSize="19" Foreground="{DynamicResource FigureInk}" />
                 <DockPanel LastChildFill="False">
                   <TextBlock Text="{Binding Label}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" />
                   <local:HelpTip x:Name="Help" Text="{Binding Help}" />
@@ -109,17 +117,17 @@
         </ItemsControl>
         <DockPanel LastChildFill="False">
           <TextBlock Text="{Binding Message}" Style="{StaticResource Optional}" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="0,0,14,8" AutomationProperties.LiveSetting="Polite" />
-          <Button x:Name="DetailsRetry" Content="{DynamicResource T_retry}" Background="{DynamicResource Hover}" Margin="0,0,0,8" Click="DetailsRetry_Click" />
+          <Button x:Name="DetailsRetry" Content="{DynamicResource T_retry}" Background="{DynamicResource ButtonAlt}" Margin="0,0,0,8" Click="DetailsRetry_Click" />
         </DockPanel>
         <ItemsControl ItemsSource="{Binding Badges}" Focusable="False" Margin="0,0,-8,0" AutomationProperties.Name="{DynamicResource T_want_achievements}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Border Width="40" Height="40" CornerRadius="8" Margin="0,0,8,8" Background="{DynamicResource Panel}" AutomationProperties.Name="{Binding Tip}">
+              <Border x:Name="Frame" Width="{DynamicResource BadgeSide}" Height="{DynamicResource BadgeSide}" CornerRadius="{DynamicResource Picture8}" Margin="{DynamicResource BadgeGap}" Background="{DynamicResource Panel}" BorderThickness="{DynamicResource BadgeEdge}" AutomationProperties.Name="{Binding Tip}">
                 <Border.ToolTip><ToolTip Style="{StaticResource BadgeTip}" /></Border.ToolTip>
-                <Border x:Name="Badge" CornerRadius="8" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border>
+                <Border x:Name="Badge" CornerRadius="{DynamicResource Picture8}" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding Picture.Source}" /></Border.Background></Border>
               </Border>
-              <DataTemplate.Triggers><DataTrigger Binding="{Binding Unlocked}" Value="False"><Setter TargetName="Badge" Property="Opacity" Value="0.55" /></DataTrigger></DataTemplate.Triggers>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding Unlocked}" Value="False"><Setter TargetName="Badge" Property="Opacity" Value="{DynamicResource LockedFade}" /></DataTrigger><DataTrigger Binding="{Binding Unlocked}" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource WonEdge}" /></DataTrigger></DataTemplate.Triggers>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -128,7 +136,7 @@
     </DataTemplate>
     <DataTemplate x:Key="Actions">
       <StackPanel Orientation="Horizontal">
-        <Button Content="{DynamicResource T_viewSite}" Background="{DynamicResource Hover}" Margin="0,0,8,0" Click="Site_Click" AutomationProperties.Name="{Binding SiteName}" />
+        <Button Content="{DynamicResource T_viewSite}" Background="{DynamicResource ButtonAlt}" Margin="0,0,8,0" Click="Site_Click" AutomationProperties.Name="{Binding SiteName}" />
         <Button x:Name="Track" Style="{StaticResource Primary}" Content="{DynamicResource T_track}" Click="Track_Click" AutomationProperties.Name="{Binding TrackName}" />
         <TextBlock x:Name="Now" Text="{DynamicResource T_onScreen}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="6,9" Visibility="Collapsed" />
       </StackPanel>
@@ -137,28 +145,28 @@
 
     <!-- Lista: um jogo por linha -->
     <DataTemplate DataType="{x:Type local:CollectionView+Item}">
-      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+      <Border x:Name="Game" BorderBrush="{DynamicResource Line}" BorderThickness="{DynamicResource GameEdge}" Margin="{DynamicResource GameGap}" Background="{DynamicResource GameBack}" CornerRadius="{DynamicResource GameRound}">
         <StackPanel>
           <Grid x:Name="Whole" MinHeight="62" Background="Transparent" MouseLeftButtonUp="Row_Click">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
             <ContentPresenter Width="44" Height="44" Margin="16,0,0,0" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource Picture}" />
             <StackPanel Grid.Column="1" Margin="14,8,14,8" VerticalAlignment="Center">
               <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Named}" />
-              <TextBlock Text="{Binding About}" Style="{StaticResource Small}" />
+              <TextBlock Text="{Binding About}" Style="{StaticResource Small}" Foreground="{DynamicResource PlaceInk}" />
             </StackPanel>
             <!-- com lugar, uma coluna para cada coisa -->
             <StackPanel x:Name="Columns" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
               <ContentPresenter Width="160" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource Progress}" />
               <ContentPresenter Width="130" Margin="22,0,0,0" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource State}" />
-              <TextBlock Width="118" Text="{Binding When}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" TextAlignment="Right" VerticalAlignment="Center" />
+              <TextBlock Width="118" Text="{Binding When}" Style="{StaticResource Small}" Foreground="{DynamicResource NoteInk}" TextAlignment="Right" VerticalAlignment="Center" />
             </StackPanel>
-            <StackPanel x:Name="Stack" Grid.Column="2" Width="136" Margin="0,8" VerticalAlignment="Center" Visibility="Collapsed">
+            <StackPanel x:Name="Stack" Grid.Column="2" Width="136" Margin="{DynamicResource StackPad}" VerticalAlignment="Center" Visibility="Collapsed">
               <ContentPresenter HorizontalAlignment="Left" Content="{Binding}" ContentTemplate="{StaticResource State}" />
               <ContentPresenter Margin="0,3,0,0" Content="{Binding}" ContentTemplate="{StaticResource Progress}" />
             </StackPanel>
-            <Path x:Name="Chevron" Grid.Column="3" Style="{StaticResource Icon}" Data="M6,9 L12,15 18,9" Stroke="{DynamicResource Dim}" Width="11" Height="7" Margin="16,0" RenderTransformOrigin="0.5,0.5" />
+            <Border Grid.Column="3" Margin="16,0" VerticalAlignment="Center" CornerRadius="4" Background="{DynamicResource ToolBack}" BorderBrush="{DynamicResource ToolLine}" BorderThickness="{DynamicResource ButtonEdge}" Padding="{DynamicResource ChevronPad}"><Path x:Name="Chevron" Style="{StaticResource Icon}" Data="M6,9 L12,15 18,9" Stroke="{DynamicResource ChevronInk}" Width="11" Height="7" RenderTransformOrigin="0.5,0.5" /></Border>
           </Grid>
-          <Border x:Name="Under" Background="{DynamicResource Card}" Padding="16,10,16,10">
+          <Border x:Name="Under" Background="{DynamicResource GameOpen}" BorderBrush="{DynamicResource TipLine}" BorderThickness="{DynamicResource UnderEdge}" Padding="16,10,16,10">
             <StackPanel>
               <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Actions}" HorizontalAlignment="Left" Margin="0,0,0,14" />
               <ContentPresenter Content="{Binding Details}" ContentTemplate="{StaticResource Opened}" />
@@ -169,14 +177,15 @@
       <DataTemplate.Triggers>
         <DataTrigger Binding="{Binding IsWide}" Value="False"><Setter TargetName="Columns" Property="Visibility" Value="Collapsed" /><Setter TargetName="Stack" Property="Visibility" Value="Visible" /></DataTrigger>
         <DataTrigger Binding="{Binding Details}" Value="{x:Null}"><Setter TargetName="Under" Property="Visibility" Value="Collapsed" /></DataTrigger>
-        <DataTrigger Binding="{Binding IsOpen}" Value="True"><Setter TargetName="Whole" Property="Background" Value="{DynamicResource Card}" /><Setter TargetName="Chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180" /></Setter.Value></Setter></DataTrigger>
-        <Trigger SourceName="Whole" Property="IsMouseOver" Value="True"><Setter TargetName="Whole" Property="Background" Value="{DynamicResource Card}" /></Trigger>
+        <DataTrigger Binding="{Binding IsOpen}" Value="True"><Setter TargetName="Whole" Property="Background" Value="{DynamicResource GameOpen}" /><Setter TargetName="Chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180" /></Setter.Value></Setter></DataTrigger>
+        <DataTrigger Binding="{Binding Standing}" Value="Mastered"><Setter TargetName="Game" Property="Background" Value="{DynamicResource GameDone}" /></DataTrigger>
+        <Trigger SourceName="Whole" Property="IsMouseOver" Value="True"><Setter TargetName="Whole" Property="Background" Value="{DynamicResource GameOver}" /></Trigger>
       </DataTemplate.Triggers>
     </DataTemplate>
 
     <!-- Estante: uma linha de ícones, de uma prateleira ou de várias pequenas -->
     <ControlTemplate x:Key="TileBox" TargetType="Button">
-      <Border x:Name="Back" CornerRadius="14" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter /></Border>
+      <Border x:Name="Back" CornerRadius="{DynamicResource R14}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter /></Border>
       <ControlTemplate.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
         <DataTrigger Binding="{Binding IsPicked}" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></DataTrigger>
@@ -187,8 +196,9 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <StackPanel Margin="0,0,24,0">
-              <TextBlock x:Name="Title" FontWeight="SemiBold" Margin="6,10,0,4"><Run Text="{Binding Title, Mode=OneWay}" />  <Run Text="{Binding Count, Mode=OneWay}" Foreground="{DynamicResource Dim}" FontWeight="Medium" /></TextBlock>
+            <Border Margin="{DynamicResource ShelfGap}" Padding="{DynamicResource ShelfPad}" Background="{DynamicResource ShelfBack}" CornerRadius="4">
+            <StackPanel>
+              <TextBlock x:Name="Title" FontWeight="{DynamicResource NameWeight}" Foreground="{DynamicResource HeadInk}" Margin="6,10,0,4"><Run Text="{Binding Title, Mode=OneWay}" />  <Run Text="{Binding Count, Mode=OneWay}" Foreground="{DynamicResource Dim}" FontWeight="Medium" /></TextBlock>
               <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -200,6 +210,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
+            </Border>
             <DataTemplate.Triggers><DataTrigger Binding="{Binding Title}" Value=""><Setter TargetName="Title" Property="Visibility" Value="Collapsed" /></DataTrigger></DataTemplate.Triggers>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -213,7 +224,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
         <StackPanel x:Name="Words" Width="142" Grid.RowSpan="2" Margin="0,8,14,0">
           <TextBlock Text="{Binding Title}" Style="{StaticResource Head}" FontSize="17" />
-          <TextBlock Text="{Binding Text}" Style="{StaticResource Optional}" Foreground="{DynamicResource Soft}" Margin="0,2,0,0" />
+          <TextBlock Text="{Binding Text}" Style="{StaticResource Optional}" Foreground="{DynamicResource NoteInk}" Margin="0,2,0,0" />
         </StackPanel>
         <ItemsControl ItemsSource="{Binding Items}" Grid.Column="1" Grid.Row="1" Focusable="False" Margin="0,0,-10,0">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="{Binding Columns}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -222,12 +233,12 @@
               <Button Height="NaN" HorizontalAlignment="Stretch" Padding="10,10,12,10" Margin="0,0,10,0" Background="{DynamicResource Panel}" Template="{StaticResource TileBox}" AutomationProperties.Name="{Binding Spoken}" Click="Tile_Click">
                 <DockPanel>
                   <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Framed}" VerticalAlignment="Center" />
-                  <Border x:Name="Mark" DockPanel.Dock="Right" CornerRadius="7" Padding="8,2" Margin="8,0,0,0" Background="{DynamicResource GoldSoft}" VerticalAlignment="Top" ToolTip="{Binding MarkTip}"><TextBlock Text="{Binding Mark}" Style="{StaticResource Head}" FontSize="14" Foreground="{DynamicResource Gold}" /></Border>
+                  <Border x:Name="Mark" DockPanel.Dock="Right" CornerRadius="{DynamicResource R7}" Padding="8,2" Margin="8,0,0,0" Background="{DynamicResource GoldSoft}" VerticalAlignment="Top" ToolTip="{Binding MarkTip}"><TextBlock Text="{Binding Mark}" Style="{StaticResource Head}" FontSize="14" Foreground="{DynamicResource Gold}" /></Border>
                   <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Title}" FontWeight="{DynamicResource NameWeight}" FontSize="15" Foreground="{DynamicResource TitleInk}" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding Tag}" Style="{StaticResource Optional}" Foreground="{DynamicResource Soft}" />
-                    <TextBlock Text="{Binding Console}" Style="{StaticResource Small}" />
-                    <TextBlock Text="{Binding Line}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" />
+                    <TextBlock Text="{Binding Console}" Style="{StaticResource Small}" Foreground="{DynamicResource PlaceInk}" />
+                    <TextBlock Text="{Binding Line}" Style="{StaticResource Small}" Foreground="{DynamicResource NoteInk}" />
                   </StackPanel>
                 </DockPanel>
               </Button>
@@ -257,12 +268,12 @@
           <ContentPresenter Width="170" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource Progress}" />
           <StackPanel Width="150" Margin="24,0,0,0" VerticalAlignment="Center">
             <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource State}" />
-            <TextBlock Text="{Binding When}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" />
+            <TextBlock Text="{Binding When}" Style="{StaticResource Small}" Foreground="{DynamicResource NoteInk}" />
           </StackPanel>
         </StackPanel>
         <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-          <TextBlock Text="{Binding Name}" ToolTip="{Binding Title}" Style="{StaticResource Head}" FontSize="17" MaxHeight="46" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Place}" ToolTip="{Binding Place}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Name}" ToolTip="{Binding Title}" Style="{StaticResource Head}" FontSize="17" Foreground="{DynamicResource TitleInk}" MaxHeight="46" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Place}" ToolTip="{Binding Place}" Style="{StaticResource Small}" Foreground="{DynamicResource PlaceInk}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           <TextBlock x:Name="Summary" Text="{Binding Summary}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
         </StackPanel>
       </DockPanel>
@@ -298,10 +309,10 @@
       <Grid x:Name="Toolbar" DockPanel.Dock="Top" Margin="0,0,0,4">
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <Border Height="36" CornerRadius="8" Background="{DynamicResource Panel}" Padding="4,0" Margin="0,0,10,10" HorizontalAlignment="Left"><StackPanel x:Name="ViewChoices" Orientation="Horizontal" VerticalAlignment="Center" /></Border>
+        <Border Height="36" CornerRadius="{DynamicResource R8}" Background="{DynamicResource SegBack}" Padding="4,0" Margin="0,0,10,10" HorizontalAlignment="Left"><StackPanel x:Name="ViewChoices" Orientation="Horizontal" VerticalAlignment="Center" /></Border>
         <!-- a ordem das conquistas em qualquer jogo que a pessoa abrir; estreita, numa lista. Sem lugar aqui no alto, ela vai para junto dos filtros -->
         <Grid x:Name="SetArea" Grid.Column="1" HorizontalAlignment="Left" Margin="0,0,10,10" ToolTip="{DynamicResource T_colSetOrderTip}">
-          <Border x:Name="SetWide" Height="36" CornerRadius="8" Background="{DynamicResource Panel}" Padding="12,0,4,0">
+          <Border x:Name="SetWide" Height="36" CornerRadius="{DynamicResource R8}" Background="{DynamicResource SegBack}" Padding="12,0,4,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="{DynamicResource T_want_achievements}" FontSize="13" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0" />
               <StackPanel x:Name="SetChoices" Orientation="Horizontal" />
@@ -322,20 +333,20 @@
           <TextBlock x:Name="FindHint" Text="{DynamicResource T_search}" Margin="37,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Dim}" />
         </Grid>
         <WrapPanel x:Name="Filters" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
-          <Border Height="36" CornerRadius="8" Background="{DynamicResource Panel}" Padding="4,0" Margin="0,0,10,10"><StackPanel x:Name="StandingChoices" Orientation="Horizontal" VerticalAlignment="Center" /></Border>
+          <Border Height="36" CornerRadius="{DynamicResource R8}" Background="{DynamicResource SegBack}" Padding="4,0" Margin="0,0,10,10"><StackPanel x:Name="StandingChoices" Orientation="Horizontal" VerticalAlignment="Center" /></Border>
           <ComboBox x:Name="ConsoleBox" Height="36" MinWidth="150" Margin="0,0,10,10" DisplayMemberPath="Text" SelectionChanged="Console_Changed" AutomationProperties.Name="{DynamicResource T_want_console}" />
           <ComboBox x:Name="GroupBox" Height="36" MinWidth="130" Margin="0,0,10,10" DisplayMemberPath="Text" SelectionChanged="Group_Changed" AutomationProperties.Name="{DynamicResource T_colGroup}" ToolTip="{DynamicResource T_colGroup}" />
           <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
             <ComboBox x:Name="SortBox" Height="36" MinWidth="160" DisplayMemberPath="Text" SelectionChanged="Sort_Changed" AutomationProperties.Name="{DynamicResource T_wantSort}" ToolTip="{DynamicResource T_wantSort}" />
-            <Button x:Name="SortTurn" Style="{StaticResource Tool}" MinWidth="36" Height="36" Click="SortTurn_Click" ToolTip="{DynamicResource T_wantTurn}" AutomationProperties.Name="{DynamicResource T_wantTurn}" />
+            <Button x:Name="SortTurn" Style="{StaticResource Tool}" Margin="{DynamicResource TurnGap}" MinWidth="36" Height="36" Click="SortTurn_Click" ToolTip="{DynamicResource T_wantTurn}" AutomationProperties.Name="{DynamicResource T_wantTurn}" />
           </StackPanel>
         </WrapPanel>
       </Grid>
 
       <!-- numa janela baixa, o jogo escolhido fica no lugar dos outros -->
       <DockPanel x:Name="BackRow" DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,10" Visibility="Collapsed">
-        <Button x:Name="Back" Background="{DynamicResource Panel}" Click="Back_Click">
-          <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M15,5 L8,12 15,19" Stroke="{DynamicResource Accent}" Width="8" Height="13" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource T_colBack}" /></StackPanel>
+        <Button x:Name="Back" Background="{DynamicResource ButtonFlat}" Click="Back_Click">
+          <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M15,5 L8,12 15,19" Stroke="{DynamicResource ToolGlyph}" Width="8" Height="13" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource T_colBack}" /></StackPanel>
         </Button>
         <ComboBox x:Name="BackSetBox" DockPanel.Dock="Right" Height="36" DisplayMemberPath="Text" SelectionChanged="Set_Changed" ToolTip="{DynamicResource T_colSetOrderTip}" AutomationProperties.Name="{DynamicResource T_colSetOrder}" />
       </DockPanel>
@@ -343,35 +354,38 @@
       <!-- ao lado da lista -->
       <ScrollViewer x:Name="Side" DockPanel.Dock="Right" Width="290" Margin="14,0,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel>
-          <Border x:Name="MarksArea" CornerRadius="12" Background="{DynamicResource Panel}" Padding="18,10,18,12" Margin="0,0,0,12">
+          <Border x:Name="MarksArea" Style="{StaticResource Box}" Padding="18,10,18,12" Margin="0,0,0,12">
             <StackPanel>
-              <StackPanel Orientation="Horizontal" MinHeight="30"><TextBlock Text="{DynamicResource T_colMarks}" Style="{StaticResource Head}" FontSize="17" VerticalAlignment="Center" /><local:HelpTip Text="{DynamicResource T_colMarksHelp}" /></StackPanel>
-              <ItemsControl x:Name="MarkList" Focusable="False">
+              <Border Style="{StaticResource HeadRow}"><StackPanel Orientation="Horizontal" MinHeight="30"><TextBlock Text="{DynamicResource T_colMarks}" Style="{StaticResource Head}" FontSize="17" VerticalAlignment="Center" /><local:HelpTip Text="{DynamicResource T_colMarksHelp}" /></StackPanel></Border>
+              <ItemsControl x:Name="MarkList" Focusable="False" AlternationCount="2">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
+                    <Border x:Name="Stripe" Background="{DynamicResource StripeA}" Padding="{DynamicResource StripePad}">
                     <DockPanel Margin="0,6">
                       <TextBlock Text="{Binding Number}" Style="{StaticResource Head}" FontSize="19" Foreground="{DynamicResource Gold}" MinWidth="50" TextWrapping="NoWrap" VerticalAlignment="Center" />
                       <ContentPresenter Width="38" Height="38" Content="{Binding}" ContentTemplate="{StaticResource Picture}" VerticalAlignment="Center" />
                       <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Name}" FontWeight="{DynamicResource NameWeight}" Foreground="{DynamicResource TitleInk}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding When}" Style="{StaticResource Small}" FontSize="12" />
                       </StackPanel>
                     </DockPanel>
+                    </Border>
+                    <DataTemplate.Triggers><Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter TargetName="Stripe" Property="Background" Value="{DynamicResource StripeB}" /></Trigger></DataTemplate.Triggers>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
           </Border>
-          <Border x:Name="YearsArea" CornerRadius="12" Background="{DynamicResource Panel}" Padding="18,10,18,14">
+          <Border x:Name="YearsArea" Style="{StaticResource Box}" Padding="18,10,18,14">
             <StackPanel>
-              <TextBlock Text="{DynamicResource T_colYears}" Style="{StaticResource Head}" FontSize="17" Margin="0,4,0,8" />
+              <Border Style="{StaticResource HeadRow}"><TextBlock Text="{DynamicResource T_colYears}" Style="{StaticResource Head}" FontSize="17" Margin="{DynamicResource YearsHead}" /></Border>
               <ItemsControl x:Name="YearList" Focusable="False">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <DockPanel Height="23" AutomationProperties.Name="{Binding Spoken}">
                       <TextBlock Text="{Binding Year}" FontSize="13" Foreground="{DynamicResource Soft}" Width="44" VerticalAlignment="Center" />
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Text}" FontSize="13" FontWeight="SemiBold" MinWidth="28" TextAlignment="Right" VerticalAlignment="Center" />
-                      <Grid Height="10"><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Done}" /><ColumnDefinition Width="{Binding Rest}" /></Grid.ColumnDefinitions><Border CornerRadius="0,4,4,0" Background="{StaticResource Trophy}" /></Grid>
+                      <Grid Height="10"><Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Done}" /><ColumnDefinition Width="{Binding Rest}" /></Grid.ColumnDefinitions><Border CornerRadius="0,4,4,0" Background="{DynamicResource BarDone}" /></Grid>
                     </DockPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -389,10 +403,10 @@
               <Button x:Name="Year" Style="{StaticResource Tool}" Height="38" HorizontalAlignment="Stretch" Padding="12,0" Click="Year_Click" AutomationProperties.Name="{Binding Spoken}">
                 <Button.Template>
                   <ControlTemplate TargetType="Button">
-                    <Border x:Name="Back" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}"><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Text}" FontSize="13" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" /><TextBlock Text="{Binding Year}" FontWeight="SemiBold" VerticalAlignment="Center" /></DockPanel></Border>
+                    <Border x:Name="Back" CornerRadius="{DynamicResource R8}" Background="Transparent" Padding="{TemplateBinding Padding}"><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Text}" FontSize="13" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" /><TextBlock Text="{Binding Year}" FontWeight="SemiBold" VerticalAlignment="Center" /></DockPanel></Border>
                     <ControlTemplate.Triggers>
                       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Card}" /></Trigger>
-                      <DataTrigger Binding="{Binding IsHere}" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Line}" /></DataTrigger>
+                      <DataTrigger Binding="{Binding IsHere}" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource SegOn}" /><Setter Property="Foreground" Value="{DynamicResource SegOnInk}" /></DataTrigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate>
                 </Button.Template>
@@ -403,7 +417,7 @@
       </ScrollViewer>
 
       <!-- o jogo com o mouse em cima ou o escolhido -->
-      <Border x:Name="PickedArea" DockPanel.Dock="Bottom" CornerRadius="12" Background="{DynamicResource Panel}" Padding="16,0" Margin="0,12,0,0">
+      <Border x:Name="PickedArea" DockPanel.Dock="Bottom" Style="{StaticResource Box}" Padding="16,0" Margin="0,12,0,0">
         <DockPanel>
           <Grid x:Name="PickedHead" DockPanel.Dock="Top" Height="84">
             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -411,7 +425,7 @@
             <TextBlock x:Name="PickedHint" Grid.RowSpan="2" Text="{DynamicResource T_colHover}" Style="{StaticResource Small}" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" />
             <ContentControl x:Name="PickedGame" ContentTemplate="{StaticResource PickedCard}" Focusable="False" VerticalAlignment="Center" />
             <StackPanel x:Name="PickedButtons" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-              <Button x:Name="PickedOpen" Background="{DynamicResource Card}" Margin="0,0,8,0" Click="PickedOpen_Click" />
+              <Button x:Name="PickedOpen" Background="{DynamicResource ButtonBack}" Margin="0,0,8,0" Click="PickedOpen_Click" />
               <ContentControl x:Name="PickedActions" ContentTemplate="{StaticResource Actions}" Focusable="False" />
             </StackPanel>
           </Grid>
@@ -419,7 +433,7 @@
         </DockPanel>
       </Border>
 
-      <Border x:Name="Table" CornerRadius="12" SizeChanged="Room_SizeChanged">
+      <Border x:Name="Table" CornerRadius="{DynamicResource R12}" SizeChanged="Room_SizeChanged">
         <Grid>
           <ListBox x:Name="Rows" Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource RowBox}" PreviewKeyDown="Rows_KeyDown" MouseLeave="Rows_MouseLeave" KeyboardNavigation.TabNavigation="Continue" KeyboardNavigation.DirectionalNavigation="Contained"
                    VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="{DynamicResource T_tabCollection}">
@@ -447,7 +461,7 @@
         <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,4">
           <TextBlock Text="{DynamicResource T_playOptions}" Style="{StaticResource Head}" FontSize="20" VerticalAlignment="Center" />
           <Button x:Name="CloseOptions" DockPanel.Dock="Right" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="CloseOptions_Click" ToolTip="{DynamicResource T_close}" AutomationProperties.Name="{DynamicResource T_close}">
-            <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource Ink}" Width="12" Height="12" />
+            <Path Style="{StaticResource Icon}" Data="M6,6 L18,18 M18,6 L6,18" Stroke="{DynamicResource ToolInk}" Width="12" Height="12" />
           </Button>
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">

@@ -136,6 +136,7 @@ public partial class CollectionView : UserControl
     {
         (_games, _model) = (games, model);
         games.Changed += Refresh;
+        Theme.Changed += Refit;
         games.Released += Release;
         Lang.Changed += Refresh;
         IsVisibleChanged += (_, _) => { if (IsVisible) Refit(); else { Drawer.Visibility = Visibility.Collapsed; _hovered = 0; } };
@@ -147,6 +148,7 @@ public partial class CollectionView : UserControl
     internal void Detach()
     {
         _games.Changed -= Refresh;
+        Theme.Changed -= Refit;
         _games.Released -= Release;
         Lang.Changed -= Refresh;
     }
@@ -204,6 +206,7 @@ public partial class CollectionView : UserControl
         var most = Math.Max(1, Math.Min(free / Least.Width, ActualHeight / Least.Height));
         var zoom = Math.Min(Options.Zoom / 100.0, most);
         (Zoom.ScaleX, Zoom.ScaleY, _fits) = (zoom, zoom, (int)(most * 100));
+        TipSize.SetScale(Page, zoom);
         var narrow = free / zoom < 800;
         Page.Margin = narrow ? new(16, 14, 16, 14) : new(20, 16, 20, 16);
         var room = free / zoom - Page.Margin.Left * 2;
@@ -215,7 +218,7 @@ public partial class CollectionView : UserControl
         (Side.Visibility, Rail.Visibility) = (Show(side), Show(rail));
         _room = room - (side ? SideWidth : 0) - (rail ? RailWidth : 0);
         _wide = _room >= 740;
-        if (IsList) Table.SetResourceReference(BackgroundProperty, "Panel"); else Table.Background = null;
+        if (IsList) Table.SetResourceReference(BackgroundProperty, "TableBack"); else Table.Background = null;
 
         // sem lugar para tudo numa linha, a busca sobe para o lado do jeito de ver; estreita, o Atualizar é o da barra do alto
         (_tight, _up) = (narrow, room < 1250);

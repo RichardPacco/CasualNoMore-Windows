@@ -1,6 +1,6 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 31/12/2026, versão **0.12.0**.
+O que foi feito, por que foi feito assim e o que falta. Situação em 01/01/2027, versão **0.12.0**.
 
 Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
 
@@ -15,6 +15,7 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Coleção, todos os jogos da pessoa | Pronta na 0.12.0. **Falta** conferir com uma conta de verdade |
 | Quero jogar, a lista do site com tempos e dificuldade | Pronto na 0.9.0. **Falta** terminar de conferir com uma conta de verdade |
 | Mural, as conquistas de quem a pessoa segue | Pronto na 0.10.0. **Falta** conferir com uma conta de verdade |
+| Tema RetroAchievements, parecido com o site | Pronto, sai na próxima versão. **Falta** conferir com uma conta de verdade |
 | O site por baixo dos panos | **Guardado para depois.** Estudo pronto em [site-no-app.md](site-no-app.md) |
 | Releases 0.4.0 a 0.12.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
@@ -85,6 +86,10 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - Ordem e filtros para os jogos, e uma ordem das conquistas que vale para todos eles.
 - Os jogos vêm da mesma consulta do perfil.
 
+### Próxima versão: o visual do site
+- **Tema RetroAchievements**, opcional. O do app continua sendo o padrão, e igual ao que era.
+- Correção: as dicas seguem o tamanho escolhido em cada aba. Elas abrem numa janela própria, e ficavam sempre em 100%.
+
 ## Decisões e motivos
 
 | Decisão | Motivo |
@@ -134,10 +139,11 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> Lista
 
 ## Testes
 
-- `dotnet test` roda **190 testes**, com um site falso: sem internet e sem os dados do usuário.
+- `dotnet test` roda **224 testes**, com um site falso: sem internet e sem os dados do usuário.
 - Um deles abre as telas reais fora da área visível e confere textos cortados e áreas sobrepostas em 720p, 1080p e na janela mínima.
 - Com `CNM_SHOTS=<pasta>`, esse teste também salva capturas das telas.
 - Com `CNM_PARTE=lista`, `quero`, `set` ou `jogando`, ele roda só uma parte, e todas podem rodar ao mesmo tempo. `jogando1`, `jogando2` e `jogando3` dividem a mais demorada. Sem isso, roda tudo.
+- Em cada aba, ele troca para o tema do site com a tela aberta, nas três versões, confere que nada é cortado e volta: tudo tem que ficar no lugar de antes. Com `CNM_TEMA=site`, ele roda inteiro no tema do site. Vale fazer isso antes de uma release.
 
 ## Segunda tela: a aba Jogando
 
@@ -365,6 +371,29 @@ O resto é igual: a ordem, os dias, a pessoa uma vez por sequência, a etiqueta 
 - [ ] A primeira busca, sem o site pedir para esperar.
 - [ ] Se as conquistas batem com as do mural do mobile.
 - [ ] Acompanhar outro usuário com o mural aberto.
+
+## Tema RetroAchievements
+
+Situação: **pronto, sai na próxima versão**. Falta conferir com uma conta de verdade.
+Mocks: [CasualNoMore: tema RetroAchievements](https://claude.ai/artifact/R3SqDAyYTcZuHeYjW62x3r) (só abre para quem é dono).
+
+### Como funciona
+As telas não sabem qual é o tema: pedem cada cor, letra, canto e borda pelo **papel**, como "título", "botão" ou "linha par". `Palette` dá as cores de cada papel, e `Skin`, o resto. O que só o site tem, como a barra da taxa e a bolinha da situação, só é montado quando o tema dele está ligado.
+
+### Decisões e motivos
+| Decisão | Motivo |
+|---|---|
+| Muda o visual, e não o lugar das coisas | Dois leiautes seriam dois apps para manter |
+| As cores e as medidas vieram de prints e do CSS público do site, e o código foi escrito do zero | O site usa a licença GPL, e este app, a MIT |
+| Sem o logo nem os ícones de console do site | O logo precisaria do ok do RAdmin |
+| Sem cor por raridade | O site não usa. No lugar, a barra com hardcore e softcore |
+| Verdana a 90% | Ela é mais larga que a Inter: assim, ocupa quase o mesmo lugar |
+| No claro, o dourado dos textos é mais escuro que o do site | No branco, o do site é difícil de ler |
+| Numa janela estreita, o console volta a ser uma linha | A etiqueta tiraria o lugar do texto ao lado |
+
+### A conferir
+- [ ] As cores ao lado do site, num monitor de verdade.
+- [ ] As molduras com as imagens de verdade das conquistas.
 
 ## Guardado para depois: o site por baixo dos panos
 

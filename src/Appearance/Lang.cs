@@ -92,6 +92,7 @@ public static class Lang
         ["win"] = ("Vitória", "Win condition"),
         ["missable"] = ("Perdível", "Missable"),
         ["rarityTip"] = ("Taxa de desbloqueio, entre todos os jogadores", "Unlock rate among all players"),
+        ["rateTip"] = ("Taxa de desbloqueio entre todos os jogadores e, entre parênteses, em hardcore", "Unlock rate among all players and, in parentheses, in hardcore"),
         ["hardcoreTip"] = ("Taxa de desbloqueio em hardcore", "Hardcore unlock rate"),
         // comentários
         ["comments"] = ("Comentários", "Comments"),
@@ -131,6 +132,9 @@ public static class Lang
         ["total"] = ("{0} conquistas", "{0} achievements"),
         // configurações
         ["appearance"] = ("Aparência", "Appearance"),
+        ["theme"] = ("Tema", "Theme"),
+        ["themeHelp"] = ("O RetroAchievements tem as cores, a letra e as molduras do site. As abas e o que cada uma mostra são as mesmas nos dois.", "RetroAchievements has the site's colors, font and frames. The tabs and what each one shows are the same in both."),
+        ["siteColorsNote"] = ("As cores são as do site. A cor de destaque e os outros fundos continuam guardados no tema CasualNoMore.", "The colors are the site's own. Your accent color and the other backgrounds are kept in the CasualNoMore theme."),
         ["accentColor"] = ("Cor de destaque", "Accent color"),
         ["colorBarHint"] = ("Clique ou arraste na barra para escolher a cor.", "Click or drag the bar to pick a color."),
         ["accentWhite"] = ("Branco", "White"),
@@ -140,6 +144,7 @@ public static class Lang
         ["bg_windows"] = ("Windows", "Windows"),
         ["windowsTip"] = ("Claro ou escuro, igual ao Windows", "Light or dark, matching Windows"),
         ["bg_black"] = ("Preto", "Black"),
+        ["bg_dark"] = ("Escuro", "Dark"),
         ["bg_light"] = ("Claro", "Light"),
         ["bg_night"] = ("Noite", "Night"),
         ["bg_graphite"] = ("Grafite", "Graphite"),

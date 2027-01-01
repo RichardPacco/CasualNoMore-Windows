@@ -91,6 +91,7 @@ public partial class WantView : UserControl
     {
         (_want, _model) = (want, model);
         want.Changed += Refresh;
+        Theme.Changed += Refit;
         want.Progressed += ShowStrip;
         Lang.Changed += Refresh;
         IsVisibleChanged += (_, _) => { if (IsVisible) Refit(); else Drawer.Visibility = Visibility.Collapsed; };
@@ -102,6 +103,7 @@ public partial class WantView : UserControl
     internal void Detach()
     {
         _want.Changed -= Refresh;
+        Theme.Changed -= Refit;
         _want.Progressed -= ShowStrip;
         Lang.Changed -= Refresh;
     }
@@ -148,6 +150,7 @@ public partial class WantView : UserControl
         var most = Math.Max(1, Math.Min(free / Least.Width, ActualHeight / Least.Height));
         var zoom = Math.Min(Options.Zoom / 100.0, most);
         (Zoom.ScaleX, Zoom.ScaleY, _width, _fits) = (zoom, zoom, free / zoom, (int)(most * 100));
+        TipSize.SetScale(Page, zoom);
         var narrow = _width < 800;
         Page.Margin = narrow ? new(16, 14, 16, 14) : new(20, 16, 20, 16);
         var room = _width - Page.Margin.Left * 2;
@@ -254,7 +257,7 @@ public partial class WantView : UserControl
                 var (column, active) = ((string)head.Tag, Options.Order == (string)head.Tag);
                 head.Content = Lang.T("wantHead_" + column) + (active ? Options.Down ? " ↓" : " ↑" : "");
                 head.FontWeight = active ? FontWeights.Bold : FontWeights.Medium;
-                if (active) head.SetResourceReference(ForegroundProperty, "Ink"); else head.ClearValue(ForegroundProperty);
+                if (active) head.SetResourceReference(ForegroundProperty, "ColumnOn"); else head.ClearValue(ForegroundProperty);
                 AutomationProperties.SetName(head, Lang.T("wantSortBy", Lang.T("want_" + column)));
             }
             return;

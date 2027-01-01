@@ -24,7 +24,7 @@ public sealed class MasteryScene : Canvas
         ClipToBounds = true;
         _center = new() { Children = { _icon, _shout, _title, _text } };
         RenderOptions.SetBitmapScalingMode(_icon, BitmapScalingMode.HighQuality);
-        _icon.SetResourceReference(Border.BorderBrushProperty, "Gold");
+        _icon.SetResourceReference(Border.BorderBrushProperty, "TileEdge");
         SizeChanged += (_, _) => Lay();
     }
 
@@ -56,6 +56,9 @@ public sealed class MasteryScene : Canvas
         if (enter && Motion.On) Enter();
     }
 
+    /// <summary>O tema mudou: a letra e os cantos também.</summary>
+    internal void Restyle() => Lay();
+
     /// <summary>Solta as imagens.</summary>
     internal void Clear()
     {
@@ -78,8 +81,8 @@ public sealed class MasteryScene : Canvas
         SetTop(_center, (h - _center.DesiredSize.Height) / 2);
         foreach (var (spot, badge) in spots.Zip(feat.Badges))
         {
-            var tile = new Border { Width = side, Height = side, CornerRadius = new(side * 0.16), BorderThickness = new(Math.Max(1.5, side * 0.045)), Background = Picture(badge) };
-            tile.SetResourceReference(Border.BorderBrushProperty, "Gold");
+            var tile = new Border { Width = side, Height = side, CornerRadius = Skin.Corner(side, 0.16), BorderThickness = new(Math.Max(1.5, side * 0.045)), Background = Picture(badge) };
+            tile.SetResourceReference(Border.BorderBrushProperty, "TileEdge");
             RenderOptions.SetBitmapScalingMode(tile, BitmapScalingMode.HighQuality);
             SetLeft(tile, spot.X - side / 2);
             SetTop(tile, spot.Y - side / 2);
@@ -117,7 +120,7 @@ public sealed class MasteryScene : Canvas
     void Size(double unit, double w, double h)
     {
         var icon = Math.Max(34, 146 * unit);
-        (_icon.Width, _icon.Height, _icon.CornerRadius, _icon.BorderThickness) = (icon, icon, new(icon * 0.16), new(Math.Max(2, icon * 0.03)));
+        (_icon.Width, _icon.Height, _icon.CornerRadius, _icon.BorderThickness) = (icon, icon, Skin.Corner(icon, 0.16), new(Math.Max(2, icon * 0.03)));
         (_shout.FontSize, _title.FontSize, _text.FontSize) = (Math.Max(20, 84 * unit), Math.Max(14, 38 * unit), Math.Max(12, 26 * unit));
         _shout.Margin = new(0, 12 * unit, 0, 0);
         _title.Margin = _text.Margin = new(0, 8 * unit, 0, 0);

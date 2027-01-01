@@ -7,6 +7,9 @@ namespace CasualNoMore;
 
 public sealed class SettingsData
 {
+    /// <summary>O tema: o do app ou o do site. A cor de destaque e o fundo são do app; o do site tem um fundo próprio.</summary>
+    public string Skin { get; set; } = CasualNoMore.Skin.App;
+    public string SiteBackground { get; set; } = Palette.DefaultBackground;
     public string Accent { get; set; } = Palette.DefaultAccent;
     public string Background { get; set; } = Palette.DefaultBackground;
     /// <summary>"pt" ou "en"; null = o idioma do Windows.</summary>
@@ -211,6 +214,8 @@ public sealed class Settings
         Data.Play.TextSize = null;
         Data.Play.Zoom = Math.Clamp(Data.Play.Zoom, PlayOptions.LeastZoom, SizeSlider.Most);
         Data.Want.Zoom = Math.Clamp(Data.Want.Zoom, WantOptions.LeastZoom, SizeSlider.Most);
+        Data.Skin = Skin.Normalize(Data.Skin);
+        Data.SiteBackground = Palette.NormalizeSite(Data.SiteBackground);
         Data.Accent = Palette.NormalizeAccent(Data.Accent);
         Data.Background = Palette.NormalizeBackground(Data.Background);
         ForgetUsers();

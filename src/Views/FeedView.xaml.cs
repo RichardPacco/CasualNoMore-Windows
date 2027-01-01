@@ -106,6 +106,7 @@ public partial class FeedView : UserControl
         (_feed, _model) = (feed, model);
         Rows.ItemsSource = _rows;
         feed.Changed += Refresh;
+        Theme.Changed += Refit;
         feed.Progressed += ShowState;
         model.Refreshed += Refresh; // o jogo na tela ou o idioma mudou
         IsVisibleChanged += (_, _) => { if (IsVisible) Refit(); else { Drawer.Visibility = Visibility.Collapsed; _people = false; } };
@@ -117,6 +118,7 @@ public partial class FeedView : UserControl
     internal void Detach()
     {
         _feed.Changed -= Refresh;
+        Theme.Changed -= Refit;
         _feed.Progressed -= ShowState;
         _model.Refreshed -= Refresh;
     }
@@ -155,6 +157,7 @@ public partial class FeedView : UserControl
         var most = Math.Max(1, Math.Min(free / Least.Width, ActualHeight / Least.Height));
         var zoom = Math.Min(Options.Zoom / 100.0, most);
         (Zoom.ScaleX, Zoom.ScaleY, _fits) = (zoom, zoom, (int)(most * 100));
+        TipSize.SetScale(Page, zoom);
         var width = free / zoom;
         Page.Margin = width < 800 ? new(16, 14, 16, 14) : new(20, 16, 20, 16);
         var beside = width - Page.Margin.Left * 2 >= 820;

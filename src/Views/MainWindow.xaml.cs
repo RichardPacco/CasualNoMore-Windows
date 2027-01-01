@@ -88,6 +88,7 @@ public partial class MainWindow : Window
         watcher.Changed += () => { if (watcher.Game?.Id != masteredGame) MasteryArea.Hide(); };
         watcher.Switched += () => { MasteryArea.Hide(); PlayArea.CloseMoments(); };
         Lang.Changed += MasteryArea.Relabel;
+        Theme.Changed += ArrangeHeader;
         watcher.AuthFailed += () => LogoutRequested?.Invoke("keyRevoked");
         _bannerTimer.Tick += (_, _) => { _bannerTimer.Stop(); _model.HideBanner(); };
         _tick.Tick += async (_, _) =>
@@ -186,7 +187,7 @@ public partial class MainWindow : Window
         var (status, played) = (_model.Status, _play.Played);
         Clock.Text = status != "" ? status : played > TimeSpan.Zero && _play.Game != null ? Lang.T("playedSoFar", PlayViewModel.Span(played)) : "";
         Clock.ToolTip = status != "" ? status : null; // numa janela estreita, o aviso pode não caber
-        Clock.SetResourceReference(ForegroundProperty, status != "" ? "Gold" : "Soft");
+        Clock.SetResourceReference(ForegroundProperty, status != "" ? "Gold" : "ClockInk");
     }
 
     void PlayOptions_Click(object sender, RoutedEventArgs e)
@@ -232,6 +233,12 @@ public partial class MainWindow : Window
         ProgressArea.Margin = narrow ? new(0, 10, 0, 0) : new(4, 0, 18, 0);
         ProgressColumn.Width = new(narrow ? 0 : 3, GridUnitType.Star);
         UserWords.MaxWidth = narrow ? 120 : 200;
+        // no tema do site, o console vira uma etiqueta; estreita, ela tiraria o lugar do texto ao lado, e os dois voltam a ficar um embaixo do outro
+        var pill = Skin.Now.IsSite && !narrow;
+        DockPanel.SetDock(ConsolePill, pill ? Dock.Left : Dock.Top);
+        (ConsolePill.BorderThickness, ConsolePill.Padding, ConsolePill.Margin) = pill ? (new Thickness(1), new Thickness(10, 1, 10, 2), new Thickness(0, 5, 9, 0)) : default;
+        if (pill) ConsolePill.SetResourceReference(BackgroundProperty, "PillBack"); else ConsolePill.Background = null;
+        PresenceText.Margin = new(0, pill ? 5 : 0, 0, 0);
         HideUnlockedBox.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible; // a Lista nunca é tão estreita, e ele só vale nela
         Grid.SetRow(Options, narrow ? 0 : 1);
         Grid.SetColumn(Options, narrow ? 0 : 2);
@@ -524,6 +531,7 @@ public partial class MainWindow : Window
         _guard.Dispose();
         _tray?.Dispose();
         Lang.Changed -= MasteryArea.Relabel;
+        Theme.Changed -= ArrangeHeader;
         MasteryArea.Hide();
         _model.Detach();
         if (RestoreBounds is { IsEmpty: false } b) _settings.Data.Bounds = [b.Left, b.Top, b.Width, b.Height];
