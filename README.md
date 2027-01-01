@@ -6,7 +6,7 @@ Acompanha as conquistas de um jogo do [RetroAchievements](https://retroachieveme
 
 Para mostrar as conquistas numa live, no OBS, existe outro programa: o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode). Até a versão 0.6.0, ele fazia parte deste.
 
-Versão atual: **0.11.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
+Versão atual: **0.12.0** · [Baixar](https://github.com/RichardPacco/CasualNoMore-Windows/releases/latest)
 
 ![A tela Jogando, com dados de exemplo](docs/jogando.png)
 
@@ -199,8 +199,8 @@ dist/           programa pronto (gerado)
 1. Suba a `<Version>` em `src/CasualNoMore.csproj` e a "Versão atual" deste README, escreva em `docs/novidades.md` o que mudou (vira a descrição da release), faça commit e push.
 2. Crie e envie a tag, que precisa bater com a versão:
 
-       git tag v0.11.0
-       git push origin v0.11.0
+       git tag v0.12.0
+       git push origin v0.12.0
 
 3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
 

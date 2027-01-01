@@ -1,16 +1,24 @@
-A 0.11.0 traz a opção de **minimizar para a bandeja** e faz muito menos consultas ao RetroAchievements quando você não está jogando.
+A 0.12.0 traz a aba **Coleção**, com todos os jogos em que você já ganhou alguma conquista em hardcore.
 
-## Minimizar para a bandeja
-Em **Configurações**, desligado de fábrica. Ligado, minimizar tira o app da barra de tarefas e deixa só o ícone ao lado do relógio.
+## Três jeitos de ver
+Ela fica entre **Lista** e **Quero jogar**, e você troca de um jeito para o outro quando quiser.
 
-- **Clique no ícone** para abrir a janela do jeito que ela estava. Com o botão direito, dá para **Sair**. O X continua fechando o app.
-- **As conquistas continuam chegando:** o som toca, e um aviso do Windows mostra qual foi.
-- O Windows pode guardar o ícone atrás da setinha. Para deixá-lo sempre à vista, arraste-o para perto do relógio.
+- **Lista:** um jogo por linha, com o progresso, a situação e a data. Numa janela larga, aparecem ao lado os seus marcos e quantos jogos você masterizou por ano.
+- **Estante:** só os ícones, com a borda dourada nos masterizados e cinza nos zerados, por console, por ano ou sem separar.
+- **Linha do tempo:** mês a mês, com os jogos em andamento no alto.
 
-## Menos consultas
-- As conquistas desbloqueadas agora só são conferidas a cada poucos segundos com **Jogando** aberta. Se você usa a **Lista** enquanto joga, o aviso chega em até 5 minutos, ou na hora em que clicar em **Atualizar**.
-- Ao voltar para Jogando, o app confere na hora.
-- O Mural não se atualiza com a janela minimizada.
+## Ordenar e filtrar
+- **Os jogos** por última conquista, progresso, quanto falta, nome, console ou número de conquistas. Dá para filtrar por situação, console e nome, tudo junto.
+- **As conquistas** por ordem de desbloqueio, por ordem de exibição ou com as desbloqueadas primeiro. A escolha vale para todos os jogos.
+
+## Abrir um jogo
+Mostra as conquistas, o seu tempo de jogo, em quantos dias você o masterizou e a sua conquista mais rara. Dali dá para **Acompanhar** ou **Ver no site**.
+
+## Bom saber
+- O tempo que aparece é o total no jogo. O tempo até masterizar, que o site mostra, não é enviado aos apps.
+- Os jogos de evento não aparecem.
+- Os subsets contam como jogos separados. Para escondê-los, use **O que aparece**, no rodapé.
+- Abrir a Coleção custa uma consulta a cada 500 jogos, a mesma do perfil, guardada por 10 minutos. Ver as conquistas de um jogo custa mais uma. Ordenar e filtrar não consultam nada.
 
 ## Como atualizar
 Baixe o `.exe` abaixo e use no lugar do antigo. Login, fixadas e configurações continuam salvos.

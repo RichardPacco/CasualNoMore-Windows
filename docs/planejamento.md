@@ -1,6 +1,6 @@
 # Planejamento do CasualNoMore para Windows
 
-O que foi feito, por que foi feito assim e o que falta. Situação em 30/12/2026, versão **0.11.0**.
+O que foi feito, por que foi feito assim e o que falta. Situação em 31/12/2026, versão **0.12.0**.
 
 Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
 
@@ -12,11 +12,11 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Modo streamer | Saiu: virou o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode) |
 | Segunda tela (aba Jogando) | Pronta na 0.8.0. **Falta** conferir com uma conta e emuladores de verdade |
 | Perfil, ao clicar no avatar | Pronto na 0.8.0. **Falta** conferir com uma conta de verdade |
-| Coleção, todos os jogos da pessoa | Pronta, sai na próxima versão. **Falta** conferir com uma conta de verdade |
+| Coleção, todos os jogos da pessoa | Pronta na 0.12.0. **Falta** conferir com uma conta de verdade |
 | Quero jogar, a lista do site com tempos e dificuldade | Pronto na 0.9.0. **Falta** terminar de conferir com uma conta de verdade |
 | Mural, as conquistas de quem a pessoa segue | Pronto na 0.10.0. **Falta** conferir com uma conta de verdade |
 | O site por baixo dos panos | **Guardado para depois.** Estudo pronto em [site-no-app.md](site-no-app.md) |
-| Releases 0.4.0 a 0.11.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
+| Releases 0.4.0 a 0.12.0 | Tags enviadas. **Falta confirmar** no GitHub se foram publicadas |
 
 ## De onde veio
 
@@ -80,8 +80,10 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - Conquistas desbloqueadas só são conferidas a cada poucos segundos com Jogando aberta.
 - O Mural não consulta com a janela minimizada.
 
-### Próxima versão: tudo o que a pessoa já jogou
+### 0.12.0: tudo o que a pessoa já jogou
 - Aba **Coleção**, entre Lista e Quero jogar, com três jeitos de ver: lista, estante e linha do tempo.
+- Ordem e filtros para os jogos, e uma ordem das conquistas que vale para todos eles.
+- Os jogos vêm da mesma consulta do perfil.
 
 ## Decisões e motivos
 
@@ -236,7 +238,7 @@ A documentação não diz, mas o código do site mostra que a terceira devolve *
 
 ## Coleção
 
-Situação: **pronta, sai na próxima versão**. Falta conferir com uma conta de verdade.
+Situação: **pronta na 0.12.0**. Falta conferir com uma conta de verdade.
 Mocks: [CasualNoMore: todos os jogos](https://claude.ai/artifact/61e8v7JMBS3x3Km6SwxQLc) (só abre para quem é dono).
 
 ### Por que
@@ -375,7 +377,7 @@ O estudo está pronto em [site-no-app.md](site-no-app.md), e nada foi programado
 ## O que falta
 
 ### Conferir
-- [ ] Releases 0.4.0 a 0.11.0 publicadas, com o `.exe` anexado.
+- [ ] Releases 0.4.0 a 0.12.0 publicadas, com o `.exe` anexado.
 - [ ] Na bandeja, com uma conta de verdade: o menu do botão direito e o aviso do Windows quando sai uma conquista.
 
 ### Ideias, ainda sem decisão
