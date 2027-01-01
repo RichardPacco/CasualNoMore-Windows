@@ -62,10 +62,10 @@ sealed class FakeSite : HttpMessageHandler
     /// <summary>De quais jogos os números foram pedidos, em ordem.</summary>
     public List<int> Asked { get; } = [];
 
-    public static object Progressed(int id, string title, int earned, int total, string? award = null, string? awardDate = null, string console = "PlayStation 2") => new
+    public static object Progressed(int id, string title, int earned, int total, string? award = null, string? awardDate = null, string console = "PlayStation 2", string last = "2026-12-01T02:52:34+00:00") => new
     {
         GameID = id, Title = title, ImageIcon = "/Images/085573.png", ConsoleName = console, MaxPossible = total, NumAwarded = Math.Max(1, earned), NumAwardedHardcore = earned,
-        MostRecentAwardedDate = "2026-12-01T02:52:34+00:00", HighestAwardKind = award, HighestAwardDate = awardDate,
+        MostRecentAwardedDate = last, HighestAwardKind = award, HighestAwardDate = awardDate,
     };
     /// <summary>Segura a resposta dos tempos típicos.</summary>
     public TaskCompletionSource? Gate { get; set; }

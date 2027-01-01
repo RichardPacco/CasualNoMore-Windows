@@ -214,7 +214,7 @@ public partial class WantView : UserControl
     }
 
     /// <summary>Refaz as opções só se mudaram: a lista pode estar aberta.</summary>
-    static void Fill(ComboBox box, IEnumerable<Choice> choices, string value)
+    internal static void Fill(ComboBox box, IEnumerable<Choice> choices, string value)
     {
         var all = choices.ToList();
         if (box.ItemsSource is not List<Choice> before || !before.SequenceEqual(all)) box.ItemsSource = all;

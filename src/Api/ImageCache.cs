@@ -31,6 +31,12 @@ public sealed partial class ImageCache(string folder, HttpMessageHandler? handle
         return image;
     }
 
+    /// <summary>Tira da memória. Quem as tem na tela continua com elas, e as próximas vêm do disco.</summary>
+    public void Forget(IEnumerable<string> paths)
+    {
+        foreach (var path in paths) if (_images.GetValueOrDefault(path) is { IsCompleted: true }) _images.Remove(path);
+    }
+
     async Task<ImageSource?> LoadAsync(string path)
     {
         await _slots.WaitAsync();

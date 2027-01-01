@@ -11,6 +11,7 @@ public sealed class ProfileTests : IDisposable
     readonly Settings _settings;
     readonly Watcher _watcher;
     readonly MainViewModel _model;
+    readonly GameLibrary _library;
     readonly ProfileViewModel _profile;
     DateTime _now = new(2026, 12, 27, 15, 0, 0, DateTimeKind.Utc); // um domingo, em qualquer fuso das Américas à Europa
 
@@ -27,12 +28,13 @@ public sealed class ProfileTests : IDisposable
         _watcher = new Watcher(new ApiClient("jogador", FakeSite.Key, _site), _settings.Data);
         var images = new ImageCache(Path.Combine(_folder.Path, "img"), _site);
         _model = new MainViewModel(_watcher, _settings, images);
-        _profile = new ProfileViewModel(_watcher, _model, _settings, images, () => _now);
+        _profile = new ProfileViewModel(_watcher, _model, _library = new(_watcher, () => _now), _settings, images, () => _now);
     }
 
     public void Dispose()
     {
         _profile.Dispose();
+        _library.Dispose();
         _model.Detach();
         _folder.Dispose();
     }

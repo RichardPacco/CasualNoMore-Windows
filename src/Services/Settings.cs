@@ -35,6 +35,7 @@ public sealed class SettingsData
     public bool Maximized { get; set; }
     public PlayOptions Play { get; set; } = new();
     public ProfileOptions Profile { get; set; } = new();
+    public CollectionOptions Collection { get; set; } = new();
     public WantOptions Want { get; set; } = new();
     public FeedOptions Feed { get; set; } = new();
     /// <summary>O que uma versão anterior gravou e esta não usa, como a moldura do modo streamer: fica como estava, em vez de se perder ao salvar.</summary>
@@ -49,6 +50,34 @@ public sealed class ProfileOptions
     public bool Mastered { get; set; } = true;
     public bool Activity { get; set; } = true;
     public bool Latest { get; set; } = true;
+}
+
+/// <summary>A Coleção.</summary>
+public sealed class CollectionOptions
+{
+    public const string List = "list", Shelf = "shelf", Timeline = "timeline";
+    public static readonly string[] Views = [List, Shelf, Timeline];
+    /// <summary>Foi a aba aberta por último.</summary>
+    public bool Open { get; set; }
+    public const int LeastZoom = 80;
+    /// <summary>O tamanho, em porcentagem.</summary>
+    public int Zoom { get; set; } = SizeSlider.Default;
+    /// <summary>Uma das <see cref="Views"/>.</summary>
+    public string View { get; set; } = List;
+    /// <summary>Uma de <see cref="CollectionOrder.All"/>. Na Estante, vale dentro de cada prateleira.</summary>
+    public string Order { get; set; } = CollectionOrder.Last;
+    public bool Down { get; set; } = true;
+    /// <summary>As prateleiras da Estante: uma de <see cref="CollectionOrder.Groups"/>.</summary>
+    public string Group { get; set; } = CollectionOrder.ByConsole;
+    /// <summary>A Linha do tempo começa no primeiro jogo, e não no mais novo.</summary>
+    public bool Oldest { get; set; }
+    /// <summary>A ordem das conquistas em qualquer jogo aberto: uma de <see cref="CollectionOrder.Sets"/>.</summary>
+    public string SetOrder { get; set; } = CollectionOrder.UnlockedFirst;
+    /// <summary>O 1º, o 10º, o 25º masterizado...</summary>
+    public bool Marks { get; set; } = true;
+    /// <summary>Quantos masterizados em cada ano.</summary>
+    public bool Years { get; set; } = true;
+    public bool Subsets { get; set; } = true;
 }
 
 /// <summary>A lista Quero jogar.</summary>
@@ -163,6 +192,12 @@ public sealed class Settings
         Data.Pins ??= [];
         Data.Play ??= new();
         Data.Profile ??= new();
+        Data.Collection ??= new();
+        Data.Collection.Zoom = Math.Clamp(Data.Collection.Zoom, CollectionOptions.LeastZoom, SizeSlider.Most);
+        if (!CollectionOptions.Views.Contains(Data.Collection.View)) Data.Collection.View = CollectionOptions.List;
+        if (!CollectionOrder.Groups.Contains(Data.Collection.Group)) Data.Collection.Group = CollectionOrder.ByConsole;
+        if (!CollectionOrder.Sets.Contains(Data.Collection.SetOrder)) Data.Collection.SetOrder = CollectionOrder.UnlockedFirst;
+        if (!CollectionOrder.All.Contains(Data.Collection.Order)) (Data.Collection.Order, Data.Collection.Down) = (CollectionOrder.Last, true);
         Data.Want ??= new();
         Data.Want.Columns ??= [.. WantOptions.DefaultColumns];
         if (!WantOrder.All.Contains(Data.Want.Order)) (Data.Want.Order, Data.Want.Down) = (WantOrder.Mastery, false);

@@ -181,6 +181,7 @@ public class UiTests
             CheckSound(window, model, watcher, site, settings, shots);
             CheckProfile(window, model, watcher, site, settings, shots);
         }
+        if (string.IsNullOrEmpty(group) || group.StartsWith("colecao")) CheckCollection(window, model, watcher, site, settings, shots);
         if (string.IsNullOrEmpty(group) || group == "quero") CheckWant(window, model, watcher, site, settings, shots);
         if (string.IsNullOrEmpty(group) || group == "mural") CheckFeed(window, model, watcher, site, settings, shots);
         if (string.IsNullOrEmpty(group) || group == "set") CheckScene(Path.Combine(folder.Path, "img"), shots);
@@ -1153,6 +1154,512 @@ public class UiTests
             var heads = Part<StackPanel>("Heads").Children.Cast<Button>().Select(b => Math.Round(At(b).Right)).ToList();
             var cells = FindAll<StackPanel>(visible[0]).Where(p => p.DataContext is WantView.Cell && p.Orientation == Orientation.Vertical).Select(p => Math.Round(At(p).Right)).ToList();
             Assert.True(heads.Zip(cells).All(p => Math.Abs(p.First - p.Second) <= 1) && heads.Count == cells.Count, $"{where}: títulos em {string.Join(" ", heads)}, números em {string.Join(" ", cells)}");
+        }
+    }
+
+    /// <summary>
+    /// A Coleção nas três visões, em cada janela, nos dois idiomas e nos tamanhos dos extremos, com nomes curtos e compridos: nada cortado, nada para fora e
+    /// nada em cima de nada. Trocar de visão, ordenar e filtrar não consultam o site.
+    /// </summary>
+    static void CheckCollection(MainWindow window, MainViewModel model, Watcher watcher, FakeSite site, Settings settings, string? shots)
+    {
+        var (view, games, o) = ((CollectionView)window.FindName("CollectionArea"), window.Collection, settings.Data.Collection);
+        T Part<T>(string name) => (T)view.FindName(name);
+        bool Shown(string name) => Part<UIElement>(name).IsVisible;
+        void Hit(ButtonBase button)
+        {
+            Assert.True(button.IsVisible && button.IsEnabled, $"{button.Name} {button.Content} não está à vista");
+            if (button is ToggleButton toggle) toggle.IsChecked = button is RadioButton || toggle.IsChecked != true;
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Pause(60);
+        }
+        void Press(string name) => Hit(view.FindName(name) as ButtonBase ?? window.FindName(name) as ButtonBase ?? FindAll<ButtonBase>(view).First(b => b.Name == name && b.IsVisible));
+        void Pick(string box, string value) { var all = Part<ComboBox>(box); all.SelectedItem = all.Items.Cast<WantView.Choice>().Single(c => c.Value == value); Pause(60); }
+        int Requests() => site.Calls.Count(c => c is "GetUserCompletionProgress" or "GetGameInfoAndUserProgress");
+        (window.Width, window.Height) = (1360, 860);
+        Lang.Use("pt");
+        settings.Data.Username = "jogador";
+        Later += TimeSpan.FromMinutes(11); // o perfil pode ter buscado os jogos há pouco, e a resposta vale para os dois
+        var now = DateTime.UtcNow + Later;
+        string Ago(double days) => now.AddDays(-days).ToString("yyyy-MM-ddTHH:mm:ss+00:00");
+        object Playing(int id, string title, int have, int total, double days, string console) => FakeSite.Progressed(id, title, have, total, null, null, console, Ago(days));
+        object Beaten(int id, string title, int have, int total, double days, string console) => FakeSite.Progressed(id, title, have, total, "beaten-hardcore", Ago(days), console, Ago(days));
+        object Mastered(int id, string title, int total, double days, string console, int added = 0) => FakeSite.Progressed(id, title, total, total + added, "mastered", Ago(days), console, Ago(days));
+        string[] consoles = ["PlayStation", "PlayStation", "PlayStation 2", "SNES/Super Famicom", "SNES/Super Famicom", "Nintendo 64", "Mega Drive/Genesis", "Game Boy Advance", "GameCube", "Dreamcast"];
+        site.Progress =
+        [
+            Playing(501, "Aventura na torre", 31, 40, 0, "PlayStation 2"), Beaten(502, "Corrida do deserto", 27, 30, 1, "Nintendo 64"), Mastered(503, "Cavaleiro de areia", 36, 3, "SNES/Super Famicom"),
+            Playing(504, "Reino de vidro [Subset - Relíquias]", 2, 34, 9, "SNES/Super Famicom"), Mastered(505, "Estrela perdida", 45, 11, "Mega Drive/Genesis", 3), Mastered(506, "~Hack~ Reino de vidro", 1, 17, "SNES/Super Famicom"),
+            Playing(507, "O jogo de nome mais comprido de toda a coleção, com subtítulo, parte dois e tudo [Subset - Sem levar dano]", 118, 1200, 22, "3DO Interactive Multiplayer"),
+            Beaten(508, "Piratas do norte", 52, 60, 33, "Dreamcast"), FakeSite.Progressed(509, "Só em softcore", 0, 20, "completed", Ago(5)), FakeSite.Progressed(510, "Set desfeito", 0, 0, "mastered", Ago(2000), "Wii", Ago(2000)),
+            .. Enumerable.Range(0, 50).Select(i => Mastered(520 + i, $"Jogo da estante {i + 1}", 20 + i, 40 + i * 47, consoles[i % consoles.Length])),
+        ];
+        site.Games[503] = [.. Enumerable.Range(1, 36).Select(i => FakeSite.Item(50300 + i, hardcore: $"2026-0{1 + i % 3}-{1 + i % 27:00} 10:00:00", awarded: 4 + i, awardedHardcore: i, title: $"Conquista número {i}"))];
+        site.Games[501] = [.. Enumerable.Range(1, 40).Select(i => FakeSite.Item(50100 + i, hardcore: i <= 31 ? $"2026-02-{1 + i % 27:00} 10:00:00" : null))];
+        site.Games[504] = [FakeSite.Item(50401, hardcore: "2026-02-03 10:00:00"), FakeSite.Item(50402)];
+        site.Playtime = 34920;
+        (o.Open, o.View, o.Order, o.Down, o.Group, o.Oldest, o.Zoom) = (false, "list", "last", true, "console", false, 100);
+        window.ShowPlay(false);
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count > 0);
+        Pause(60);
+
+        // a aba fica entre Lista e Quero jogar, e a barra e o rodapé, onde estavam
+        Assert.Equal(["TabPlay", "TabList", "TabCollection", "TabWant", "TabFeed"], ((StackPanel)window.FindName("Screens")).Children.Cast<FrameworkElement>().Select(t => t.Name));
+        string Bar() => string.Join("|", new[] { "Header", "Footer" }.SelectMany(n => FindAll<FrameworkElement>((DependencyObject)window.FindName(n))).Where(e => e.IsVisible && e.Name != "" && e.Name != "CountdownText" && Parent<RadioButton>(e) == null)
+            .Select(e => $"{e.Name} {e.TransformToAncestor(window).Transform(new())} {e.RenderSize}"));
+        var (bar, asked) = (Bar(), Requests());
+        Press("TabCollection");
+        Wait(() => games.IsReady);
+        Pause(80);
+        Assert.True(view.IsVisible && !((UIElement)window.FindName("Home")).IsVisible && bar == Bar(), "a barra ou o rodapé mudaram com a Coleção aberta");
+        Assert.Equal((true, true, false), (((RadioButton)window.FindName("TabCollection")).IsChecked, ((UIElement)window.FindName("OptionsButton")).IsEnabled, ((UIElement)window.FindName("HideUnlockedBox")).IsEnabled));
+        Assert.True(new Settings(settings.Folder).Data is { Collection.Open: true, Want.Open: false, Play.Open: false, Feed.Open: false }); // é a que abre na próxima vez
+        Assert.Equal(asked + 1, Requests());
+
+        // a lista: a situação, a contagem e a data de cada um; quem só jogou em softcore não aparece
+        var rows = Part<ListBox>("Rows");
+        IEnumerable<CollectionView.Item> List() => rows.Items.Cast<CollectionView.Item>();
+        CollectionView.Item Of(int id) => List().Single(i => i.Id == id);
+        string Filters() => string.Join("|", Part<StackPanel>("StandingChoices").Children.Cast<RadioButton>().Select(b => b.Content));
+        Assert.Equal((59, "Todos 59|Em andamento 3|Zerados 2|Masterizados 54"), (List().Count(), Filters()));
+        Assert.Equal(["Aventura na torre", "Corrida do deserto", "Cavaleiro de areia", "Reino de vidro", "Estrela perdida"], List().Take(5).Select(i => i.Name));
+        Assert.Equal(("31 de 40", "hoje", "Em andamento", ""), (Of(501).Count, Of(501).When, Of(501).State, Of(501).Tag));
+        Assert.Equal(("27 de 30", "ontem", "Zerado"), (Of(502).Count, Of(502).When, Of(502).State));
+        Assert.Equal(("Todas as 36", "Masterizado", true), (Of(503).Count, Of(503).State, Of(503).IsWhole));
+        Assert.Equal(("Subset: Relíquias", "45 de 48", "3 novas", "Masterizado"), (Of(504).Tag, Of(505).Count, Of(505).Added, Of(505).State));
+        Assert.Equal(("1 conquista", "Hack", ""), (Of(506).Count, Of(506).Tag, Of(510).Count));
+        var marks = Part<ItemsControl>("MarkList").Items.Cast<CollectionView.MarkLine>().Select(m => m.Number);
+        Assert.Equal(["50º", "25º", "10º", "1º"], marks);
+        Assert.Equal(54, Part<ItemsControl>("YearList").Items.Cast<CollectionView.YearLine>().Sum(y => int.Parse(y.Text)));
+        Fits("a lista");
+        if (shots != null) { Pause(500); Save(window, shots, "colecao_lista"); }
+
+        // ordenar: cada ordem começa pelo lado que interessa, e a seta inverte
+        var scroll = Find<ScrollViewer>(rows, _ => true);
+        foreach (var (order, first, back) in new[] { ("name", "Aventura na torre", "Set desfeito"), ("size", "O jogo de nome", "Set desfeito"), ("left", "Corrida do deserto", "O jogo de nome"), ("console", "O jogo de nome", "Set desfeito"), ("progress", "Cavaleiro de areia", "Reino de vidro"), ("last", "Aventura na torre", "Jogo da estante 50") })
+        {
+            scroll.ScrollToVerticalOffset(500);
+            Pause(30);
+            Pick("SortBox", order);
+            Assert.True(List().First().Name.StartsWith(first) && scroll.VerticalOffset < 1, $"{order}: {List().First().Name} em {scroll.VerticalOffset}");
+            Press("SortTurn");
+            Assert.True(List().First().Name.StartsWith(back), $"{order} invertida: {List().First().Name}");
+        }
+        Press("SortTurn");
+        Assert.True(new Settings(settings.Folder).Data.Collection is { Order: "last", Down: true });
+
+        // filtrar: pela situação, pelo console e pelo nome, juntos
+        Press("Only_colBeaten");
+        Assert.Equal(["Corrida do deserto", "Piratas do norte"], List().Select(i => i.Name));
+        Press("Only_colAll");
+        Assert.Equal("Todos os consoles", ((WantView.Choice)Part<ComboBox>("ConsoleBox").Items[0]).Text);
+        Pick("ConsoleBox", "SNES");
+        Assert.Equal((13, "Todos 13|Em andamento 1|Zerados 0|Masterizados 12"), (List().Count(), Filters()));
+        Part<TextBox>("FindBox").Text = "reliquias";
+        Pause(60);
+        Assert.Equal("Reino de vidro", List().Single().Name);
+        Fits("com filtros");
+        Press("Only_masteredGames");
+        Assert.True(Shown("MessageArea") && !Shown("Rows") && !Shown("Side") && Part<TextBlock>("MessageTitle").Text == "Nenhum jogo passa nesses filtros");
+        Fits("sem nada nos filtros");
+        if (shots != null) Save(window, shots, "colecao_sem_nada");
+        Press("MessageButton");
+        Assert.Equal((59, "", true), (List().Count(), Part<TextBox>("FindBox").Text, FindAll<RadioButton>(Part<StackPanel>("StandingChoices")).First().IsChecked));
+        Part<TextBox>("FindBox").Text = "torre";
+        Pause(60);
+        Escape(window); // limpa a busca
+        Assert.Equal((59, true, asked + 1), (List().Count(), view.IsVisible, Requests()));
+
+        // abrir um jogo: uma consulta, só na primeira vez
+        void Open(int id)
+        {
+            rows.ScrollIntoView(Of(id));
+            Pause(50);
+            Click(Find<Grid>((ListBoxItem)rows.ItemContainerGenerator.ContainerFromItem(Of(id)), g => g.Name == "Whole"), UIElement.MouseLeftButtonUpEvent);
+            Pause(80);
+        }
+        var opened = "";
+        view.OpenSite = address => opened = address;
+        site.Gates[503] = new();
+        Open(503);
+        Assert.Equal(("Carregando...", 0, false), (Of(503).Details!.Message, Of(503).Details!.Badges.Count, Of(503).Details!.CanRetry));
+        site.Gates[503].SetResult();
+        site.Gates.Clear();
+        Wait(() => Of(503).Details!.Badges.Count == 36);
+        Pause(60);
+        Assert.Equal((asked + 2, "9 h 42"), (Requests(), Of(503).Details!.Facts[0].Value));
+        Assert.Equal(("da primeira à última conquista", "5,0%", "a sua mais rara: Conquista número 1"), (Of(503).Details!.Facts[1].Label, Of(503).Details!.Facts[2].Value, Of(503).Details!.Facts[2].Label));
+        Fits("a lista aberto");
+        if (shots != null) { Pause(700); Save(window, shots, "colecao_lista_aberto"); }
+        Hit(FindAll<Button>(rows).First(b => b.IsVisible && b.Content is "Ver no site"));
+        Assert.Equal("https://retroachievements.org/game/503", opened);
+        Open(501);
+        Wait(() => Of(501).Details is { Badges.Count: 40 });
+        Assert.Equal((31, 9, "primeira conquista", false), (Of(501).Details!.Badges.Count(b => b.Unlocked), Of(501).Details!.Badges.Skip(31).Count(b => !b.Unlocked), Of(501).Details!.Facts[1].Label, Of(503).IsOpen));
+        Open(503);
+        Assert.Equal((asked + 3, true), (Requests(), Of(503).IsOpen));
+        // a dica de uma conquista: o título, a descrição e a data se distinguem, e nada é cortado. Só desenhada, sem abrir na tela da pessoa
+        site.Games[503][0]["Description"] = "Derrote os quatro reis numa batalha em que todos lutam contra todos, com o primeiro jogador no lugar do herói e os outros na ordem da lista.";
+        void Tip(int id, int index, string name, string data)
+        {
+            Pause(40);
+            var badge = FindAll<Border>((ListBoxItem)rows.ItemContainerGenerator.ContainerFromItem(Of(id))).Where(b => b.ToolTip is ToolTip && b.DataContext is CollectionView.Badge).ElementAt(index);
+            var (tip, about) = ((ToolTip)badge.ToolTip, (CollectionView.Badge)badge.DataContext);
+            tip.PlacementTarget = badge;
+            tip.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+            tip.Arrange(new(tip.DesiredSize));
+            tip.UpdateLayout();
+            var texts = FindAll<TextBlock>(tip).ToList();
+            Assert.Equal([about.Title, about.Description, about.When], texts.Select(t => t.Text));
+            Assert.Equal(3, texts.Select(t => (t.FontSize, t.FontWeight, ((SolidColorBrush)t.Foreground).Color)).Distinct().Count());
+            Assert.Equal(3, texts.Select(t => ((SolidColorBrush)t.Foreground).Color).Distinct().Count());
+            Assert.Equal(((SolidColorBrush)window.FindResource(data)).Color, ((SolidColorBrush)texts[2].Foreground).Color);
+            Assert.All(texts, t => Assert.Null(LayoutInformation.GetLayoutClip(t)));
+            Assert.InRange(tip.DesiredSize.Width, 90, 341);
+            if (shots == null) return;
+            var image = new RenderTargetBitmap((int)Math.Ceiling(tip.ActualWidth * 2), (int)Math.Ceiling(tip.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+            image.Render(tip);
+            using var file = File.Create(Path.Combine(shots, $"dica_{name}.png"));
+            new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } }.Save(file);
+        }
+        _ = games.RefreshAsync();
+        Wait(() => !games.IsLoading && Of(503).Details is { Badges.Count: 36 } card && card.Badges[0].Description.StartsWith("Derrote"));
+        asked += 3; // a lista, este jogo e, ao abrir de novo, o outro
+        foreach (var light in new[] { Theme.IsLight, !Theme.IsLight })
+        {
+            SendTheme(window, light);
+            Tip(503, 0, "ganha_" + (light ? "claro" : "escuro"), "Gold");
+        }
+        SendTheme(window, !Theme.IsLight);
+
+        // a ordem das conquistas: guardada, para qualquer jogo e sem consultar
+        string[] Order(int id) => [.. Of(id).Details!.Badges.Select(b => b.Tip.Split('\n')[0])];
+        string Chosen() => Part<StackPanel>("SetChoices").Children.Cast<RadioButton>().Single(b => b.IsVisible && b.IsChecked == true).Name;
+        Assert.Equal(["Set_newest", "Set_site", "Set_unlocked"], Part<StackPanel>("SetChoices").Children.Cast<RadioButton>().Select(b => b.Name));
+        Assert.DoesNotContain(FindAll<RadioButton>(rows), b => b.IsVisible); // fora do jogo, porque vale para todos
+        var bySite = Order(503);
+        Assert.Equal(Enumerable.Range(1, 36).Select(i => $"Conquista número {i}"), bySite);
+        Assert.Equal("Set_unlocked", Chosen());
+        Press("Set_newest");
+        Assert.Equal(site.Games[503].OrderByDescending(a => (string)a["DateEarnedHardcore"]!, StringComparer.Ordinal).ThenBy(a => (int)a["ID"]!).Select(a => (string)a["Title"]!), Order(503));
+        Assert.Equal(("Set_newest", "newest"), (Chosen(), new Settings(settings.Folder).Data.Collection.SetOrder));
+        Fits("com as mais recentes aberto");
+        if (shots != null) { Pause(300); Save(window, shots, "colecao_recentes"); }
+        Open(501); // as que faltam ficam no fim
+        Tip(501, 39, "falta", "Dim");
+        Assert.Equal((31, "Set_newest"), (Of(501).Details!.Badges.TakeWhile(b => b.Unlocked).Count(), Chosen()));
+        Press("Set_site"); // ou no lugar delas
+        Assert.Equal(Enumerable.Range(1, 40).Select(i => $"Conquista {50100 + i}"), Order(501));
+        Open(503);
+        Press("Set_unlocked");
+        Assert.Equal((asked + 3, "unlocked"), (Requests(), new Settings(settings.Folder).Data.Collection.SetOrder));
+        Assert.Equal(bySite, Order(503));
+        // o erro diz por quê, e dá para tentar de novo
+        site.Failing = "GetGameInfoAndUserProgress";
+        Open(504);
+        Assert.Equal((Lang.T("errServer"), true), (Of(504).Details!.Message, Of(504).Details!.CanRetry));
+        Fits("com erro aberto");
+        site.Failing = "";
+        Press("DetailsRetry");
+        Wait(() => Of(504).Details!.Badges.Count == 2);
+        // acompanhar o põe nas outras abas, e ele passa a ser o da tela
+        Press("Track");
+        Wait(() => settings.Data.GameId == 504 && model.Rows.Count > 0);
+        Pause(60);
+        Assert.True(view.IsVisible && Of(504).IsCurrent && !model.FollowCurrent);
+        _ = watcher.WatchAsync(1);
+        Wait(() => settings.Data.GameId == 1 && model.Rows.Count > 0);
+
+        // trocar de visão: o jogo aberto continua aberto, e nada é consultado
+        asked = Requests();
+        Press("View_shelf");
+        IEnumerable<CollectionView.Item> Tiles() => rows.Items.Cast<CollectionView.Row>().SelectMany(r => r is CollectionView.ShelfRow s ? s.Blocks.SelectMany(b => b.Items) : ((CollectionView.MonthRow)r).Items);
+        CollectionView.Item Tile(int id) => Tiles().Single(i => i.Id == id);
+        CollectionView.Item? Below() => Part<ContentControl>("PickedGame").Content as CollectionView.Item;
+        Assert.Equal((59, 504, true, true), (Tiles().Count(), Below()!.Id, Shown("PickedMore"), Shown("GroupBox")));
+        Fits("a estante aberto");
+        if (shots != null) { Pause(400); Save(window, shots, "colecao_estante_aberto"); }
+        Escape(window);
+        Assert.Equal((false, 504), (Shown("PickedMore"), Below()!.Id));
+        Escape(window);
+        Assert.True(Below() == null && Shown("PickedHint") && view.IsVisible);
+        Fits("a estante");
+        if (shots != null) Save(window, shots, "colecao_estante");
+        // passar o mouse mostra qual é; sair volta ao escolhido; a estante não anda
+        var button = (int id) => FindAll<Button>(rows).First(b => b.IsVisible && b.DataContext == Tile(id));
+        void Over(int id) { button(id).RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent }); Pause(40); }
+        void Leave() { rows.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent }); Pause(40); }
+        var still = rows.RenderSize;
+        Over(507);
+        Assert.Equal((507, still), (Below()!.Id, rows.RenderSize));
+        Fits("com o mouse em cima");
+        Leave();
+        Assert.Null(Below());
+        Hit(button(503));
+        Over(505);
+        Assert.Equal((505, false, true), (Below()!.Id, Tile(505).IsPicked, Tile(503).IsPicked));
+        Leave();
+        Press("PickedOpen");
+        Over(505); // com as conquistas à vista, não troca
+        Assert.Equal((503, true, asked), (Below()!.Id, Shown("PickedMore"), Requests()));
+        Leave();
+        Press("PickedOpen");
+        Assert.False(Shown("PickedMore"));
+        // as prateleiras: por console, por ano e sem separar; a ordem vale dentro delas
+        IEnumerable<CollectionView.Block> Blocks() => rows.Items.Cast<CollectionView.ShelfRow>().SelectMany(r => r.Blocks);
+        Assert.Equal(("SNES", "13"), (Blocks().First().Title, Blocks().First().Count));
+        Pick("GroupBox", "year");
+        Assert.Equal([.. Blocks().Select(b => b.Title).Where(t => t != "").OrderDescending()], Blocks().Select(b => b.Title).Where(t => t != ""));
+        Fits("a estante por ano");
+        if (shots != null) Save(window, shots, "colecao_estante_ano");
+        Pick("GroupBox", "none");
+        Pick("SortBox", "name");
+        Assert.Equal(("", 501, 510), (Blocks().First().Title, Tiles().First().Id, Tiles().Last().Id));
+        Fits("a estante sem separar");
+        Pick("GroupBox", "console");
+        Pick("SortBox", "last");
+
+        // a linha do tempo: os em andamento, e um mês depois do outro
+        Press("View_timeline");
+        IEnumerable<CollectionView.MonthRow> Line() => rows.Items.Cast<CollectionView.MonthRow>();
+        Assert.Equal(("Em andamento", "3 jogos", 59, false, true), (Line().First().Title, Line().First().Text, Tiles().Count(), Shown("SortBox"), Shown("Rail")));
+        Assert.Equal(("50º", "25º", ""), (Tiles().Single(i => i.Mark == "50º").Mark, Tiles().Single(i => i.Mark == "25º").Mark, Tile(501).Mark));
+        Assert.Equal(503, Below()!.Id); // o escolhido na estante
+        Fits("a linha do tempo com um jogo");
+        Escape(window);
+        Assert.False(Shown("PickedArea"));
+        Fits("a linha do tempo");
+        if (shots != null) { Pause(300); Save(window, shots, "colecao_linha"); }
+        var years = Part<ItemsControl>("RailList").Items.Cast<CollectionView.YearLine>().ToList();
+        Assert.Equal((56, true), (years.Sum(y => int.Parse(y.Text)), years[0].IsHere));
+        var far = years[2].Year;
+        Hit(FindAll<Button>(Part<ItemsControl>("RailList")).First(b => b.DataContext == years[2]));
+        var place = ((ListBoxItem)rows.ItemContainerGenerator.ContainerFromItem(Line().First(r => r.Year == far))).TransformToAncestor(rows).Transform(new()).Y;
+        Assert.True(Math.Abs(place) < 2 && Part<ItemsControl>("RailList").Items.Cast<CollectionView.YearLine>().Single(y => y.IsHere).Year == far, $"{far} ficou em {place}");
+        Press("SortTurn");
+        Assert.Equal((569, "Em andamento", "Mais antigos primeiro  ↑"), (Tiles().First().Id, Line().Last(r => r.Title != "").Title, Part<Button>("SortTurn").Content));
+        Assert.True(scroll.VerticalOffset < 1 && new Settings(settings.Folder).Data.Collection is { Oldest: true, View: "timeline" });
+        Press("SortTurn");
+        Assert.Equal(asked, Requests());
+
+        // as partes demoradas se dividem entre colecao1, colecao2 e colecao3
+        var part = Environment.GetEnvironmentVariable("CNM_PARTE") ?? "";
+        bool Runs(int number) => !part.StartsWith("colecao") || part.EndsWith(number.ToString());
+        // os que não estão à vista não existem na tela
+        void Reveal(int id) { rows.ScrollIntoView(rows.Items.Cast<CollectionView.Row>().First(r => r is CollectionView.ShelfRow s ? s.Blocks.Any(b => b.Items.Any(i => i.Id == id)) : ((CollectionView.MonthRow)r).Items.Any(i => i.Id == id))); Pause(40); }
+
+        // cada visão em cada janela, nos dois idiomas, fechada e com um jogo aberto
+        foreach (var language in new[] { "en", "pt" }.Where(l => Runs(l == "en" ? 1 : 2)))
+            foreach (var (w, h) in new[] { (1360, 860), (1920, 1080), (1280, 720), (1120, 700), (900, 700), (600, 1000), (500, 620) })
+                foreach (var look in new[] { "list", "shelf", "timeline" })
+                {
+                    Lang.Use(language);
+                    (window.Width, window.Height) = (w, h);
+                    Press("View_" + look);
+                    scroll.ScrollToTop();
+                    Pause(50);
+                    var name = $"{look} {language} {w}x{h}";
+                    Fits(name);
+                    Assert.Equal((look == "list" && w >= 1120, look == "timeline" && w >= 900), (Shown("Side"), Shown("Rail")));
+                    if (shots != null) { Pause(150); Save(window, shots, $"colecao_{look}_{language}_{w}x{h}"); }
+                    if (language == "en") continue;
+                    if (look == "list") Open(503); else { Reveal(503); Hit(button(503)); Press("PickedOpen"); }
+                    Fits(name + " aberto");
+                    if (shots != null) { Pause(150); Save(window, shots, $"colecao_{look}_{language}_{w}x{h}_aberto"); }
+                    Escape(window);
+                    if (look != "list") Escape(window);
+                    Assert.Equal((0, view.IsVisible), (games.Opened, true));
+                }
+
+        Lang.Use("pt");
+        // numa janela estreita, a ordem das conquistas vem de uma lista, também com o jogo no lugar dos outros
+        (window.Width, window.Height) = (500, 620);
+        Press("View_shelf");
+        Assert.True(Shown("SetBox") && !Shown("SetWide"));
+        Reveal(503);
+        Hit(button(503));
+        Press("PickedOpen");
+        Assert.True(Shown("BackSetBox") && !Shown("SetBox"));
+        Pick("BackSetBox", "newest");
+        Assert.Equal(("newest", false), (o.SetOrder, Below()!.Details!.Badges[0].Tip.StartsWith("Conquista número 1\n")));
+        Press("Back");
+        Pick("SetBox", "unlocked");
+        Assert.Equal(("unlocked", true), (new Settings(settings.Folder).Data.Collection.SetOrder, Shown("Rows")));
+
+        // com o teclado: Enter abre na lista
+        (window.Width, window.Height) = (1360, 860);
+        Press("View_list");
+        var head = (ListBoxItem)rows.ItemContainerGenerator.ContainerFromIndex(0);
+        head.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        Pause(50);
+        Assert.True(List().First().IsOpen);
+        Escape(window);
+
+        // o tamanho: a letra cresce na proporção, e o que não cabe na janela vale até onde dá
+        foreach (var look in Runs(3) ? new[] { "list", "shelf", "timeline" } : [])
+        {
+            Press("View_" + look);
+            foreach (var (w, h, percent) in new[] { (2560, 1405, 150), (2560, 1405, 200), (1920, 1080, 130), (1360, 860, 200), (1360, 860, 80), (900, 700, 120), (500, 620, 200), (500, 620, 80) })
+            {
+                (window.Width, window.Height, o.Zoom) = (w, h, percent);
+                games.Save();
+                Pause(60);
+                scroll.ScrollToTop();
+                Fits($"{look} {percent}% {w}x{h}");
+                var shown = Math.Min(percent, Math.Max(100, 100 * Math.Min(view.ActualWidth / 480, view.ActualHeight / 345)));
+                var letter = Part<ComboBox>("ConsoleBox").TransformToAncestor(view).TransformBounds(new(0, 0, 0, 100)).Height;
+                Assert.True(Math.Abs(letter - shown) <= 1, $"{look} {percent}% em {w}x{h}: ficou em {letter}%");
+                if (shots != null) { Pause(120); Save(window, shots, $"colecao_{look}_{percent}_{w}x{h}"); }
+            }
+        }
+        (window.Width, window.Height, o.Zoom) = (1360, 860, 100);
+        Press("View_list");
+
+        // o que aparece: cada opção muda só a sua parte
+        Press("OptionsButton");
+        (window.Width, window.Height) = (1920, 1080);
+        Pause(80);
+        Fits("opções da coleção");
+        if (shots != null) { Pause(150); Save(window, shots, "colecao_opcoes"); }
+        void Flip(string name) => Hit(FindAll<CheckBox>(Part<StackPanel>("OptionList")).Single(c => c.Name == "Set_" + name));
+        Flip("colMarks");
+        Assert.Equal((false, true, true), (Shown("MarksArea"), Shown("YearsArea"), Shown("Side")));
+        Flip("colYears");
+        Assert.False(Shown("Side"));
+        Flip("wantSubsets");
+        Assert.Equal(57, List().Count());
+        Assert.True(new Settings(settings.Folder).Data.Collection is { Marks: false, Years: false, Subsets: false });
+        SlideAt(Part<SizeSlider>("SizeOption"), () => o.Zoom, 80);
+        Escape(window);
+        Assert.True(!Shown("Drawer") && view.IsVisible);
+        (o.Marks, o.Years, o.Subsets, o.Zoom) = (true, true, true, 100);
+        games.Save();
+        (window.Width, window.Height) = (1360, 860);
+        Pause(80);
+
+        // atualizar: busca de novo; sem resposta, o que havia continua à vista, com o motivo
+        asked = Requests();
+        Press("Update");
+        Wait(() => !games.IsLoading);
+        Assert.Equal(asked + 1, Requests());
+        Assert.StartsWith("Atualizado às ", Part<TextBlock>("UpdateNote").Text);
+        site.Failing = "GetUserCompletionProgress";
+        _ = games.RefreshAsync();
+        Wait(() => !games.IsLoading);
+        Pause(40);
+        Assert.Equal((59, "Não deu para atualizar. " + Lang.T("errServer")), (List().Count(), Part<TextBlock>("UpdateNote").Text));
+        Fits("com o erro");
+        foreach (var (w, h) in new[] { (900, 700), (500, 620), (1360, 860) }) // em qualquer janela
+        {
+            (window.Width, window.Height) = (w, h);
+            Pause(80);
+            Assert.True(Shown("UpdateNote"), $"o erro não aparece em {w}x{h}");
+            Fits($"com o erro {w}x{h}");
+            if (shots != null) Save(window, shots, $"colecao_erro_{w}x{h}");
+        }
+        // o perfil usa a mesma resposta
+        site.Failing = "";
+        _ = games.RefreshAsync();
+        Wait(() => !games.IsLoading);
+        asked = Requests();
+        window.ShowProfile(true);
+        Pause(60);
+        window.ShowProfile(false);
+        Assert.True(view.IsVisible && asked == Requests(), "o perfil consultou de novo os jogos da Coleção");
+
+        SendTheme(window, light: !Theme.IsLight);
+        Pause(60);
+        if (shots != null) { Press("View_timeline"); Pause(200); Save(window, shots, "colecao_tema"); Press("View_shelf"); Pause(200); Save(window, shots, "colecao_tema_estante"); Press("View_list"); Pause(200); Save(window, shots, "colecao_tema_lista"); }
+        SendTheme(window, light: !Theme.IsLight);
+        Assert.All(FindAll<HelpTip>(view).Where(t => t.IsVisible), t => Assert.False(string.IsNullOrEmpty(t.Text)));
+
+        // uma coleção enorme: sair da aba solta as imagens, e voltar cai no mesmo lugar
+        var few = site.Progress;
+        site.Progress = Enumerable.Range(0, 1200).Select(i => (object)new { GameID = 3000 + i, Title = $"Jogo {i}", ImageIcon = $"/Images/9{i:00000}.png", ConsoleName = consoles[i % 10], MaxPossible = 10, NumAwardedHardcore = 10, MostRecentAwardedDate = Ago(i), HighestAwardKind = "mastered", HighestAwardDate = Ago(i) }).ToList();
+        if (Runs(3) && shots == null)
+        {
+            _ = games.RefreshAsync();
+            Wait(() => List().Count() == 1200);
+            scroll.ScrollToVerticalOffset(30000);
+            Pause(80);
+            var (place2, first2) = (Math.Round(scroll.VerticalOffset), games.Picture("/Images/900000.png"));
+            window.ShowPlay(false);
+            Assert.Null(rows.ItemsSource);
+            Press("TabCollection");
+            Pause(80);
+            Assert.Equal((1200, place2), (List().Count(), Math.Round(scroll.VerticalOffset)));
+            Assert.NotSame(first2, games.Picture("/Images/900000.png"));
+            Fits("uma coleção enorme");
+        }
+        site.Progress = few;
+
+        // outro usuário, sem nada; com erro
+        site.Friend = "Fulana";
+        site.Progress = [];
+        _ = watcher.SwitchAsync(watcher.Api.For("Fulana"));
+        Wait(() => games.IsReady && model.UserName == "Fulana");
+        Pause(60);
+        Assert.Equal(("Nenhum jogo ainda", "Escolher jogo", false), (Part<TextBlock>("MessageTitle").Text, Part<Button>("MessageButton").Content, Shown("Toolbar")));
+        Fits("vazia");
+        if (shots != null) Save(window, shots, "colecao_vazia");
+        site.Failing = "GetUserCompletionProgress";
+        _ = watcher.SwitchAsync(watcher.Api.For("jogador"));
+        Wait(() => games.Error != null && !games.IsLoading);
+        Pause(60);
+        Assert.Equal((Lang.T("errServer"), "Tentar de novo"), (Part<TextBlock>("MessageTitle").Text, Part<Button>("MessageButton").Content));
+        site.Failing = "";
+        Press("MessageButton");
+        Wait(() => games.IsReady);
+        site.Friend = "";
+        site.Playtime = 0;
+        window.ShowPlay(false);
+        Assert.False(games.IsOpen);
+        _ = watcher.WatchAsync(1);
+        Wait(() => model.Rows.Count > 0);
+
+        void Fits(string where)
+        {
+            Pause(60);
+            CheckHeader(window, where);
+            var room = new Rect(view.RenderSize);
+            Rect At(FrameworkElement e) => e.TransformToAncestor(view).TransformBounds(new(e.RenderSize));
+            bool Seen(Rect area) { var list = At(rows); return area.Top >= list.Top - 0.5 && area.Bottom <= list.Bottom + 0.5; }
+            foreach (var text in FindAll<TextBlock>(view).Where(t => t.IsVisible && t.ActualWidth > 0 && t.Text != "" && Parent<ComboBox>(t) == null))
+            {
+                var area = At(text);
+                Assert.True(area.Left >= -0.5 && area.Right <= room.Right + 0.5, $"{where}: \"{text.Text}\" para fora da janela, em {area} de {room}");
+                var row = Parent<ListBoxItem>(text);
+                if (row != null && !Seen(At(row))) continue; // a parte que rola
+                Assert.True(text.TextTrimming != TextTrimming.None || LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
+                for (var around = VisualTreeHelper.GetParent(text); around != view; around = VisualTreeHelper.GetParent(around))
+                    if (around is FrameworkElement box && LayoutInformation.GetLayoutClip(box) is { } clip)
+                    {
+                        var seen = box.TransformToAncestor(view).TransformBounds(clip.Bounds);
+                        Assert.True(area.Left >= seen.Left - 0.6 && area.Right <= seen.Right + 0.6, $"{where}: \"{text.Text}\" cortado por {box.GetType().Name} {box.Name}: {area} em {seen}");
+                    }
+            }
+            void Apart(IEnumerable<FrameworkElement> all, string what)
+            {
+                var areas = all.Where(e => e.IsVisible && e.ActualWidth > 0).Select(e => (e, Area: Rect.Inflate(At(e), -0.6, -0.6))).ToList();
+                for (var i = 0; i < areas.Count; i++)
+                    for (var k = i + 1; k < areas.Count; k++)
+                        Assert.False(areas[i].Area.IntersectsWith(areas[k].Area), $"{where}: em {what}, {areas[i].e.Name} {(areas[i].e as TextBlock)?.Text} sobre {areas[k].e.Name} {(areas[k].e as TextBlock)?.Text}");
+            }
+            Apart(Part<WrapPanel>("Filters").Children.Cast<FrameworkElement>().Append(Part<Grid>("SetArea")).Distinct().Append(Part<Grid>("FindArea")).Append(Part<DockPanel>("UpdateArea")).Append((FrameworkElement)Part<StackPanel>("ViewChoices").Parent), "os filtros");
+            foreach (var row in FindAll<ListBoxItem>(rows).Where(r => r.IsVisible)) Apart(FindAll<TextBlock>(row).Where(t => t.Text != ""), "uma linha");
+            Apart(FindAll<TextBlock>(Part<Border>("PickedArea")).Where(t => t.Text != "" && Parent<ScrollViewer>(t) == null), "o jogo escolhido");
+            foreach (var one in FindAll<Button>(view).Where(b => b.IsVisible && (Parent<ListBoxItem>(b) is not { } row || Seen(At(row)))))
+                Assert.True(At(one).Right <= room.Right + 0.5 && At(one).Left >= -0.5, $"{where}: o botão {one.Name} {one.Content} saiu da janela");
+            Assert.True(Shown("Rows") || Shown("MessageArea") || Shown("Back") && Shown("PickedArea"), $"{where}: a página ficou vazia");
+            if (!Shown("Rows")) return;
+            var list = Find<ScrollViewer>(rows, _ => true);
+            Assert.All(FindAll<ListBoxItem>(rows), r => Assert.True(Math.Abs(r.ActualWidth - list.ViewportWidth) < 1, $"{where}: linha de {r.ActualWidth:0} numa lista de {list.ViewportWidth:0}"));
+            var open = where.EndsWith("aberto");
+            Assert.True(list.ViewportHeight >= 100, $"{where}: sobraram {list.ViewportHeight:0} de altura para os jogos");
+            if (open || o.View != "list") return;
+            var visible = FindAll<ListBoxItem>(rows).Count(r => Seen(At(r)));
+            Assert.True(visible >= Math.Min(where == "com o erro 500x620" ? 1 : 2, rows.Items.Count), $"{where}: só {visible} jogos à vista"); // na menor janela, o aviso ocupa o lugar de um
         }
     }
 

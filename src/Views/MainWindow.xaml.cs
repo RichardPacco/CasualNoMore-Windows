@@ -16,7 +16,9 @@ public partial class MainWindow : Window
     readonly ImageCache _images;
     readonly MainViewModel _model;
     readonly PlayViewModel _play;
+    readonly GameLibrary _library;
     readonly ProfileViewModel _profile;
+    readonly CollectionViewModel _collection;
     readonly WantViewModel _want;
     readonly FeedViewModel _feed;
     readonly UnlockSound _sound;
@@ -39,7 +41,9 @@ public partial class MainWindow : Window
         Theme.Attach(this);
         DataContext = _model = new MainViewModel(watcher, settings, images);
         _play = new PlayViewModel(watcher, _model, settings, images, clock);
-        _profile = new ProfileViewModel(watcher, _model, settings, images, clock);
+        _library = new GameLibrary(watcher, clock); // antes de quem a usa: numa troca de usuário, ela esquece primeiro
+        _profile = new ProfileViewModel(watcher, _model, _library, settings, images, clock);
+        _collection = new CollectionViewModel(watcher, _library, settings, images, clock);
         _want = new WantViewModel(watcher, settings, images, () => _play.Session.IsPlaying, clock);
         _feed = new FeedViewModel(watcher, settings, images, clock);
         _sound = new(settings, player ?? new WindowsPlayer());
@@ -57,6 +61,8 @@ public partial class MainWindow : Window
         ProfileArea.Attach(_profile, _model, settings);
         (ProfileArea.ChooseRequested, ProfileArea.OptionsClosed, ProfileArea.KeyboardRequested) = (Choose, () => OptionsButton.Focus(), () => TakeKeyboard());
         ProfileArea.RefreshRequested = () => _ = RefreshAllAsync(); // pontos e posição vêm com a atividade, e não com o perfil
+        CollectionArea.Attach(_collection, _model);
+        (CollectionArea.ChooseRequested, CollectionArea.OptionsClosed) = (Choose, () => OptionsButton.Focus());
         WantArea.Attach(_want, _model);
         (WantArea.SwitchRequested, WantArea.OptionsClosed) = (() => { ShowProfile(true); ProfileArea.OpenSwitch(); }, () => OptionsButton.Focus());
         FeedArea.Attach(_feed, _model);
@@ -113,22 +119,23 @@ public partial class MainWindow : Window
 
     internal PlayViewModel Play => _play;
     internal ProfileViewModel UserProfile => _profile;
+    internal CollectionViewModel Collection => _collection;
     internal WantViewModel Want => _want;
     internal FeedViewModel Feed => _feed;
 
     internal void ShowPlay(bool open) => ShowTab(open ? PlayArea : Home);
     internal void ShowWant() => ShowTab(WantArea);
     /// <summary>A aba usada por último.</summary>
-    void ShowLast() => ShowTab(_settings.Data.Feed.Open ? FeedArea : _settings.Data.Want.Open ? WantArea : _settings.Data.Play.Open ? PlayArea : Home);
+    void ShowLast() => ShowTab(_settings.Data switch { { Feed.Open: true } => FeedArea, { Want.Open: true } => WantArea, { Collection.Open: true } => CollectionArea, { Play.Open: true } => PlayArea, _ => Home });
 
     void ShowTab(FrameworkElement area)
     {
         Fit(area == Home ? ListLeast : area == PlayArea ? PlayLeast : WantLeast);
         Put(area);
         var data = _settings.Data;
-        var open = (area == PlayArea, area == WantArea, area == FeedArea);
-        if ((data.Play.Open, data.Want.Open, data.Feed.Open) == open) return;
-        (data.Play.Open, data.Want.Open, data.Feed.Open) = open;
+        var open = (area == PlayArea, area == CollectionArea, area == WantArea, area == FeedArea);
+        if ((data.Play.Open, data.Collection.Open, data.Want.Open, data.Feed.Open) == open) return;
+        (data.Play.Open, data.Collection.Open, data.Want.Open, data.Feed.Open) = open;
         _settings.Save();
     }
 
@@ -153,15 +160,15 @@ public partial class MainWindow : Window
     /// <summary>O que fica entre a barra e o rodapé, que são os mesmos.</summary>
     void Put(FrameworkElement area)
     {
-        foreach (var one in new FrameworkElement[] { PlayArea, Home, WantArea, FeedArea, ProfileArea }) one.Visibility = one == area ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var one in new FrameworkElement[] { PlayArea, Home, CollectionArea, WantArea, FeedArea, ProfileArea }) one.Visibility = one == area ? Visibility.Visible : Visibility.Collapsed;
         var (play, list, profile) = (area == PlayArea, area == Home, area == ProfileArea);
         Notices.Visibility = play ? Visibility.Collapsed : Visibility.Visible;
-        (TabPlay.IsChecked, TabList.IsChecked, TabWant.IsChecked, TabFeed.IsChecked) = (play, list, area == WantArea, area == FeedArea);
+        (TabPlay.IsChecked, TabList.IsChecked, TabCollection.IsChecked, TabWant.IsChecked, TabFeed.IsChecked) = (play, list, area == CollectionArea, area == WantArea, area == FeedArea);
         if (profile) UserArea.SetResourceReference(BackgroundProperty, "Card"); else UserArea.ClearValue(BackgroundProperty);
         // o que não vale na aba aberta fica apagado, em vez de sair do lugar
         (OptionsButton.IsEnabled, HideUnlockedBox.IsEnabled) = (!list, list);
         if (list) HideUnlockedBox.ClearValue(ToolTipProperty); else HideUnlockedBox.SetResourceReference(ToolTipProperty, "T_onlyList");
-        (_play.IsOpen, _profile.IsOpen, _want.IsOpen, _feed.IsOpen) = (play, profile, area == WantArea, area == FeedArea && !IsDown);
+        (_play.IsOpen, _profile.IsOpen, _collection.IsOpen, _want.IsOpen, _feed.IsOpen) = (play, profile, area == CollectionArea, area == WantArea, area == FeedArea && !IsDown);
         _watcher.Frequent = play; // olhar as outras telas não é jogar
         ArrangeHeader();
     }
@@ -169,7 +176,7 @@ public partial class MainWindow : Window
     void User_Click(object sender, RoutedEventArgs e) => ShowProfile(!ProfileArea.IsVisible);
     void NameUser() => System.Windows.Automation.AutomationProperties.SetName(UserArea, Lang.T("profileOf", _model.UserName));
 
-    void Tab_Click(object sender, RoutedEventArgs e) => ShowTab(sender == TabPlay ? PlayArea : sender == TabWant ? WantArea : sender == TabFeed ? FeedArea : Home);
+    void Tab_Click(object sender, RoutedEventArgs e) => ShowTab(sender == TabPlay ? PlayArea : sender == TabCollection ? CollectionArea : sender == TabWant ? WantArea : sender == TabFeed ? FeedArea : Home);
 
     void Whole_SizeChanged(object sender, SizeChangedEventArgs e) => ArrangeHeader();
 
@@ -185,6 +192,7 @@ public partial class MainWindow : Window
     void PlayOptions_Click(object sender, RoutedEventArgs e)
     {
         if (ProfileArea.IsVisible) ProfileArea.ToggleOptions();
+        else if (CollectionArea.IsVisible) CollectionArea.ToggleOptions();
         else if (WantArea.IsVisible) WantArea.ToggleOptions();
         else if (FeedArea.IsVisible) FeedArea.ToggleOptions();
         else if (PlayArea.OptionsOpen) PlayArea.HideOptions();
@@ -214,10 +222,10 @@ public partial class MainWindow : Window
             text.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
             if (narrow) button.SetResourceReference(ToolTipProperty, "T_" + tip); else button.ClearValue(ToolTipProperty);
         }
-        // quatro abas numa janela estreita: mais juntas, e fora do centro, porque à esquerda há um botão a mais do que à direita
-        var tight = width < 600;
+        // cinco abas numa janela estreita: mais juntas, e fora do centro, porque à esquerda há um botão a mais do que à direita
+        var (tight, pad) = (width < 640, width < 520 ? 5 : width < 640 ? 7 : 14);
         Screens.Margin = new(tight ? 40 : 0, 0, 0, 0);
-        foreach (RadioButton tab in Screens.Children) (tab.Padding, tab.FontSize) = (new(tight ? 7 : 14, 0, tight ? 7 : 14, 0), tight ? 13 : 14);
+        foreach (RadioButton tab in Screens.Children) (tab.Padding, tab.FontSize, tab.Margin) = (new(pad, 0, pad, 0), tight ? 13 : 14, new(0, 0, tab == TabFeed ? 0 : tight ? 2 : 4, 0));
         Grid.SetRow(ProgressArea, narrow ? 1 : 0);
         Grid.SetColumn(ProgressArea, narrow ? 0 : 2);
         Grid.SetColumnSpan(ProgressArea, narrow ? 4 : 1);
@@ -425,6 +433,7 @@ public partial class MainWindow : Window
         else if (e.Key != Key.Escape) return;
         else if (PlayArea.IsVisible && PlayArea.OptionsOpen) PlayArea.HideOptions();
         else if (ProfileArea.IsVisible) { if (!ProfileArea.CloseTop()) ShowProfile(false); }
+        else if (CollectionArea.IsVisible && CollectionArea.CloseTop()) { }
         else if (WantArea.IsVisible && WantArea.CloseTop()) { }
         else if (FeedArea.IsVisible && FeedArea.CloseTop()) { }
         else if (Home.IsVisible && _model.Comments.IsOpen) _model.Comments.Close();
@@ -442,6 +451,7 @@ public partial class MainWindow : Window
     async Task RefreshAllAsync()
     {
         if (ProfileArea.IsVisible) _ = _profile.LoadAsync(true);
+        if (CollectionArea.IsVisible) _ = _collection.RefreshAsync();
         if (WantArea.IsVisible) _ = _want.LoadAsync(true); // a lista; os dados de cada jogo têm botões próprios
         if (FeedArea.IsVisible) _ = _feed.RefreshAsync();
         await _model.RefreshNowAsync();
@@ -503,6 +513,9 @@ public partial class MainWindow : Window
         _play.Dispose();
         ProfileArea.Detach();
         _profile.Dispose();
+        CollectionArea.Detach();
+        _collection.Dispose();
+        _library.Dispose();
         WantArea.Detach();
         _want.Dispose();
         FeedArea.Detach();

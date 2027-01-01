@@ -8,21 +8,6 @@
       <Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource Dim}" />
       <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
     </Style>
-    <!-- uma das faixas de tempo -->
-    <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource Tab}">
-      <Setter Property="Margin" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="FontSize" Value="13" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Back" CornerRadius="6" Padding="10,0" Height="28" Background="Transparent"><ContentPresenter VerticalAlignment="Center" /></Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Card}" /></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Line}" /></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
     <Style x:Key="Chip" TargetType="ToggleButton">
       <Setter Property="Foreground" Value="{DynamicResource Ink}" /><Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />

@@ -12,6 +12,7 @@ Como usar o programa está no [README](../README.md). A descrição da última v
 | Modo streamer | Saiu: virou o [CasualNoMore StreamerMode](https://github.com/RichardPacco/CasualNoMore-StreamerMode) |
 | Segunda tela (aba Jogando) | Pronta na 0.8.0. **Falta** conferir com uma conta e emuladores de verdade |
 | Perfil, ao clicar no avatar | Pronto na 0.8.0. **Falta** conferir com uma conta de verdade |
+| Coleção, todos os jogos da pessoa | Pronta, sai na próxima versão. **Falta** conferir com uma conta de verdade |
 | Quero jogar, a lista do site com tempos e dificuldade | Pronto na 0.9.0. **Falta** terminar de conferir com uma conta de verdade |
 | Mural, as conquistas de quem a pessoa segue | Pronto na 0.10.0. **Falta** conferir com uma conta de verdade |
 | O site por baixo dos panos | **Guardado para depois.** Estudo pronto em [site-no-app.md](site-no-app.md) |
@@ -78,6 +79,9 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - Opção de **minimizar para a bandeja**, com um aviso do Windows quando sai uma conquista.
 - Conquistas desbloqueadas só são conferidas a cada poucos segundos com Jogando aberta.
 - O Mural não consulta com a janela minimizada.
+
+### Próxima versão: tudo o que a pessoa já jogou
+- Aba **Coleção**, entre Lista e Quero jogar, com três jeitos de ver: lista, estante e linha do tempo.
 
 ## Decisões e motivos
 
@@ -202,7 +206,7 @@ Mocks: [CasualNoMore: perfil](https://claude.ai/artifact/J2WEoJMrgpzoniRpKETwA2)
 O site já tem uma página de perfil. Aqui, ele responde outra pergunta: **o que eu jogo agora?** Por isso a parte principal é **Perto de terminar**, com um botão que põe o jogo nas outras abas.
 
 ### O que foi escolhido
-Três caminhos foram desenhados: **A. Página**, **B. Painel ao lado** e **C. Coleção** (todos os jogos, com filtros). Ficou o **A**. O botão "Todos os jogos", que levaria ao C, não entrou.
+Três caminhos foram desenhados: **A. Página**, **B. Painel ao lado** e **C. Coleção** (todos os jogos, com filtros). Ficou o **A**. O C virou, depois, a aba [Coleção](#coleção).
 
 ### De onde vem cada coisa
 
@@ -229,6 +233,41 @@ A documentação não diz, mas o código do site mostra que a terceira devolve *
 
 ### A conferir com dados de verdade
 - [ ] As duas consultas com uma conta de verdade, e se os números batem com os do site.
+
+## Coleção
+
+Situação: **pronta, sai na próxima versão**. Falta conferir com uma conta de verdade.
+Mocks: [CasualNoMore: todos os jogos](https://claude.ai/artifact/61e8v7JMBS3x3Km6SwxQLc) (só abre para quem é dono).
+
+### Por que
+É o que a página *Completion Progress* do site mostra. Três caminhos foram desenhados, lista, estante e linha do tempo, e ficaram **os três**: a pessoa troca quando quiser.
+
+### De onde vem cada coisa
+| O que aparece | Consulta | Custo |
+|---|---|---|
+| Os jogos, o progresso, a situação, as datas, os marcos e os totais | `GetUserCompletionProgress` | A mesma do perfil (`GameLibrary`): uma a cada 500 jogos, guardada por 10 minutos |
+| As conquistas de um jogo, o tempo de jogo, os dias e a mais rara | `GetGameInfoAndUserProgress` | Uma ao abrir o jogo. O que o app já acompanha não custa nada |
+
+### Decisões e motivos
+| Decisão | Motivo |
+|---|---|
+| Aba própria, e não um botão no perfil | Pedido do dono do projeto |
+| As três visões têm os mesmos filtros, e o jogo aberto continua aberto ao trocar | São jeitos de ver a mesma coisa |
+| Na estante, passar o mouse mostra o jogo embaixo, num espaço de altura fixa | Se a altura mudasse, os ícones andariam embaixo do mouse |
+| Com as conquistas abertas, passar o mouse em outro jogo não troca | A página mudaria de tamanho embaixo do mouse |
+| Numa janela baixa, o jogo escolhido fica no lugar dos outros | Os dois não cabem |
+| A ordem das conquistas fica no alto, com os filtros, e não dentro do jogo aberto | Vale para todos os jogos |
+| Jogos só em softcore ficam de fora | Só hardcore conta, como no resto do app |
+| Com mais de 400 imagens, sair da aba as tira da memória | Com 2.000 jogos vistos um a um, ela cai de 263 para 148 MB |
+
+### Limites
+- O tempo até masterizar, que o site mostra, não sai em nenhum endpoint encontrado. Aparece o tempo total no jogo.
+- Os jogos de evento não vêm na consulta.
+- O site não conta subsets como inacabados. Aqui eles contam, com uma etiqueta, e dá para escondê-los.
+
+### A conferir com dados de verdade
+- [ ] Se os totais batem com os da página do site, descontados os subsets e os eventos.
+- [ ] As datas e os marcos.
 
 ## Quero jogar
 
@@ -340,7 +379,6 @@ O estudo está pronto em [site-no-app.md](site-no-app.md), e nada foi programado
 - [ ] Na bandeja, com uma conta de verdade: o menu do botão direito e o aviso do Windows quando sai uma conquista.
 
 ### Ideias, ainda sem decisão
-- Coleção: todos os jogos do perfil, com filtros por situação e por console. Está nos mocks do perfil.
 - Roteiro: a linha do jogo inteira, com "você está aqui", como mais uma visão de Jogando.
 - Passar para o .NET 10. Foi cogitado e adiado, porque o SDK instalado é o 9. Ficou mais importante: o 9 deixou de receber correções em 10/11/2026.
 - Remover as tags antigas que não tiverem release (v0.2.0, v0.3.0 e v0.3.1 são as prováveis).

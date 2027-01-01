@@ -2,7 +2,7 @@ namespace CasualNoMore;
 
 /// <summary>
 /// O perfil do usuário atual: os jogos dele e o que ganhou nas últimas semanas. Pontos, posição e lema já vêm com a atividade que o app consulta
-/// de tempos em tempos; o resto são duas consultas ao abrir, que ficam na memória por alguns minutos.
+/// de tempos em tempos; o resto são duas consultas ao abrir, que ficam na memória por alguns minutos. A dos jogos é a mesma da Coleção.
 /// </summary>
 public sealed class ProfileViewModel : IDisposable
 {
@@ -10,21 +10,23 @@ public sealed class ProfileViewModel : IDisposable
     static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10);
     readonly Watcher _watcher;
     readonly MainViewModel _model;
+    readonly GameLibrary _library;
     readonly Settings _settings;
     readonly ImageCache _images;
     readonly Func<DateTime> _now;
     readonly Dictionary<string, LazyImage> _pictures = [];
-    DateTime? _gamesAt, _earnedAt;
+    DateTime? _earnedAt, _updatedAt;
     int _turn, _loading;
     bool _open;
 
     /// <param name="clock">Os testes passam outro relógio.</param>
-    public ProfileViewModel(Watcher watcher, MainViewModel model, Settings settings, ImageCache images, Func<DateTime>? clock = null)
+    public ProfileViewModel(Watcher watcher, MainViewModel model, GameLibrary library, Settings settings, ImageCache images, Func<DateTime>? clock = null)
     {
-        (_watcher, _model, _settings, _images, _now) = (watcher, model, settings, images, clock ?? (() => DateTime.UtcNow));
+        (_watcher, _model, _library, _settings, _images, _now) = (watcher, model, library, settings, images, clock ?? (() => DateTime.UtcNow));
         watcher.Switched += Forget;
         watcher.Unlocked += Unlocked;
         model.Refreshed += Refresh;
+        library.Changed += Refresh;
     }
 
     public void Dispose()
@@ -32,6 +34,7 @@ public sealed class ProfileViewModel : IDisposable
         _watcher.Switched -= Forget;
         _watcher.Unlocked -= Unlocked;
         _model.Refreshed -= Refresh;
+        _library.Changed -= Refresh;
     }
 
     /// <summary>Algo que a tela mostra mudou.</summary>
@@ -58,14 +61,14 @@ public sealed class ProfileViewModel : IDisposable
 
     public Profile? User => _watcher.Profile;
     /// <summary>null enquanto não chega.</summary>
-    public IReadOnlyList<GameProgress>? Games { get; private set; }
+    public IReadOnlyList<GameProgress>? Games => _library.Games;
     /// <summary>Do mais novo para o mais antigo; null enquanto não chega.</summary>
     public IReadOnlyList<EarnedUnlock>? Earned { get; private set; }
-    public ApiException? GamesError { get; private set; }
+    public ApiException? GamesError => _library.Error;
     public ApiException? EarnedError { get; private set; }
-    public bool IsLoading => _loading > 0;
-    /// <summary>Quando tudo o que aparece ficou em dia pela última vez.</summary>
-    public DateTime? UpdatedAt { get; private set; }
+    public bool IsLoading => _loading > 0 || WantsGames && _library.IsLoading;
+    /// <summary>De quando é a parte mais antiga do que aparece.</summary>
+    public DateTime? UpdatedAt => !WantsGames ? _updatedAt : !WantsEarned ? _library.UpdatedAt : _updatedAt < _library.UpdatedAt ? _updatedAt : _updatedAt == null ? null : _library.UpdatedAt;
     /// <summary>A última atualização falhou, e o que está na tela é o de antes.</summary>
     public ApiException? Stale => IsLoading ? null : (WantsGames && Games != null ? GamesError : null) ?? (WantsEarned && Earned != null ? EarnedError : null);
     public int CurrentGame => _settings.Data.GameId;
@@ -116,13 +119,13 @@ public sealed class ProfileViewModel : IDisposable
     void Forget()
     {
         _turn++;
-        (Games, Earned, GamesError, EarnedError, _gamesAt, _earnedAt, UpdatedAt) = (null, null, null, null, null, null, null);
+        (Earned, EarnedError, _earnedAt, _updatedAt) = (null, null, null, null);
         if (_open) _ = LoadAsync();
     }
 
     void Unlocked(IReadOnlyList<Achievement> unlocked)
     {
-        (_gamesAt, _earnedAt) = (null, null);
+        _earnedAt = null;
         if (_open) _ = LoadAsync();
     }
 
@@ -131,37 +134,25 @@ public sealed class ProfileViewModel : IDisposable
     /// <summary>Busca o que falta ou ficou velho. Force: a pessoa pediu para atualizar.</summary>
     public async Task LoadAsync(bool force = false)
     {
-        if (force) (_gamesAt, _earnedAt) = (null, null);
-        var (turn, work) = (_turn, new List<Task>());
-        async Task Get<T>(Func<Task<T>> ask, Action<T> done, Action<ApiException?> fail)
-        {
-            fail(null);
-            try
-            {
-                if (_watcher.MustWait()) throw new ApiException(ApiErrorKind.RateLimit, "errLimit");
-                var result = await ask();
-                if (turn == _turn) done(result);
-            }
-            catch (ApiException e) { if (turn == _turn) fail(e); }
-            Changed?.Invoke(); // cada parte aparece assim que chega
-        }
-        if (WantsGames && Old(_gamesAt))
-        {
-            _gamesAt = Now; // já pediu: abrir e fechar depressa não pede de novo
-            work.Add(Get(_watcher.Api.GamesProgressAsync, games => Games = games, e => { GamesError = e; if (e != null) _gamesAt = null; }));
-        }
-        if (WantsEarned && Old(_earnedAt))
-        {
-            _earnedAt = Now;
-            var from = FirstDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
-            work.Add(Get(() => _watcher.Api.EarnedSinceAsync(from, Now), earned => Earned = earned, e => { EarnedError = e; if (e != null) _earnedAt = null; }));
-        }
-        if (work.Count == 0) return;
+        // cada parte aparece assim que chega
+        await Task.WhenAll(WantsGames ? _library.LoadAsync(force) : Task.CompletedTask, WantsEarned && (force || Old(_earnedAt)) ? LoadEarnedAsync() : Task.CompletedTask);
+    }
+
+    async Task LoadEarnedAsync()
+    {
+        var turn = _turn;
+        (_earnedAt, EarnedError) = (Now, null); // já pediu: abrir e fechar depressa não pede de novo
         _loading++;
         Changed?.Invoke();
-        try { await Task.WhenAll(work); }
+        try
+        {
+            if (_watcher.MustWait()) throw new ApiException(ApiErrorKind.RateLimit, "errLimit");
+            var from = FirstDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
+            var earned = await _watcher.Api.EarnedSinceAsync(from, Now);
+            if (turn == _turn) (Earned, _updatedAt) = (earned, Now);
+        }
+        catch (ApiException e) { if (turn == _turn) (EarnedError, _earnedAt) = (e, null); }
         finally { _loading--; }
-        if (turn == _turn && !(WantsGames && GamesError != null) && !(WantsEarned && EarnedError != null)) UpdatedAt = Now;
         Changed?.Invoke();
     }
 

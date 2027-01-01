@@ -23,7 +23,7 @@ Precisa de Windows 10 ou 11 de 64 bits. Não é preciso instalar nada.
 3. No rodapé, marque **Seguir o jogo atual**, para a janela trocar sozinha, ou clique em **Escolher jogo**.
 4. Deixe a janela na segunda tela, em **Jogando**. F11 entra e sai da tela cheia.
 
-As quatro abas, **Jogando**, **Lista**, **Quero jogar** e **Mural**, têm a mesma barra no alto, com o jogo, o progresso e o usuário, e o mesmo rodapé, com o tempo de jogo e as opções. Só muda o que está no meio. O que vale para uma aba só fica apagado nas outras.
+As cinco abas, **Jogando**, **Lista**, **Coleção**, **Quero jogar** e **Mural**, têm a mesma barra no alto, com o jogo, o progresso e o usuário, e o mesmo rodapé, com o tempo de jogo e as opções. Só muda o que está no meio. O que vale para uma aba só fica apagado nas outras.
 
 ## Jogando: para ver de longe
 
@@ -57,6 +57,22 @@ Em **O que aparece**, no rodapé, cada parte liga e desliga: a fila, a descriç�
 **Só hardcore conta**, como no app mobile: as obtidas só em softcore aparecem como "não conta". Nas porcentagens, a de cima é de todos os jogadores, na cor da raridade, e a de baixo, em dourado, só de hardcore.
 
 Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador não envia esses dados ao site.
+
+## Coleção: tudo o que você já jogou
+
+Todos os jogos em que você ganhou alguma conquista em hardcore, com três jeitos de ver:
+
+- **Lista:** um jogo por linha, com o progresso, a situação e a data. Numa janela larga, aparecem ao lado os **marcos** (o 1º, o 10º, o 25º e o 50º masterizado e, depois, um a cada 50) e quantos você masterizou por ano.
+- **Estante:** só os ícones, com a borda dourada nos masterizados e cinza nos zerados. As prateleiras são por console, por ano ou uma só. Passe o mouse para ver qual é o jogo.
+- **Linha do tempo:** mês a mês, com os em andamento no alto. Clique num ano para pular até ele.
+
+**Ordenar e filtrar:** pela última conquista, progresso, quanto falta, nome, console ou número de conquistas, e a seta inverte. Dá para filtrar por situação, console e nome, tudo junto.
+
+**Abrir um jogo** mostra as conquistas dele, o seu tempo de jogo, em quantos dias você o terminou e a sua conquista mais rara. No alto da aba, você escolhe a ordem das conquistas em todos os jogos: **ordem de desbloqueio**, da última que você ganhou à primeira, **ordem de exibição** do site ou **desbloqueadas primeiro**. Dali dá para **Acompanhar** ou **Ver no site**.
+
+Em **O que aparece**: o tamanho, os marcos, os masterizados por ano e os subsets.
+
+O tempo até masterizar, que aparece no site, não é enviado aos apps. Por isso, aqui você vê o tempo total no jogo.
 
 ## Quero jogar: o que começar depois
 
@@ -136,6 +152,8 @@ Quero jogar faz uma consulta a cada 500 jogos ao abrir, no máximo a cada 10 min
 
 O Mural só consulta enquanto está aberto. Ele faz uma consulta para saber os pontos de quem você segue e mais uma para cada pessoa que ganhou algo desde a última vez. Na primeira vez, é uma por pessoa, uma por segundo. Buscar um mês mais antigo também custa uma por pessoa.
 
+A Coleção faz uma consulta a cada 500 jogos ao abrir, guardada por 10 minutos, e é a mesma do perfil: abrir um depois do outro não gasta nada. Trocar de visão, ordenar e filtrar também não. Abrir um jogo custa uma.
+
 O perfil faz duas ao abrir, guardadas por 10 minutos: uma com os jogos e outra com a atividade. Quem tem mais de 500 jogos, ou mais de 500 conquistas em 14 semanas, gasta uma a mais a cada 500. Uma conquista nova com o perfil aberto as refaz.
 
 O seu tempo de jogo vem junto com a lista completa, então desligá-lo não economiza nada. A maior parte das consultas vem das conquistas desbloqueadas: a cada 5 segundos, são 720 por hora; a cada 30, são 120. Por isso ela só acontece com **Jogando** aberta. Nas outras abas e no perfil, os desbloqueios chegam com a lista completa ou no **Atualizar**.
@@ -167,7 +185,7 @@ src/
   Models/       jogo, conquista, perfil
   Services/     o que consultar e quando (Watcher), a sessão, a ordem da fila e o que fica salvo (Settings)
   ViewModels/   o que as telas mostram
-  Views/        janelas e as telas Jogando, Quero jogar, Mural e perfil
+  Views/        janelas e as telas Jogando, Coleção, Quero jogar, Mural e perfil
   Controls/     cartão de conquista, comentários, set masterizado, barra de tamanho e dicas
   Appearance/   cores (Palette, Theme) e textos em português e inglês (Lang)
   Assets/       ícone, fontes e bandeiras
