@@ -36,7 +36,7 @@ Em **O que aparece**, no rodapé, cada parte liga e desliga: a fila, a descriç�
 - **Sempre visível:** opção para manter a janela por cima do jogo.
 - **Português e inglês:** em **Configurações** ou na tela de entrada. Títulos e descrições das conquistas aparecem como estão no site.
 
-**Só hardcore conta**, como no app mobile: as obtidas só em softcore aparecem como "não conta". Nas porcentagens, a de cima é de todos os jogadores, na cor da raridade, e a de baixo, em dourado, só de hardcore.
+**Só hardcore conta:** as obtidas só em softcore aparecem como "não conta". Nas porcentagens, a de cima é de todos os jogadores, na cor da raridade, e a de baixo, em dourado, só de hardcore.
 
 Desafios ativos e progresso parcial (ex.: 7/10) não aparecem, porque o emulador não envia esses dados ao site.
 
@@ -105,7 +105,7 @@ O som toca por até 30 segundos. O app guarda uma cópia, então dá para mover 
 
 Em **Configurações**, que abre de qualquer aba, há dois temas. A troca vale na hora, e as abas e o que cada uma mostra são os mesmos nos dois.
 
-- **CasualNoMore:** o padrão, com as mesmas opções do app mobile: 8 fundos e qualquer cor de destaque.
+- **CasualNoMore:** o padrão, com 8 fundos e qualquer cor de destaque.
 - **RetroAchievements:** inspirado no site, com títulos azuis, links dourados, a letra Verdana, moldura dourada nas conquistas desbloqueadas e a barra com a taxa em hardcore e em softcore. Tem três fundos, **Escuro**, **Preto** e **Claro**. Não usa a cor de destaque nem as cores por raridade.
 
 Cada tema lembra o seu fundo. O fundo **Windows**, que é o padrão nos dois, acompanha o sistema, inclusive com o app aberto.

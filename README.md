@@ -127,9 +127,6 @@ O emulador não envia esses dados ao RetroAchievements.
 **Dá para ver as conquistas de outra pessoa?**
 Sim, em **Trocar usuário**, no perfil. As conquistas são públicas no site.
 
-**Existe para celular?**
-Sim: o [CasualNoMore](https://github.com/RichardPacco/CasualNoMore), com as mesmas regras.
-
 ## Desenvolvimento
 
 Feito em C# com WPF, no .NET 9. Precisa do SDK 9.0.300 ou mais novo, fixado no `global.json`.
@@ -149,10 +146,8 @@ src/
   Controls/     as peças das telas
   Appearance/   temas, cores e textos em português e inglês
 tests/          testes, e as imagens deste README
-docs/           guia de uso, planejamento e licenças
+docs/           guia de uso e licenças
 ```
-
-As decisões do projeto e os motivos de cada uma estão no [planejamento](docs/planejamento.md).
 
 ## Licença
 
