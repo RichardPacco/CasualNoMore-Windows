@@ -14,7 +14,7 @@ namespace CasualNoMore.Tests;
 
 /// <summary>Abre as janelas reais fora da tela. Com CNM_SHOTS definido, salva capturas nessa pasta.</summary>
 [Collection("Idioma")] // o idioma é global: não rodar junto com os outros testes de texto
-public class UiTests
+public partial class UiTests
 {
     [Fact]
     public void Telas_funcionam()
@@ -41,6 +41,7 @@ public class UiTests
 
     static void Run()
     {
+        if (Environment.GetEnvironmentVariable("CNM_VITRINE") is { Length: > 0 } showcase) { Showcase(showcase); return; }
         HelpTip.Invisible = true;
         Motion.Forced = false; // só a parte que olha o movimento o liga
         using var folder = new TempFolder();

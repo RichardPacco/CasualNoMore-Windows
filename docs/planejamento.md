@@ -2,7 +2,7 @@
 
 O que foi feito, por que foi feito assim e o que falta. Situação em 01/01/2027, versão **0.12.0**.
 
-Como usar o programa está no [README](../README.md). A descrição da última versão está em [novidades.md](novidades.md).
+Como usar o programa está no [README](../README.md) e no [guia](guia.md). A descrição da última versão está em [novidades.md](novidades.md).
 
 ## Situação
 
@@ -144,6 +144,22 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> Lista
 - Com `CNM_SHOTS=<pasta>`, esse teste também salva capturas das telas.
 - Com `CNM_PARTE=lista`, `quero`, `set` ou `jogando`, ele roda só uma parte, e todas podem rodar ao mesmo tempo. `jogando1`, `jogando2` e `jogando3` dividem a mais demorada. Sem isso, roda tudo.
 - Em cada aba, ele troca para o tema do site com a tela aberta, nas três versões, confere que nada é cortado e volta: tudo tem que ficar no lugar de antes. Com `CNM_TEMA=site`, ele roda inteiro no tema do site. Vale fazer isso antes de uma release.
+
+## Publicar uma versão
+
+1. Suba a `<Version>` em `src/CasualNoMore.csproj`, escreva em `docs/novidades.md` o que mudou (vira a descrição da release), faça commit e push.
+2. Crie e envie a tag, que precisa bater com a versão. Por exemplo, para a 0.13.0:
+
+       git tag v0.13.0
+       git push origin v0.13.0
+
+3. Acompanhe em **Actions > Build Windows**. Ao terminar, a release está publicada com o `.exe`.
+
+Para testar o build sem criar release: **Actions > Build Windows > Run workflow**.
+
+Se alguma tela mudou, refaça as imagens do README. São as telas de verdade, com jogos, pessoas e desenhos inventados em `tests/Vitrine.cs`:
+
+    $env:CNM_VITRINE = "$PWD\docs\img"; dotnet test --filter Telas_funcionam; $env:CNM_VITRINE = ""
 
 ## Segunda tela: a aba Jogando
 
