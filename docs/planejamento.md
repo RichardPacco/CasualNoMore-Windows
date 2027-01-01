@@ -91,6 +91,9 @@ Uma moldura para a live, no OBS. Saiu deste app; a história e as decisões dele
 - Correção: as dicas seguem o tamanho escolhido em cada aba. Elas abrem numa janela própria, e ficavam sempre em 100%.
 - README novo, com imagens de cada parte, e o [guia](guia.md) à parte.
 
+### Próxima versão
+- **Hashes em Quero jogar:** a ficha mostra os arquivos que o set aceita. Vêm de `GetGameHashes`, uma consulta por jogo aberto, guardada em `desktop_hashes.json` até o jogo ser atualizado. **Atualizar todos** não os busca de uma vez, o que dobraria as consultas: cada jogo pede os seus quando for aberto, e até lá ficam os que já havia. A ficha espera meio segundo num jogo antes de perguntar: passar por vários não gasta uma em cada um.
+
 ## Decisões e motivos
 
 | Decisão | Motivo |
@@ -140,7 +143,7 @@ RetroAchievements ──> Watcher ──> MainViewModel ──> Lista
 
 ## Testes
 
-- `dotnet test` roda **224 testes**, com um site falso: sem internet e sem os dados do usuário.
+- `dotnet test` roda **227 testes**, com um site falso: sem internet e sem os dados do usuário.
 - Um deles abre as telas reais fora da área visível e confere textos cortados e áreas sobrepostas em 720p, 1080p e na janela mínima.
 - Com `CNM_SHOTS=<pasta>`, esse teste também salva capturas das telas.
 - Com `CNM_PARTE=lista`, `quero`, `set` ou `jogando`, ele roda só uma parte, e todas podem rodar ao mesmo tempo. `jogando1`, `jogando2` e `jogando3` dividem a mais demorada. Sem isso, roda tudo.

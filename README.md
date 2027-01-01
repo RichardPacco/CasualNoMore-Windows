@@ -54,9 +54,9 @@ Todos os jogos que você já começou, zerou ou masterizou, com ordem, filtros, 
 
 ### Quero jogar
 
-A sua lista *Want to Play* com o que ajuda a escolher: tempo para zerar e para masterizar, pontos por hora, perdíveis, a conquista mais rara e quantas pessoas jogaram. Na dúvida, **Me surpreenda** sorteia um.
+A sua lista *Want to Play* com o que ajuda a escolher: tempo para zerar e para masterizar, pontos por hora, perdíveis, a conquista mais rara e quantas pessoas jogaram. A ficha de cada jogo mostra também os hashes dos arquivos que o set aceita. Na dúvida, **Me surpreenda** sorteia um.
 
-![A aba Quero jogar, com a tabela de jogos e a ficha do escolhido](docs/img/quero-jogar.png)
+![A aba Quero jogar, com a tabela de jogos e a ficha do escolhido, com os hashes](docs/img/quero-jogar.png)
 
 ### Mural
 

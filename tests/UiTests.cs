@@ -807,6 +807,7 @@ public partial class UiTests
         site.Numbers.Clear();
         foreach (var (g, i) in games.Concat(others).Select((g, i) => (g, i)))
             site.Numbers[400 + i] = FakeSite.Number((g.Mastery, g.Samples), (g.Beat, g.Samples), g.Players, Enumerable.Range(0, g.Set).Select(k => (Retro: g.Points / g.Set * (k == 0 ? 9 : 1), Awarded: Math.Max(1, g.Players / (k + 2)), Missable: k < g.Missable)).ToArray());
+        site.Hashes[400] = [FakeSite.Hash("Légua (Brazil) (Rev 1) (Translation Patch by Someone With A Long Name).sms", "0f1e2d3c4b5a69788796a5b4c3d2e1f0", "nointro", "rapatches"), .. Enumerable.Range(1, 6).Select(i => FakeSite.Hash($"Légua (World) (Rev {i}).sms", $"{i}28abb48b33871c909403c90b9b0{i}a4c", "nointro"))];
         (o.Open, o.Card, o.Auto, o.Order, o.Down, o.Columns) = (false, true, true, WantOrder.Mastery, false, [.. WantOptions.DefaultColumns]);
         window.ShowPlay(false);
         _ = watcher.WatchAsync(1);
@@ -862,6 +863,42 @@ public partial class UiTests
         Assert.Equal("40 jogos", Part<TextBlock>("Count").Text);
         WantView.Card Side() => (WantView.Card)Part<ContentControl>("SideContent").Content;
         Assert.Equal(("Légua", "Dados de hoje", false), (Side().Name, Side().When, Side().IsCurrent));
+        // os hashes do primeiro, que já vieram: o nome, de onde vem e o hash
+        ContentControl Sheet() => Part<ContentControl>("SideContent");
+        List<Border> Files() => FindAll<Border>(Sheet()).Where(b => b.IsVisible && b.Name == "Back" && b.DataContext is WantView.HashLine).ToList();
+        Assert.True(Side().Hashes is { Count: "7", Lines.Count: 4, More: "Mostrar os outros 3", CanRetry: false, Message: "" }, $"{Side().Hashes}");
+        Assert.Equal(("Légua (Brazil) (Rev 1) (Translation Patch by Someone With A Long Name).sms", "No-Intro, RAPatches"), (Side().Hashes!.Lines[0].Name, Side().Hashes!.Lines[0].Source));
+        void HashesFit(string where)
+        {
+            var area = FindAll<StackPanel>(view).Single(p => p.Name == "HashArea" && p.IsVisible);
+            foreach (var text in FindAll<TextBlock>(area).Where(t => t.IsVisible && t.Text != ""))
+            {
+                Assert.True(LayoutInformation.GetLayoutClip(text) == null, $"{where}: \"{text.Text}\" cortado");
+                var at = text.TransformToAncestor(area).TransformBounds(new(text.RenderSize));
+                Assert.True(at.Left >= -0.6 && at.Right <= area.ActualWidth + 0.6, $"{where}: \"{text.Text}\" passa da ficha");
+            }
+        }
+        HashesFit("hashes");
+        Assert.Equal(4, Files().Count);
+        if (shots != null) { Find<ScrollViewer>(Sheet(), _ => true).ScrollToEnd(); Pause(200); Save(window, shots, "quero_hashes"); }
+        FindAll<Button>(Sheet()).Single(b => b.Name == "HashMore").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Pause(60);
+        Assert.Equal((7, 7, ""), (Files().Count, Side().Hashes!.Lines.Count, Side().Hashes!.More));
+        Find<ScrollViewer>(Sheet(), _ => true).ScrollToEnd();
+        Pause(40);
+        rows.SelectedIndex = 1; // outro jogo: a ficha volta ao alto, e diz o que houve com os dele
+        Pause(60);
+        Assert.Equal((0.0, "Buscando..."), (Find<ScrollViewer>(Sheet(), _ => true).VerticalOffset, Side().Hashes!.Message));
+        site.Failing = "GetGameHashes";
+        Pass(1);
+        Assert.True(Side().Hashes is { CanRetry: true, Lines.Count: 0, Message.Length: > 10 });
+        HashesFit("com erro");
+        site.Failing = "";
+        FindAll<Button>(Sheet()).Single(b => b.Name == "HashRetry" && b.IsVisible).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Wait(() => Side().Hashes!.Message == "O site ainda não tem nenhum arquivo registrado para este jogo.");
+        HashesFit("sem nenhum");
+        rows.SelectedIndex = 0;
+        Pause(60);
         Press("Head_missable");
         Press("Head_missable");
         Assert.Equal(("Perdíveis ↓", "112", WantView.Look.Danger), (FindAll<Button>(Part<StackPanel>("Heads")).Single(b => b.Name == "Head_missable").Content, List().First().Cells[5].Value, List().First().Cells[5].Look));
@@ -901,9 +938,12 @@ public partial class UiTests
                 if (shots != null) { Pause(250); Save(window, shots, $"quero_{language}_{w}x{h}"); }
                 if (Shown("Side")) continue;
                 // sem a ficha ao lado, um clique a abre embaixo do jogo, e outro fecha
+                site.Hashes[List().ElementAt(4).Id] = site.Hashes[400];
                 Open(4);
+                Pass(1);
                 Assert.True(List().ElementAt(4).IsOpen && List().Count(r => r.IsOpen) == 1);
                 Fits($"quero {language} {w}x{h} aberto");
+                HashesFit($"quero {language} {w}x{h} aberto");
                 if (shots != null) Save(window, shots, $"quero_{language}_{w}x{h}_ficha");
                 Open(4);
                 Assert.DoesNotContain(List(), r => r.IsOpen);

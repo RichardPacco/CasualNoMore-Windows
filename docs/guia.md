@@ -63,6 +63,7 @@ A sua lista *Want to Play* do RetroAchievements, com o que ajuda a escolher: tem
 - **Ordenar:** clique no título de uma coluna. Clicar de novo inverte.
 - **Filtrar:** pelo nome, pelo tempo para masterizar, por console ou só os jogos sem perdíveis. **Me surpreenda** sorteia um dos que sobraram.
 - **Ficha ao lado:** todos os dados do jogo. **Acompanhar** o põe nas outras abas.
+- **Hashes:** na ficha, os arquivos do jogo que o set aceita, com o nome e de onde cada um vem, como No-Intro ou Redump. Se o hash do seu arquivo for um deles, as conquistas funcionam. Dá para desligar em **O que aparece**.
 - **Busca automática:** os dados chegam sozinhos, um jogo por segundo, e ficam guardados no computador. A busca espera enquanto você joga. **Atualizar este jogo** e **Atualizar todos** os pedem de novo.
 - **Tamanho e colunas:** em **O que aparece**. As colunas que não cabem na janela continuam na ficha.
 
@@ -135,7 +136,7 @@ Só com **Jogando** aberta, há mais duas, e cada uma pode ser desligada nas op�
 | Tempo em que cada conquista costuma sair | Uma por jogo, guardada por uma semana |
 | Comentários | Uma por conquista que aparece |
 
-Quero jogar faz uma consulta a cada 500 jogos ao abrir, no máximo a cada 10 minutos, e uma por jogo para buscar os dados dele, que ficam guardados.
+Quero jogar faz uma consulta a cada 500 jogos ao abrir, no máximo a cada 10 minutos, e uma por jogo para buscar os dados dele, que ficam guardados. Os hashes custam mais uma, só dos jogos que você abrir, e ficam guardados até você atualizar o jogo.
 
 O Mural só consulta enquanto está aberto. Ele faz uma consulta para saber os pontos de quem você segue e mais uma para cada pessoa que ganhou algo desde a última vez. Na primeira vez, é uma por pessoa, uma por segundo. Buscar um mês mais antigo também custa uma por pessoa.
 

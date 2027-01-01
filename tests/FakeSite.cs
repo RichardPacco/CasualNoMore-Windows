@@ -49,6 +49,12 @@ sealed class FakeSite : HttpMessageHandler
         MedianTimeToBeatHardcore = beat.Hours > 0 ? (int?)(beat.Hours * 3600) : null, TimesUsedInHardcoreBeatMedian = beat.Samples,
         Achievements = achievements.Select((a, i) => new { ID = i + 1, Points = 10, TrueRatio = a.Retro, Type = a.Missable ? "missable" : null, NumAwarded = a.Awarded, NumAwardedHardcore = a.Awarded / 2 }).ToList(),
     };
+    /// <summary>Os arquivos que o set de cada jogo aceita, com Hash, e de quais jogos eles foram pedidos.</summary>
+    public Dictionary<int, List<object>> Hashes { get; } = [];
+    public List<int> HashesAsked { get; } = [];
+    /// <summary>Segura a resposta dos hashes até ser liberada.</summary>
+    public TaskCompletionSource? HashGate { get; set; }
+    public static object Hash(string name, string md5, params string[] labels) => new { MD5 = md5, Name = name, Labels = labels, PatchUrl = (string?)null };
     /// <summary>Quem a conta da chave segue.</summary>
     public List<Followed> Follows { get; } = [];
     public sealed record Win(DateTime At, int Id, bool Hardcore = true, string Title = "", string Description = "", int Points = 10, int Game = 1, string GameTitle = "Jogo de exemplo", string Console = "PlayStation 2");
@@ -167,6 +173,11 @@ sealed class FakeSite : HttpMessageHandler
                 string When(string key) => DateTimeOffset.FromUnixTimeSeconds(long.Parse(query[key]!)).ToString("yyyy-MM-dd HH:mm:ss");
                 body = Won.Where(w => string.CompareOrdinal(w.Date, When("f")) >= 0 && string.CompareOrdinal(w.Date, When("t")) <= 0).OrderBy(w => w.Date, StringComparer.Ordinal).Take(500)
                     .Select(w => new { w.Date, HardcoreMode = w.Hardcore ? 1 : 0, AchievementID = w.Id, Title = $"Conquista {w.Id}", BadgeName = "00136", Points = 10, GameTitle = "Jogo de exemplo", GameID = 1 });
+                break;
+            case "GetGameHashes":
+                HashesAsked.Add(int.Parse(query["i"]!));
+                if (HashGate != null) await HashGate.Task;
+                body = new { Results = Hashes.GetValueOrDefault(int.Parse(query["i"]!)) ?? [] };
                 break;
             case "GetGameProgression":
                 if (Gate != null) await Gate.Task;

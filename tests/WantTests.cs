@@ -211,6 +211,109 @@ public sealed class WantTests : IDisposable
     }
 
     [Fact]
+    public void Hashes_so_do_jogo_escolhido_uma_vez_e_guardados()
+    {
+        _site.Hashes[5] = [FakeSite.Hash("Deriva (USA).chd", "BBBB2222", "redump"), FakeSite.Hash("Deriva (Japan) (Ru).chd", "aaaa1111", "redump", "rapatches", "novidade"), FakeSite.Hash("repetido", "aaaa1111"), FakeSite.Hash("sem hash", "")];
+        _want.IsOpen = true;
+        // enquanto os números chegam, o primeiro da lista muda sozinho: só o que a pessoa escolheu conta
+        _want.Show(1, chosen: false);
+        Pass(2);
+        Assert.Empty(_site.HashesAsked);
+        Assert.False(_want.WantsHashes(1));
+        // passando por vários, só o último
+        foreach (var id in new[] { 2, 3, 6, 5 }) { _want.Show(id, chosen: true); Pass(0.2); }
+        Assert.Empty(_site.HashesAsked);
+        Assert.True(_want.WantsHashes(5));
+        Pass(1);
+        Assert.Equal([5], _site.HashesAsked);
+        Assert.Equal([("Deriva (Japan) (Ru).chd", "aaaa1111", "Redump, RAPatches, novidade"), ("Deriva (USA).chd", "bbbb2222", "Redump")], _want.HashesOf(5)!.Select(h => (h.Name, h.Md5, h.Source)));
+        // de volta ao mesmo, e até com o app aberto de novo, não pergunta outra vez; um jogo sem nenhum também não
+        foreach (var id in new[] { 6, 5, 6 }) { _want.Show(id, chosen: true); Pass(1); }
+        Assert.Equal([5, 6], _site.HashesAsked);
+        Assert.Empty(_want.HashesOf(6)!);
+        Assert.Equal(2, new Settings(_folder.Path).Hashes.Of(5)!.Count);
+        // nem um ano depois: só quando a pessoa atualizar o jogo
+        _now = _now.AddDays(365);
+        Pass(1);
+        // e um jogo que ainda não tem set não tem o que aceitar
+        _want.Options.Empty = true;
+        _want.Save();
+        Assert.Contains(_want.Shown, e => e.Game.Id == 4);
+        _want.Show(4, chosen: true);
+        Pass(1);
+        Assert.Equal([5, 6], _site.HashesAsked);
+    }
+
+    [Fact]
+    public async Task Hashes_vem_de_novo_quando_o_jogo_e_atualizado()
+    {
+        _site.Hashes[5] = [FakeSite.Hash("Deriva (USA).chd", "aaaa")];
+        _want.IsOpen = true;
+        Pass(20);
+        foreach (var id in new[] { 5, 6, 1 }) { _want.Show(id, chosen: true); Pass(1); }
+        // um jogo: junto com os números dele, e uma vez só, mesmo com a ficha aberta nele
+        _site.Hashes[1] = [FakeSite.Hash("Couraça (Brasil).sfc", "cccc")];
+        _site.HashGate = new();
+        var update = _want.UpdateAsync(1);
+        Pass(2);
+        _site.HashGate.SetResult();
+        await update;
+        Pass(2);
+        Assert.Equal([5, 6, 1, 1], _site.HashesAsked);
+        Assert.Equal("cccc", Assert.Single(_want.HashesOf(1)!).Md5);
+        // todos: os do jogo da ficha vêm logo, e os outros, só quando a pessoa os abrir; até lá, ficam os que já havia
+        _site.Hashes[5] = [FakeSite.Hash("Deriva (USA) (Rev 1).chd", "bbbb")];
+        _want.UpdateAll();
+        Pass(20);
+        Assert.Equal([5, 6, 1, 1, 1], _site.HashesAsked);
+        Assert.Equal("aaaa", _want.HashesOf(5)![0].Md5);
+        Assert.True(new Settings(_folder.Path).Hashes is var saved && saved.Needs(5) && saved.Needs(6) && !saved.Needs(1)); // vale também com o app aberto de novo
+        _want.Show(5, chosen: true);
+        Pass(3);
+        Assert.Equal([5, 6, 1, 1, 1, 5], _site.HashesAsked);
+        Assert.Equal("bbbb", _want.HashesOf(5)![0].Md5);
+        // sem resposta do site, os antigos continuam na ficha, sem insistir
+        _site.Failing = "GetGameHashes";
+        var calls = _site.Calls.Count(c => c == "GetGameHashes");
+        _want.UpdateAll();
+        Pass(20);
+        Assert.Equal((calls + 1, "bbbb", null), (_site.Calls.Count(c => c == "GetGameHashes"), _want.HashesOf(5)![0].Md5, _want.HashesErrorOf(5)));
+    }
+
+    [Fact]
+    public async Task Hashes_com_erro_dizem_o_motivo_e_nao_insistem_sozinhos()
+    {
+        _want.IsOpen = true;
+        Pass(20);
+        _site.Failing = "GetGameHashes";
+        _want.Show(1, chosen: false); // com os números prontos, o primeiro da lista também vale
+        Pass(10);
+        Assert.True(_want.HashesErrorOf(1) is { Kind: ApiErrorKind.Server } && _want.HashesOf(1) == null && _site.Calls.Count(c => c == "GetGameHashes") == 1);
+        _site.Failing = "";
+        await _want.AskHashesAsync(1);
+        Assert.True(_want.HashesErrorOf(1) == null && _want.HashesOf(1) is { Count: 0 });
+        // Atualizar este jogo os traz de novo
+        _site.Hashes[1] = [FakeSite.Hash("Couraça (Brasil).sfc", "cccc")];
+        await _want.UpdateAsync(1);
+        Assert.Equal("cccc", Assert.Single(_want.HashesOf(1)!).Md5);
+        // mesmo depois de um erro na ficha: ele some
+        _site.Failing = "GetGameHashes";
+        _want.Show(3, chosen: true);
+        Pass(1);
+        Assert.NotNull(_want.HashesErrorOf(3));
+        _site.Failing = "";
+        await _want.UpdateAsync(3);
+        Assert.True(_want.HashesErrorOf(3) == null && _want.HashesOf(3) is { Count: 0 });
+        // desligados, nenhuma consulta
+        _want.Options.Hashes = false;
+        var asked = _site.HashesAsked.Count;
+        _want.Show(2, chosen: true);
+        Pass(3);
+        await _want.UpdateAsync(2);
+        Assert.Equal(asked, _site.HashesAsked.Count);
+    }
+
+    [Fact]
     public void Atualizar_todos_comeca_pelos_que_faltam_e_segue_pelos_mais_antigos()
     {
         _want.Options.Auto = false;

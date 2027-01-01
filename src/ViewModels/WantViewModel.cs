@@ -220,8 +220,9 @@ public sealed class WantViewModel : IDisposable
     public void UpdateAll()
     {
         if (_fetcher.IsRunning) return;
-        _halted = false;
+        (_halted, _hashesFailed) = (false, 0);
         _fetcher.Start(WithSet.Select(e => e.Game.Id), _playing());
+        _settings.Hashes.Outdate(WithSet.Select(e => e.Game.Id));
         Tick();
     }
 
@@ -243,6 +244,7 @@ public sealed class WantViewModel : IDisposable
         _fetcher.Tick();
         if (!_open) return;
         if (_arrived && Now - _drawnAt >= Redraw) Refresh();
+        if (WantsHashes(_card) && _hashesOf == 0 && Updating != _card && _hashesFailed != _card && Now - _cardAt >= Settle) _ = AskHashesAsync(_card);
         Progress();
     }
 
@@ -271,10 +273,54 @@ public sealed class WantViewModel : IDisposable
             if (_watcher.MustWait()) throw new ApiException(ApiErrorKind.RateLimit, "errLimit");
             await _fetcher.AskAsync(game);
             _settings.Stats.Save();
+            _settings.Hashes.Outdate([game]);
+            if (Options.Hashes)
+            {
+                _settings.Hashes.Put(game, await _watcher.Api.HashesAsync(game));
+                if (_hashesFailed == game) _hashesFailed = 0;
+            }
             _note = () => Lang.T("wantUpdated");
         }
         catch (ApiException e) { _note = () => e.Message; }
         finally { Updating = 0; }
+        Refresh();
+    }
+
+    // ---------- os hashes, na ficha ----------
+
+    /// <summary>A ficha só os busca depois de parar num jogo: quem passa por vários com as setas ou digita na busca não gasta uma consulta em cada um.</summary>
+    static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(500);
+    int _card, _hashesOf, _hashesFailed;
+    bool _cardChosen;
+    DateTime _cardAt;
+    ApiException? _hashesError;
+
+    /// <summary>A ficha mostra este jogo.</summary>
+    /// <param name="chosen">A pessoa o escolheu. Senão, é só o primeiro da lista, que pode mudar a cada resposta enquanto a busca dos números anda.</param>
+    public void Show(int game, bool chosen)
+    {
+        if (game != _card) (_card, _cardAt) = (game, Now);
+        _cardChosen = chosen;
+    }
+
+    public IReadOnlyList<GameHash>? HashesOf(int game) => _settings.Hashes.Of(game);
+    /// <summary>Por que não vieram, se não vieram.</summary>
+    public ApiException? HashesErrorOf(int game) => _hashesFailed == game && HashesOf(game) == null ? _hashesError : null;
+    /// <summary>Serão buscados sem a pessoa fazer mais nada. Um jogo que ainda não tem set não tem o que aceitar, e a resposta guardada ficaria velha quando o set saísse.</summary>
+    public bool WantsHashes(int game) => Options.Hashes && game != 0 && game == _card && (_cardChosen || !_fetcher.IsRunning) && _settings.Hashes.Needs(game) && WithSet.Any(e => e.Game.Id == game);
+
+    public async Task AskHashesAsync(int game)
+    {
+        if (_hashesOf != 0) return;
+        (_hashesOf, _hashesFailed, _hashesError) = (game, 0, null);
+        Refresh();
+        try
+        {
+            if (_watcher.MustWait()) throw new ApiException(ApiErrorKind.RateLimit, "errLimit");
+            _settings.Hashes.Put(game, await _watcher.Api.HashesAsync(game));
+        }
+        catch (ApiException e) { (_hashesFailed, _hashesError) = (game, e); }
+        finally { _hashesOf = 0; }
         Refresh();
     }
 

@@ -27,8 +27,14 @@ public partial class WantView : UserControl
     public sealed record Fact(string Label, string Value, string Note = "", bool Danger = false);
     public sealed record Choice(string Value, string Text);
 
+    /// <param name="Inline">Na ficha que abre embaixo do jogo, que tem outro fundo.</param>
+    public sealed record HashLine(string Name, string Md5, string Source, bool Inline);
+    /// <summary>Os arquivos que o set aceita. More é o botão que mostra os outros, quando são muitos.</summary>
+    public sealed record HashCard(string Count, IReadOnlyList<HashLine> Lines, string Message, bool CanRetry, string More);
+
     /// <summary>A ficha de um jogo.</summary>
-    public sealed record Card(int Id, string Name, string About, LazyImage Picture, Fact Mastery, Fact Beat, IReadOnlyList<Fact> Facts, bool IsCurrent, string When, bool CanUpdate)
+    /// <param name="Hashes">null com eles desligados, ou num jogo que ainda não tem set.</param>
+    public sealed record Card(int Id, string Name, string About, LazyImage Picture, Fact Mastery, Fact Beat, IReadOnlyList<Fact> Facts, HashCard? Hashes, bool IsCurrent, string When, bool CanUpdate)
     {
         public IReadOnlyList<Fact> All => [Mastery, Beat, .. Facts];
         public string TrackName => $"{Lang.T("track")}: {Name}";
@@ -272,6 +278,8 @@ public partial class WantView : UserControl
     {
         var beside = Side.Visibility == Visibility.Visible;
         _picked = (_want.Shown.FirstOrDefault(e => e.Game.Id == _chosen) ?? _want.Shown.FirstOrDefault())?.Game.Id ?? 0;
+        var (shown, chosen) = beside ? (_picked, _picked == _chosen) : (_want.Shown.Any(e => e.Game.Id == _opened) ? _opened : 0, true);
+        _want.Show(shown, chosen);
         var rows = new List<Row>(_want.Shown.Count);
         foreach (var entry in _want.Shown)
         {
@@ -284,7 +292,12 @@ public partial class WantView : UserControl
                 !beside, !beside && _opened == id ? CardOf(entry) : null, beside && _picked == id);
             rows.Add(row);
         }
-        if (beside && _want.Shown.FirstOrDefault(e => e.Game.Id == _picked) is { } picked) SideContent.Content = CardOf(picked);
+        if (beside && _want.Shown.FirstOrDefault(e => e.Game.Id == _picked) is { } picked)
+        {
+            var other = SideContent.Content is not Card { Id: var last } || last != _picked;
+            SideContent.Content = CardOf(picked);
+            if (other) FindScroll(SideContent)?.ScrollToTop(); // a ficha anterior podia estar rolada até os hashes
+        }
         var top = _turn != _want.Turn;
         _turn = _want.Turn;
         // volta ao começo antes de trocar as linhas: depois, a lista se ancora no jogo que estava à vista e para um pouco abaixo do primeiro
@@ -331,7 +344,33 @@ public partial class WantView : UserControl
         var when = _want.NoteOf(e.Game.Id) is { Length: > 0 } note ? note : e.Game.Achievements == 0 ? Lang.T("wantNoSetYet") : e.Stats is not { } stats ? Lang.T("wantNoData") : When(stats.At);
         return new(e.Game.Id, e.Game.Name, About(e.Game), _want.Picture(e.Game.Icon), Of(WantOrder.Mastery, "wantToMaster"), Of(WantOrder.Beat, "wantToBeat"),
             new[] { WantOrder.Achievements, WantOrder.Points, WantOrder.Rate, WantOrder.Retro, WantOrder.Ratio, WantOrder.Players, WantOrder.Rarest, WantOrder.Missable }.Select(c => Of(c, "want_" + c)).ToList(),
-            e.Game.Id == _want.CurrentGame, when, !updating && _want.Updating == 0 && e.Game.Achievements > 0);
+            Options.Hashes && e.Game.Achievements > 0 ? HashesOf(e.Game.Id) : null, e.Game.Id == _want.CurrentGame, when, !updating && _want.Updating == 0 && e.Game.Achievements > 0);
+    }
+
+    // ---------- os hashes ----------
+
+    /// <summary>Quantos aparecem antes do "Mostrar os outros".</summary>
+    const int FewHashes = 4;
+    int _allHashes; // o jogo que mostra todos
+
+    HashCard HashesOf(int game)
+    {
+        if (_want.HashesErrorOf(game) is { } error) return new("", [], error.Message, true, "");
+        if (_want.HashesOf(game) is not { } files) return new("", [], Lang.T(_want.WantsHashes(game) || _want.Updating == game ? "hashLoading" : "hashClick"), false, "");
+        if (files.Count == 0) return new("", [], Lang.T("hashNone"), false, "");
+        var rest = _allHashes == game || files.Count <= FewHashes + 1 ? 0 : files.Count - FewHashes; // para esconder um só, não vale o botão
+        return new(files.Count.ToString("N0", Lang.Culture), files.Take(files.Count - rest).Select(f => new HashLine(f.Name != "" ? f.Name : Lang.T("hashNoName"), f.Md5, f.Source, Side.Visibility != Visibility.Visible)).ToList(),
+            "", false, rest > 0 ? Lang.T("hashMore", rest) : "");
+    }
+
+    void MoreHashes_Click(object sender, RoutedEventArgs e) { _allHashes = CardAt(sender).Id; Refresh(); }
+    async void RetryHashes_Click(object sender, RoutedEventArgs e) => await _want.AskHashesAsync(CardAt(sender).Id);
+
+    static ScrollViewer? FindScroll(DependencyObject at)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(at); i++)
+            if (System.Windows.Media.VisualTreeHelper.GetChild(at, i) is var child && (child as ScrollViewer ?? FindScroll(child)) is { } found) return found;
+        return null;
     }
 
     string When(DateTime at) => at.ToLocalTime().Date == _want.Now.ToLocalTime().Date ? Lang.T("wantDataToday") : Lang.T("wantDataOf", at.ToLocalTime());
@@ -469,7 +508,7 @@ public partial class WantView : UserControl
         SizeOption.Show(Options.Zoom, _fits);
         var (have, total) = _want.Known;
         var about = total == 0 ? "" : have < total ? Lang.T("wantPartial", have, total) : _want.Oldest is { } oldest ? Lang.T("wantSaved", total, oldest.ToLocalTime()) : "";
-        var state = $"{Lang.Current} {string.Join(",", Options.Columns.Order())} {Options.Card} {Options.Hacks} {Options.Subsets} {Options.Empty} {Options.Auto} {_hidden} {about}";
+        var state = $"{Lang.Current} {string.Join(",", Options.Columns.Order())} {Options.Card} {Options.Hacks} {Options.Subsets} {Options.Empty} {Options.Auto} {Options.Hashes} {_hidden} {about}";
         if (state == _options) return; // não refaz à toa: a pessoa pode estar com o mouse numa delas
         _options = state;
         var (focus, at) = ((Keyboard.FocusedElement as FrameworkElement)?.Name, OptionsScroll.VerticalOffset);
@@ -492,6 +531,7 @@ public partial class WantView : UserControl
         Add("wantWithoutSet", null, Options.Empty, v => Options.Empty = v);
         Head("wantCardHead");
         Add("wantCard", "wantCardHelp", Options.Card, v => Options.Card = v);
+        Add("hashes", "hashesCost", Options.Hashes, v => Options.Hashes = v);
         Head("wantFetch", "wantFetchHelp");
         var choices = new UniformGrid { Rows = 1, Margin = new(0, 0, -6, 0) };
         foreach (var auto in new[] { true, false })

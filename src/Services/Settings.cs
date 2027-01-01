@@ -100,6 +100,8 @@ public sealed class WantOptions
     public bool Subsets { get; set; } = true;
     /// <summary>Jogos que ainda não têm conquistas.</summary>
     public bool Empty { get; set; }
+    /// <summary>Os arquivos que o set aceita, na ficha: uma consulta por jogo que a pessoa abrir.</summary>
+    public bool Hashes { get; set; } = true;
     /// <summary>Busca sozinho os números dos jogos que ainda não os têm.</summary>
     public bool Auto { get; set; } = true;
     public string Order { get; set; } = WantOrder.Mastery;
@@ -177,6 +179,7 @@ public sealed class Settings
     public string Folder { get; }
     public SettingsData Data { get; }
     public GameStatsStore Stats { get; }
+    public HashStore Hashes { get; }
 
     public Settings(string folder)
     {
@@ -184,6 +187,7 @@ public sealed class Settings
         Directory.CreateDirectory(folder);
         _file = Path.Combine(folder, "desktop.json");
         Stats = new(this);
+        Hashes = new(this);
         Data = Read<SettingsData>(_file) ?? new();
         // Um arquivo editado à mão não pode virar uma enxurrada de consultas.
         Data.UnlockSeconds = Math.Clamp(Data.UnlockSeconds, 1, 30);

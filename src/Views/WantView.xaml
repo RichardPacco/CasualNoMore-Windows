@@ -96,6 +96,39 @@
         </StackPanel>
       </Border>
     </DataTemplate>
+    <!-- os arquivos que o set aceita -->
+    <DataTemplate x:Key="Hash">
+      <Border x:Name="Back" CornerRadius="{DynamicResource R8}" Background="{DynamicResource FigureBack}" BorderBrush="{DynamicResource ButtonLine}" BorderThickness="{DynamicResource ButtonEdge}" Padding="11,8" Margin="0,0,0,6">
+        <StackPanel>
+          <WrapPanel>
+            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="{DynamicResource NameWeight}" Foreground="{DynamicResource PlaceName}" TextWrapping="Wrap" Margin="0,0,8,0" />
+            <Border x:Name="Tag" CornerRadius="{DynamicResource R6}" Padding="6,0,6,1" Margin="0,1,0,0" Background="{DynamicResource TagBack}" VerticalAlignment="Center"><TextBlock Text="{Binding Source}" FontSize="11" FontWeight="{DynamicResource ButtonWeight}" Foreground="{DynamicResource TagInk}" TextWrapping="Wrap" /></Border>
+          </WrapPanel>
+          <TextBlock Text="{Binding Md5}" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource Dim}" TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Inline}" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Panel}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Source}" Value=""><Setter TargetName="Tag" Property="Visibility" Value="Collapsed" /></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <DataTemplate x:Key="Hashes">
+      <StackPanel x:Name="HashArea">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
+          <TextBlock Text="{DynamicResource T_hashes}" Style="{StaticResource Head}" FontSize="16" VerticalAlignment="Center" /><local:HelpTip Text="{DynamicResource T_hashesHelp}" />
+          <TextBlock Text="{Binding Hashes.Count}" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="8,0,0,0" />
+        </StackPanel>
+        <TextBlock Text="{Binding Hashes.Message}" Style="{StaticResource Note}" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="HashRetry" Content="{DynamicResource T_retry}" Background="{DynamicResource ButtonAlt}" Margin="0,8,0,0" Click="RetryHashes_Click" />
+        <ItemsControl ItemsSource="{Binding Hashes.Lines}" ItemTemplate="{StaticResource Hash}" Focusable="False" />
+        <Button x:Name="HashMore" Content="{Binding Hashes.More}" Style="{StaticResource LinkTool}" Margin="-10,0,0,0" FontSize="13" Click="MoreHashes_Click" />
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Hashes}" Value="{x:Null}"><Setter TargetName="HashArea" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding Hashes.CanRetry}" Value="False"><Setter TargetName="HashRetry" Property="Visibility" Value="Collapsed" /></DataTrigger>
+        <DataTrigger Binding="{Binding Hashes.More}" Value=""><Setter TargetName="HashMore" Property="Visibility" Value="Collapsed" /></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
     <!-- o que dá para fazer com o jogo -->
     <DataTemplate x:Key="Actions">
       <Grid>
@@ -130,6 +163,7 @@
               <ContentControl Grid.Column="2" Content="{Binding Beat}" ContentTemplate="{StaticResource BigFact}" Focusable="False" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Facts}" Style="{StaticResource Facts}" Focusable="False" />
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Hashes}" Focusable="False" Margin="0,20,0,0" />
           </StackPanel>
         </ScrollViewer>
       </DockPanel>
@@ -141,6 +175,7 @@
           <ItemsControl ItemsSource="{Binding All}" ItemTemplate="{StaticResource Fact}" Focusable="False">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="136" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           </ItemsControl>
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Hashes}" Focusable="False" HorizontalAlignment="Left" MaxWidth="460" Margin="0,2,10,12" />
           <WrapPanel>
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Actions}" Focusable="False" Margin="0,0,8,8" />
             <Button Content="{DynamicResource T_viewSite}" Background="{DynamicResource ButtonAlt}" Margin="0,0,8,8" Click="Site_Click" />

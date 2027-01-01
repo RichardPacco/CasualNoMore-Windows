@@ -47,6 +47,9 @@ public sealed class ApiClient : IDisposable
     /// <summary>Quanto tempo o jogo e cada conquista costumam levar, e quem já os conseguiu.</summary>
     public Task<Progression> ProgressionAsync(int game) => ReadAsync(Progression.Parse, "GetGameProgression", ("i", game));
 
+    /// <summary>Os arquivos que o set do jogo aceita.</summary>
+    public Task<List<GameHash>> HashesAsync(int game) => ReadAsync(GameHash.ParseList, "GetGameHashes", ("i", game));
+
     /// <summary>A lista "Want to Play". A de outra pessoa só vem se os dois se seguirem; senão, o site recusa como se a chave fosse inválida.</summary>
     public Task<List<WantedGame>> WantToPlayAsync() => PagesAsync(WantedGame.Parse, "GetUserWantToPlayList", ("u", Username));
 

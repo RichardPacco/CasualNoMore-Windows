@@ -131,8 +131,12 @@ public partial class UiTests
         Press(window, "TabWant");
         Wait(() => window.Want.Games != null);
         for (var i = 0; i < 40; i++) { Later += TimeSpan.FromSeconds(2); window.Want.Tick(); Pause(8); }
+        Size(1360, 1024);
+        ((ListBox)((WantView)window.FindName("WantArea")).FindName("Rows")).SelectedIndex = 2;
+        for (var i = 0; i < 4; i++) { Later += TimeSpan.FromSeconds(1); window.Want.Tick(); Pause(30); }
         Pause(300);
         Shoot(window, "quero-jogar");
+        Size(1360, 860);
 
         // ---------- Mural ----------
         Press(window, "TabFeed");
@@ -256,6 +260,7 @@ sealed class ShowSite(Func<DateTime> clock) : HttpMessageHandler
             "GetUsersIFollow" => Page(Friends.Select((f, i) => new { User = f.Name, ULID = "U" + i, f.Points, PointsSoftcore = 0, IsFollowingMe = true })),
             "GetUserWantToPlayList" => Page(Wishes.Select((w, i) => new { ID = 401 + i, Title = w.Name, ImageIcon = $"/Images/{401 + i:000000}.png", ConsoleID = 1, ConsoleName = w.Console, PointsTotal = w.Points, AchievementsPublished = w.Set })),
             "GetAchievementsEarnedBetween" => Between(query["u"] ?? "", long.Parse(query["f"]!), long.Parse(query["t"]!)),
+            "GetGameHashes" => new { Results = Number("i") is > 400 and var wish ? new[] { ("USA, Europe", "nointro", 7), ("Japan", "nointro", 11) }.Select(f => new { MD5 = Md5(wish * f.Item3), Name = $"{Wishes[wish - 401].Name} ({f.Item1}).gba", Labels = new[] { f.Item2 }, PatchUrl = (string?)null }).ToList() : [] },
             "GetGameProgression" when Number("i") == 1 => new { ID = 1, NumDistinctPlayers = 5000, Achievements = Tower.Select(f => new { ID = f.Id, MedianTimeToUnlockHardcore = (int)(f.Hours * 3600), TimesUsedInHardcoreUnlockMedian = 240 }) },
             "GetGameProgression" when Number("i") > 400 => Facts(Wishes[Number("i") - 401]),
             "GetConsoleIDs" => new[] { new { ID = 21, Name = "PlayStation 2" } },
@@ -265,6 +270,8 @@ sealed class ShowSite(Func<DateTime> clock) : HttpMessageHandler
     }
 
     object Said(string user, int days, string text) => new { User = user, ULID = "x", Submitted = clock().AddDays(-days).ToString("yyyy-MM-ddTHH:mm:ssZ"), CommentText = text };
+
+    static string Md5(int seed) { var random = new Random(seed); return string.Concat(Enumerable.Range(0, 32).Select(_ => "0123456789abcdef"[random.Next(16)])); }
 
     static object Facts(Wish w) => new
     {
